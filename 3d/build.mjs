@@ -24,7 +24,7 @@ write('rules/all.js',bundle(rule('main.js'),setup))
     write('models/made.txt',JSON.stringify(last = {...last,[file]:made[file]}))
   }
 }
-for (const dir of ['items','fonts','models']) mkdirSync(here(dir),{recursive:true})
+for (const dir of ['items','fonts','models','export/windows']) mkdirSync(here(dir),{recursive:true})
 // The floor of every place, lying and upright, and the surface of its stone. Only when they have changed: that takes a minute
 {
   const mark = made.floors, list = JSON.parse(readFileSync(here('models/made.txt'),'utf8')), {signs,stone} = await import('./make/floors.mjs')
