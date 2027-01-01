@@ -2,7 +2,7 @@ extends Node
 ## Looks if a weapon goes into the body or the head of the figure that holds it, in every move and at every moment.
 ## godot --headless --path 3d res://tools/pierce.tscn [-- id,id,…]   0 at the end: nothing goes through anything
 const MOVES := preload("res://tools/moves.gd")
-const ACTS := ["stand", "run", "back", "aa", "fast", "chase", "q", "r", "skill"]
+const ACTS := ["hello", "stand", "run", "back", "aa", "fast", "chase", "q", "r", "skill"]
 const FREE := 1.3 ## that deep is a touch, not a hole
 const WAYS: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]
 
@@ -27,8 +27,10 @@ func look(id: String, act: String, large: float) -> Dictionary:
 	var way := Vector2(0, 1) if act == "run" else Vector2(0, -1) if act == "back" else Vector2(1, 0) if act == "chase" else Vector2.ZERO
 	for k in 40:
 		actor.move(1.0 / 60, way, 0.0)
-	for k in 66:
-		if act in ["stand", "run", "back"]:
+	if act == "hello":
+		actor.do_it("hello")
+	for k in (126 if act == "hello" else 66):
+		if act in ["stand", "run", "back", "hello"]:
 			actor.move(1.0 / 60, way, 0.0)
 		else:
 			actor.move(1.0 / 60, way, 0.0, 0.0, MOVES.say(act, k / 60.0))

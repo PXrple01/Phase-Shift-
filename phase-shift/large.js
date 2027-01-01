@@ -94,7 +94,7 @@ export const large = [
       if (!g.bull && !(b.t>0)) g.bull = g.pick(alive(g).filter(o => !o.helper)) ?? null
       mate(g,b,{kind:'bull',tick:(g, p) => { p.o = g.bull }})
     },mul:(g, o, b) => o===g.bull ? 1+val(b)/100*(o.boss ? .5 : 1) : 1,
-      kill:(g, o, b) => { if (o!==g.bull) return; g.bull = null; b.t = .4; g.hero.cd.q = 0; g.spark(o.x,o.y,'#ff8a8a',o.r*3,.35) }}],
+      kill:(g, o, b) => { if (o!==g.bull) return; g.bull = null; b.t = .4; if (g.hero.cd.q>0) g.pulse(b,'reset'); g.hero.cd.q = 0; g.spark(o.x,o.y,'#ff8a8a',o.r*3,.35) }}],
   ['wechselklinge','Wechselklinge','Switchblade',2800,{ad:25,as:18},'ad as',
     'Greifst du einen anderen Gegner an als zuletzt, trifft es {60+5} % härter.','If you attack another enemy than last time, it hits {}% harder.',
     {strong:(g, o, b) => { const other = g.cutAt!==o; g.cutAt = o; return other ? 1+val(b)/100 : 1 }}],
@@ -118,7 +118,7 @@ export const large = [
     'Deine Crits brechen angekündigte Angriffe ab, bei einem Boss alle {8-0.5} Sekunden.','Your crits stop announced attacks, those of a boss every {} seconds.',
     {hit:(g, o, b, n, at, crit) => {
       if (!crit || o.hp<=0 || !g.warns.some(w => w.o===o && !w.leap) || o.boss && !again(o,'hushed',g.time,val(b))) return
-      g.hush(o)
+      g.hush(o); g.pulse(b,'hit')
       g.word(o.x,o.y-o.r*1.6,'!','#ffdc94',26,.6)
     }}],
   ['kurbel','Kurbel','Crank',2900,{as:30,ad:12},'zahnrad as',
@@ -226,7 +226,7 @@ export const large = [
       g.shots = g.shots.filter(s => !gone.includes(s))
       for (const s of gone) g.spark(s.x,s.y,'#ffb9d2',s.r*2.4,.25)
       g.fx.push({kind:'streak',x:hero.x,y:hero.y,tx:to.x,ty:to.y,c:'#ffb9d2',wide:5,end:.25,left:.25})
-      hero.cd.q -= gone.length*val(b)
+      g.refund(b,'q',gone.length*val(b))
     }}],
   ['wunschbrunnen','Wunschbrunnen','Wishing Well',2700,{ap:50},'ap ap',
     'Deine Fähigkeiten machen {22+2} % mehr Schaden. Jede wirft dafür 6 deiner Punkte in den Brunnen.','Your abilities deal {}% more damage. Each of them throws 6 of your points into the well for that.',
@@ -285,6 +285,7 @@ export const large = [
       thing(g,'flaschenpost',g.free(q.x,q.y,16),12,{r:14,tick:(g, p) => {
         if (dist(p,g.hero)>g.hero.r+p.r+8) return
         p.left = 0
+        if (g.hero.cd.q>0 || g.hero.cd.d>0) g.pulse(b,'reset')
         g.hero.cd.q = g.hero.cd.d = 0
         g.spark(p.x,p.y,'#7ff0d6',44,.4)
         g.say('buy')
@@ -387,6 +388,7 @@ export const large = [
     'Nimmt dir ein Treffer mehr als 18 % Health, geht er auf: Alle fliegen weg, und {1+0.1} Sekunden lang trifft dich nichts. Alle 12 Sekunden.','If a hit takes more than 18% Health, it goes off: everyone flies away and nothing hits you for {} seconds. Every 12 seconds.',
     {ready:b => !(b.t>0),tick:(g, b, dt) => cool(b,dt),wounded:(g, b) => {
       if (b.t>0 || g.blows.at(-1).n<.18*g.hero.max) return
+      g.pulse(b,'guard')
       b.t = 12
       safe(g,val(b))
       g.say('thump')
@@ -407,6 +409,7 @@ export const large = [
     'Trifft dich etwas unter halber Health, steht eine Vogelscheuche für dich ein. {3+0.2} Sekunden lang greifen alle sie an. Alle 14 Sekunden.','If something hits you below half Health, a scarecrow stands in for you. Everyone attacks it for {} seconds. Every 14 seconds.',
     {ready:b => !(b.t>0),tick:(g, b, dt) => cool(b,dt),wounded:(g, b) => {
       if (b.t>0 || life(g)>.5) return
+      g.pulse(b,'guard')
       b.t = 14
       thing(g,'vogelscheuche',g.hero,val(b),{r:19,bait:true})
       safe(g,.6)
@@ -414,7 +417,7 @@ export const large = [
     }}],
   ['stehaufmaennchen','Stehaufmännchen','Roly-Poly Toy',2900,{hp:350},'pflaster hp',
     'Trifft dich danach {3-0.15} Sekunden lang nichts, bekommst du {50+4} % vom letzten Treffer zurück.','If nothing else hits you for {} seconds, you get back {}% of the last hit.',
-    {wounded:(g, b) => { b.n = Math.round(g.blows.at(-1).n); b.t = val(b) },tick:(g, b, dt) => { if (!b.n || (b.t -= dt)>0) return; g.heal(b.n*val(b,1)/100); b.n = 0 }}],
+    {wounded:(g, b) => { b.n = Math.round(g.blows.at(-1).n); b.t = val(b) },tick:(g, b, dt) => { if (!b.n || (b.t -= dt)>0) return; if (g.hero.hp<g.hero.max) g.pulse(b,'heal'); g.heal(b.n*val(b,1)/100); b.n = 0 }}],
   ['rueckendeckung','Rückendeckung','Safe Cover',2700,{hp:200,ar:25},'hp ar',
     'Neben einem Felsen nimmst du {35+2} % weniger Schaden.','Next to a rock you take {}% less damage.',
     {tick:lean,hurt:(g, n, b) => g.lean ? n*(1-val(b)/100) : n}],
@@ -422,6 +425,7 @@ export const large = [
     'Fällst du unter 30 % Health, zieht er dich an den sichersten Platz und heilt {15+1.5} %. Alle 25 Sekunden.','If you fall below 30% Health, it pulls you to the safest place and heals {}%. Every 25 seconds.',
     {ready:b => !(b.t>0),tick:(g, b, dt) => cool(b,dt),low:(g, b) => {
       if (b.t>0) return
+      g.pulse(b,'guard')
       b.t = 25
       const p = calmest(g)
       g.goal = null
@@ -448,6 +452,7 @@ export const large = [
     'Heilung, die du nicht brauchst, wandert in die Backen, bis zu {60+5} % deiner Health. Unter halber Health bekommst du sie zurück.','Healing that you do not need goes into the cheeks, up to {}% of your Health. Below half Health you get it back.',
     {spill:(g, b, n) => { b.n = Math.min(g.hero.max*val(b)/100,(b.n || 0)+n) },tick:(g, b, dt) => {
       if (!(b.n>1) || life(g)>=.5 && !b.on) { b.on = false; return }
+      if (!b.on) g.pulse(b,'heal')
       b.on = life(g)<.75
       const n = Math.min(b.n,g.hero.max*.22*dt)
       b.n -= n
@@ -455,7 +460,7 @@ export const large = [
     }}],
   ['haaresbreite','Haaresbreite','Hair’s Breadth',2700,{hp:150,ms:8},'rennfahne hp',
     'Verfehlt dich etwas nur knapp, heilst du {3+0.3} % und machst 3 Sekunden lang {20+2} % mehr Schaden.','When something barely misses you, you heal {}% and deal {}% more damage for 3 seconds.',
-    {close:(g, b) => { if (b.t>2.5) return; b.t = 3; g.heal(val(b)/100*g.hero.max); g.spark(g.hero.x,g.hero.y,'#ffe07a',40,.3) },tick:(g, b, dt) => cool(b,dt),mul:(g, o, b) => b.t>0 ? 1+val(b,1)/100 : 1}],
+    {close:(g, b) => { if (b.t>2.5) return; g.pulse(b,'heal'); b.t = 3; g.heal(val(b)/100*g.hero.max); g.spark(g.hero.x,g.hero.y,'#ffe07a',40,.3) },tick:(g, b, dt) => cool(b,dt),mul:(g, o, b) => b.t>0 ? 1+val(b,1)/100 : 1}],
   ['schuldschein','Schuldschein','IOU',2700,{hp:300},'hp hp',
     'Statt zu fallen zahlst du 1500 Punkte und stehst mit {40+4} % Health wieder auf. Jedes Mal kostet es 1500 mehr.','Instead of falling you pay 1500 points and stand up again with {}% Health. Every time it costs 1500 more.',
     {save:(g, b) => {
@@ -517,6 +522,7 @@ export const large = [
     {tick:(g, b, dt) => cool(b,dt),low:(g, b) => {
       if (b.n>2 || b.t>0) return
       b.n = (b.n || 0)+1
+      g.pulse(b,'guard')
       b.t = 3
       safe(g,1)
       g.heal(val(b)/100*g.hero.max)
@@ -717,7 +723,7 @@ export const large = [
     {tick:(g, b) => { if (still(g)) g.drag *= 1-val(b)/100 },aura:g => still(g) ? {r:g.hero.r*3.2,c:'#cfe0ff'} : null}],
   ['perpetuum-mobile','Perpetuum Mobile','Perpetual Motion',4500,{ha:20,ad:25,ap:30},'',
     'Mit jedem Kill sind alle deine Fähigkeiten {0.5+0.05} Sekunden früher bereit, auch Flash und die Ult.','With every kill all of your abilities are ready {} seconds sooner, Flash and the ultimate too.',
-    {kill:(g, o, b) => { for (const k in g.hero.cd) if (k!=='aa') g.hero.cd[k] -= val(b) }}],
+    {kill:(g, o, b) => { for (const k in g.hero.cd) if (k!=='aa') g.refund(b,k,val(b)) }}],
   ['glueckssieben','Glückssieben','Lucky Seven',4500,{ad:27,ap:37},'',
     'Dein 7. Angriff trifft sieben Gegner. Deine 7. Fähigkeit macht doppelten Schaden. Der 7. Kill heilt dich um 7 %. Der 7. Treffer auf dich macht nichts.','Your 7th attack hits seven enemies. Your 7th ability deals double damage. The 7th kill heals you by 7%. The 7th hit on you does nothing.',
     {hit:(g, o, b, n, at) => { b.a = ((b.a || 0)+1)%7; if (!b.a) for (const x of g.near(at,480,o).slice(0,6)) g.bolt(x,{x:at.x,y:at.y,first:false,r:5,c:'#ffd75a'}) },

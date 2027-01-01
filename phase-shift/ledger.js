@@ -53,6 +53,7 @@ export function ledger(g) {
   })
 
   // Whose counters are whose
+  book.slot = b => mine.get(b)?.[0] ?? b
   book.sort = () => {
     mine = new Map()
     for (const b of g.bag) {

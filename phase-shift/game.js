@@ -19,6 +19,12 @@ import { present } from './rooms.js'
 import { canMelt, complete, freeKey, has, meltAt, sortKeys } from './shop.js'
 import { offer, talentOf } from './talents.js'
 
+// Only a spent defence or a real damage cap. Passive resistances stay quiet.
+const defence = new Set(['nebelschleier','federkissen','eisenlunge','porzellanhaut','seifenblase','fanghandschuh','brummkreisel','glueckssieben'])
+const empowered = new Set(['drittschlag','gummiband','mondscherbe','dampfkessel','notenblatt','glueckssieben'])
+const priority = {hit:1,heal:2,reset:3,gain:4,guard:5,heart:6}
+
+export const heartTime = 1.15 // time to read the gain in the life bar
 export const finale = 100 // the last wave
 export const rise = 48 // how fast numbers float up, in points a second
 export const actOf = wave => Math.ceil(wave/5)
@@ -107,7 +113,29 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     const room = (at, way, size) => way>1e-6 ? (size-r-at)/way : way<-1e-6 ? (r-at)/way : far
     return ahead(p,a,Math.max(1,Math.min(far,room(p.x,Math.cos(a),g.width),room(p.y,Math.sin(a),g.height))))
   }
-  g.say = name => { if (g.sounds.length<12) g.sounds.push(name) }
+  // At most one lit slot. The cue lives on the game, never on a saved item.
+  const recent = new WeakMap()
+  g.pulse = (b, kind, amount = 0) => {
+    b = book.slot(b)
+    const last = g.pulseNow
+    if (kind==='heart' && last?.kind==='heart' && last.at===g.time) amount += last.amount
+    if (kind!=='heart' && (g.time-(recent.get(b) ?? -10)<1.6 ||
+      last && g.time-last.at<(last.kind==='heart' ? heartTime : .62) && priority[last.kind]>=priority[kind])) return
+    recent.set(b,g.time)
+    g.pulseNow = {b,kind,amount,at:g.time}
+  }
+  // Saving a fraction of a second only matters here if the key becomes usable.
+  g.refund = (b, key, seconds) => {
+    const before = hero.cd[key]
+    hero.cd[key] -= seconds
+    if (before>0 && hero.cd[key]<=0) g.pulse(b,'reset')
+  }
+  g.maxHealth = () => values(g.on).hp
+  g.say = name => {
+    if (name==='giant' && g.sounds.includes(name)) return
+    if (g.sounds.length<12) g.sounds.push(name)
+    else if (name==='giant') g.sounds[11] = name
+  }
   g.spark = (x, y, c, r = 34, end = .28, kind = 'ring') => g.fx.push({x,y,c,r,end,left:end,kind})
   // An ultimate ability strikes: only how it looks, never what it does. The 3D version paints it, see 3d/rules/ult-fx.js.
   // The plain ring that the strike has drawn a moment ago stays away there.
@@ -356,7 +384,12 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     if (hero.hp<=0 || hero.gone>0 || !dot && hero.safe>0) return false
     let left = n*g.power*tune.rage(g.clock-g.v.grace-g.par*Math.max(1,g.v.tempo))*(o?.elite ? 1.2 : o?.nemesis ? 1.15 : 1)
     g.last = left // what the hit was worth before any protection
-    if (!dot) for (const [b,on] of g.on) if (on.hurt && left>0) { const full = left; left = on.hurt(g,left,b,o,shot); book.held(full-Math.max(0,left),b) }
+    if (!dot) for (const [b,on] of g.on) if (on.hurt && left>0) {
+      const full = left
+      left = on.hurt(g,left,b,o,shot)
+      if (left<full && defence.has(b.id)) g.pulse(b,'guard')
+      book.held(full-Math.max(0,left),b)
+    }
     if (left<=0) {
       hero.safe = .3
       g.word(hero.x,hero.y-hero.r*3-20,'0','#bfe9ff',18)
@@ -397,7 +430,10 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
       if (hero.hp<hero.max*.3) for (const [b,on] of g.on) on.low?.(g,b)
       return
     }
-    for (const [b,on] of g.on) if (on.save?.(g,b)) return book.held(hero.hp,b)
+    for (const [b,on] of g.on) if (on.save?.(g,b)) {
+      if (byId[b.id]) g.pulse(b,'guard')
+      return book.held(hero.hp,b)
+    }
     if (practice) { hero.hp = hero.max; return }
     hero.hp = 0
     g.state = 'dead'
@@ -481,6 +517,7 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     o.hit = .09
     if (o.hp>0 && n>=o.max*tune.reel.share) reel(o)
     book.hit(Math.min(full,there),kind,boosts)
+    if (boosts && full>0) for (const [b] of boosts) if (empowered.has(b.id)) g.pulse(b,'hit')
     number(o,full,crit,kind==='aa')
     if (kind==='aa' && g.v.ls) g.drain(full,g.v.ls,'aa','ls')
     if (o.elite==='thorns' && kind!=='item' && !(o.prick>g.time)) { o.prick = g.time+.5; g.hurt(.07,null,{dot:true,by:o.id,how:'thorns'}) }

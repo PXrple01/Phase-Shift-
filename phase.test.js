@@ -2343,3 +2343,106 @@ test('a picture between two steps shows everything in between, and the rules kee
   assert.throws(() => smooth.show(g,.5,() => { throw new Error('no') }))
   assert.equal(JSON.stringify(g),now)
 })
+
+test('Giant Heart charges quietly, drains away and pays once on a hit', () => {
+  for (const up of [0,5]) {
+    const g = field(9), b = shop.put(g,'riesenherz',[],{least:up}), heart = byId[b.id].on
+    const o = g.call('brawler',{x:g.hero.x+50,y:g.hero.y,born:0,life:100})
+    g.juice.life = 2
+    g.refresh()
+    const before = g.hero.max
+    heart.hit(g,o,b)
+    heart.tick(g,b,3)
+    assert.equal(b.t,3)
+    assert.ok(!g.sounds.includes('giant'))
+    o.x = 10
+    heart.tick(g,b,1)
+    assert.equal(b.t,2)
+    heart.hit(g,o,b)
+    assert.ok(!g.pulseNow && !b.n)
+    o.x = g.hero.x+50
+    heart.tick(g,b,1)
+    g.sounds = Array(12).fill('hit')
+    heart.hit(g,o,b)
+    heart.hit(g,o,b)
+    g.refresh()
+    assert.equal(b.n,1)
+    assert.equal(b.t,0)
+    assert.equal(g.sounds.filter(s => s==='giant').length,1)
+    assert.equal(g.sounds.length,12)
+    assert.equal(g.pulseNow.kind,'heart')
+    assert.equal(g.pulseNow.amount,g.hero.max-before)
+    assert.equal(val(b),12+up)
+    assert.ok(!('pulseNow' in g.pack(true)))
+  }
+})
+
+test('slot feedback stays quiet for flat stats, spent shields and capped gains', () => {
+  const g = field(9)
+  shop.put(g,'sonnenklinge')
+  assert.ok(!g.pulseNow)
+  const shield = shop.put(g,'nebelschleier')
+  g.hurt(.3,null)
+  assert.equal(g.pulseNow.b,shield)
+  const saved = g.pulseNow
+  g.time += 2
+  g.hero.safe = 0
+  g.hurt(.3,null)
+  assert.equal(g.pulseNow,saved)
+  const ink = shop.put(g,'tintenfass')
+  const cast = () => byId[ink.id].on.cast(g,ink,'q')
+  for (let i=0; i<7; i++) cast()
+  assert.equal(g.pulseNow,saved)
+  cast()
+  assert.equal(g.pulseNow.b,ink)
+  const first = g.pulseNow
+  g.time += 2
+  ink.n = 40
+  for (let i=0; i<8; i++) cast()
+  assert.equal(g.pulseNow,first)
+  g.pulse(shield,'guard')
+  g.pulse(ink,'hit')
+  assert.equal(g.pulseNow.b,shield)
+})
+
+test('a melted heart and its twin share one slot, one sound and the full Health gain', () => {
+  const g = field(9)
+  const b = {id:'wanderpokal',up:5,mate:{id:'riesenherz',up:5},live:{form:'twin'}}
+  g.bag = [b]
+  g.refresh()
+  const o = g.call('brawler',{x:g.hero.x+50,y:g.hero.y,born:0,life:100})
+  const before = g.hero.max
+  const hearts = g.on.filter(([x]) => x.id==='riesenherz')
+  assert.equal(hearts.length,2)
+  for (const [x,on] of hearts) {
+    on.tick(g,x,3)
+    on.hit(g,o,x)
+  }
+  g.refresh()
+  assert.equal(g.sounds.filter(s => s==='giant').length,1)
+  assert.equal(g.pulseNow.b,b)
+  assert.equal(g.pulseNow.amount,g.hero.max-before)
+  assert.ok(g.pulseNow.amount>val(b.mate))
+  g.time += .8
+  g.pulse({},'guard')
+  assert.equal(g.pulseNow.kind,'heart')
+})
+
+test('Eagle Eye announces a ready Q and Forest Heart announces the first healing tick', () => {
+  const g = field(9), eye = shop.put(g,'adlerauge'), tree = shop.put(g,'waldherz')
+  g.hero.cd.q = 1.5*val(eye)
+  const hit = () => byId[eye.id].on.hit(g,null,eye,0,0,true)
+  hit()
+  assert.ok(!g.pulseNow)
+  hit()
+  assert.equal(g.pulseNow.b,eye)
+  g.hero.last = 0
+  g.hero.hp -= 100
+  const tick = time => { g.time = time; byId[tree.id].on.tick(g,tree,.01) }
+  tick(5)
+  assert.equal(g.pulseNow.b,eye)
+  tick(5.01)
+  assert.equal(g.pulseNow.b,tree)
+  tick(7)
+  assert.equal(g.pulseNow.at,5.01)
+})

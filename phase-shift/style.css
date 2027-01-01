@@ -483,8 +483,16 @@
 #phase .phase-bag{position:relative;display:flex;gap:9px;margin-left:auto}
 #phase .phase-bag span{width:32px;height:32px;border-radius:7px;background:var(--deep);box-shadow:var(--rim);position:relative}
 #phase .phase-bag img{display:block;width:100%;height:100%;border-radius:7px;clip-path:inset(0 round 7px)}
+#phase .phase-glint{position:absolute;inset:1px;border-radius:8px;opacity:0;background:#ffe19e;pointer-events:none}
+#phase .phase-glint.heart{background:#ff96a8}
+#phase .phase-glint.guard{background:#a2dfff}
+#phase .phase-glint.heal{background:#73ffcc}
+#phase .phase-glint.reset{background:#c9b8ff}
 #phase .phase-fill{position:absolute;left:4px;right:4px;bottom:3px;height:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink);overflow:hidden}
+#phase .phase-fill.first{right:17px}
+#phase .phase-fill.second{left:17px}
 #phase .phase-fill u{display:block;height:100%;background:var(--gold);transform-origin:0 50%}
+#phase .phase-fill u[data-full]{background:#ff96a8}
 #phase .phase-keys{display:flex;gap:11px}
 #phase .phase-keys button{position:relative;width:42px;height:42px;border-radius:9px;overflow:hidden;background:#17474a center/cover;color:#83ffe5;box-shadow:var(--rim);touch-action:none}
 #phase .phase-keys button:after{content:"";position:absolute;inset:0;border:2px solid;border-radius:inherit;pointer-events:none}

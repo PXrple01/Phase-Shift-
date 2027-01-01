@@ -2,6 +2,7 @@
 // models: the single things · lands: where they stand, once for a wide and once for an upright field
 import { TAU, ball, box, dice, drum, gem, lathe, mix, move, plate, shift, stretch, turnX, turnY, turnZ } from './kit.mjs'
 import { ball3, brick, lump, roll } from './clay.mjs'
+import { landmarks } from './landmarks.mjs'
 
 export const deep = -1.7 // how far the land lies below the field
 // All of it is clay like the figures. Rocks, trees and bushes are lumps pressed together, everything else gets round by itself (see clay.mjs).
@@ -163,51 +164,67 @@ add('island1',island(1,'#5d4d99','#6fb7c4',1.5)); add('island2',island(2,'#6a56a
 for (const id in looks) { models[`podium:${id}:wide`] = {body:podium(id,12,7.125)}; models[`podium:${id}:tall`] = {body:podium(id,7.125,12)} }
 
 add('sprig1',sprig(1,'#3f9f98')); add('sprig2',sprig(2,'#8a5fb0',.26,5)); add('sprig3',[pebble(dice(31),'#c9dcf2',.2,.13,{cells:9})]); add('sprig4',sprig(4,'#7fb6d6',.3,5)); add('sprig5',sprig(5,'#58b05c',.36,7)); add('sprig6',sprig(6,'#8fcf5f',.26,6,.06)); add('sprig7',[pebble(dice(71),'#6a4a56',.17,.12,{cells:9})]); add('sprig8',sprig(8,'#a8502f',.24,5))
-// --- Who stands where. Every entry: [model, x, y, z, turn, size] ---
-// Big things stand behind the field, small ones in front of it: nothing may cover the place where you play.
-// little: what grows or lies in between everywhere
-const little = {dusk:['sprig1','sprig2','sprig1'],frost:['sprig3','sprig4'],moss:['sprig5','sprig6','sprig5'],ember:['sprig7','sprig8'],reef:[]}
+for (const [id,body] of Object.entries(landmarks)) add(id,body)
+
+// The back of the stage tells the story. Leave the sides and near edge open.
+// Each row has a model, x, distance behind the rim, size and turn.
 const plans = {
-  dusk:{big:[['blossom1',1.45],['blossom2',1.5],['blossom3',1.35],['blossom4',1.4]],low:[['bush1',1.1],['bush2',1.2],['stone1',1],['tuft2',1.2],['tuft1',1.3],['stone2',.9]],light:'lantern',water:[[0,-11.1,3.6,1.7],[14.8,5.6,1.6,2.4],[-20,-4,2.6,2]],
-    scene:(hx, hz) => [['gate',0,deep,-hz-2.3,0,1.12],...many(5,i => ['step',Math.sin(i*2.1)*.22,deep+.03,-hz-1.1-i*1.05,i,.9]),['lily',1.8,deep+.05,-hz-3.6,1,1],['lily',-2,deep+.05,-hz-4.4,2,1.2],['lily',2.6,deep+.05,-hz-4.7,3,.8],['lily',hx+2.4,deep+.05,4.6,2,1.1],['lily',hx+3.2,deep+.05,6.4,2,.8]]},
-  frost:{big:[['fir1',1.15],['cliff1',1.2],['fir2',1.2],['fir3',1.1],['cliff2',1.15],['fir1',.95]],low:[['heap1',1],['ice1',1],['heap2',1.1],['ice2',.8],['heap1',.8]],light:'coldlight',water:[[-7,-11.6,3.4,1.7],[-15.4,4.4,1.7,2.6],[19,-6,2.4,2]],
-    scene:(hx, hz) => [['hut',5.4,deep,-hz-3.2,-.3,1.25],['cliff3',-1,deep,-hz-5,0,1.4],['cliff2',-10.6,deep,-hz-5.2,.2,1.5]]},
-  moss:{big:[['mushroom1',1.35],['pillar2',1.1],['mushroom2',1.45],['fern2',1.6],['mushroom1',1],['pillar1',1.15]],low:[['fern1',1.1],['mushroom4',1],['mossrock1',1],['bush3',1.1],['fern2',1.2],['bush4',1.1],['mushroom3',.7],['mossrock2',.9]],light:'mushroom4',water:[[4.5,-11.4,4.2,1.6],[-14.9,5,1.6,2.6],[20,2,2.6,2.2]],
-    scene:(hx, hz) => [['pillar2',-3.4,deep,-hz-2.9,0,1.35],['pillar2',-.9,deep,-hz-3.2,.2,1.35],['pillar1',-5.9,deep,-hz-3,.4,1.3],['root1',-8.6,deep,-hz-1.9,.3,1.5],['mushroom1',7.6,deep,-hz-3.5,1,1.7],['lily',3.5,deep+.05,-hz-4,1,1.1],['lily',5.6,deep+.05,-hz-4.6,2,1]]},
-  ember:{big:[['columns1',1.15],['burnt1',1.25],['columns2',1.05],['burnt2',1.2],['columns3',1.3]],low:[['lavarock1',1],['glowrock',.9],['columns3',.8],['lavarock2',.9],['lavarock1',.7]],light:'brazier',water:[[-4,-11.4,5,1.3],[15,3.4,1.5,3.6],[-15.2,6,1.6,2.2],[-21,-6,2.6,2.6]],
-    scene:(hx, hz) => [['vent',5.8,deep,-hz-3.4,0,1.7],['columns2',-9.6,deep,-hz-3.6,0,1.35],['burnt1',1.6,deep,-hz-2.6,.5,1.4]]},
-  reef:{big:[['island1',1],['crystal1',1.5],['island2',1.1],['arch',1],['island3',.9]],low:[['island4',1.1],['starstone',.9],['island4',.8],['crystal2',.9],['starstone',.7]],light:'beacon',water:[],
-    scene:(hx, hz) => [['planet',-7,deep-1.5,-hz-5.5,.3,1.5],['arch',6.4,deep+.4,-hz-3.2,-.2,1.25],['island3',6.4,deep+.3,-hz-3.2,.4,1]]}}
+  dusk:{
+    back:[['blossom1',-10,2,1.42],['blossom2',-7,3.8,1.22],['gate',-4,2.86,1.06,-.12],['bridge',4,3.56,1.16,.22],['blossom4',10,3.2,1.5],['lily',3.6,1.3,1.4],['lily',4.55,1.4,1]],
+    banks:['blossom3','tuft2','bush1','lantern','tuft1'], grass:'sprig1',
+    river:[[8,10],[4,5],[4,2.8],[2,1.6],[-5,1.65],[-10,1.3],[-14,-1],[-15,-8],[-19,-18]],width:1.04
+  },
+  frost:{
+    back:[['cliff2',-10,3.2,1.47],['cliff1',-7.5,2.1,1.17],['lift',-.6,3.2,1.11],['hut',6.9,3.32,1.58,-.22],['fir2',10.3,2.2,1.23],['fir1',9,4.7,.87]],
+    banks:['fir3','ice2','cliff1','coldlight','ice1'], grass:'sprig4',
+    river:[[-18,10],[-14,3],[-9,1.3],[-4,2.8],[3,3.7],[9,1.4],[14,-1],[15,-8],[20,-14]],width:1.19
+  },
+  moss:{
+    back:[['pillar2',-10,2.5,1.1],['mushroom2',-8,2.1,1.24],['aqueduct',-2.8,3.12,1.18],['mushroom1',6.6,2.5,1.55],['mushroom2',9,2,1.04],['fern2',4,1.45,1.2],['lily',-1,1.5,1.1]],
+    banks:['mushroom1','fern2','root2','mushroom4','fern1'], grass:'sprig6',
+    river:[[-2.8,2.66],[-1,1.6],[4,2.1],[9,1.6],[14,-.2],[15,-4],[14,-9],[16,-14],[21,-16]],width:.84
+  },
+  ember:{
+    back:[['columns2',-10,3,1.44],['columns1',-7,2.2,1.14],['foundry',0,3.66,1.04],['columns1',6,2.35,1.14],['vent',9.8,3,1.4]],
+    banks:['columns2','glowrock','columns3','brazier','columns3'], grass:'sprig8',
+    river:[[-15,-16],[-15,-2],[-10,1.8],[-6,1.8],[0,2.36],[6,2.3],[10,2.3],[15,-2],[15,-16]],width:.56
+  },
+  reef:{
+    back:[['planet',-8,4.76,1.09,0,-.52],['island3',4,2.5,1.61,0,-.55],['orrery',4,2.5,1.02,0,.16]],
+    banks:['island1','crystal1','island2','beacon','coral'], river:[],width:0
+  }
+}
 export const lands = {}
 for (const [id,plan] of Object.entries(plans)) for (const [shape,hx,hz] of [['wide',12,7.125],['tall',7.125,12]]) {
-  const r = dice(id.charCodeAt(0)+id.length), out = [], float = id==='reef'
-  const water = plan.water.map(([x,z,a,b], i) => i ? [Math.sign(x)*(hx+Math.abs(x)-12),z,a,b] : [x*(hx/12),z-(hz-7.125),Math.min(a,hx*.6),b])
-  const wet = (x, z, more) => water.some(([u,v,a,b]) => ((x-u)/(a+more))**2+((z-v)/(b+more))**2<1)
-  const spots = []
-  const free = (x, z, room) => { for (const [u,v,s] of spots) if (Math.hypot(u-x,v-z)<(room+s)*.86) return false; return true }
-  const put = (name, x, z, size, room, y = deep) => { spots.push([x,z,room]); out.push([name,x,float ? y-.3-r()*1.3 : y,z,r()*TAU,size]) }
-  for (const s of plan.scene(hx,hz)) { out.push(s); if (!['step','lily'].includes(s[0])) spots.push([s[1],s[3],1.5*s[5]]) }
-  if (id==='dusk') spots.push([0,-hz-2,1.3])
-  // Lights at even places along the edge
-  const lights = shape==='wide' ? [[-hx-1.5,-3.4],[hx+1.5,-3.4],[-hx-1.6,3.2],[hx+1.6,1.6],[-hx*.5,-hz-1.5],[hx*.46,-hz-1.5]] : [[-hx-1.4,-6],[hx+1.4,-6],[-hx-1.4,4],[hx+1.4,4],[-hx*.6,-hz-1.5],[hx*.6,-hz-1.5]]
-  for (const [x,z] of lights) if (free(x,z,.5)) { spots.push([x,z,.6]); out.push([plan.light,x,float ? deep+.2 : deep,z,r()*.4-.2,1.05]); if (float) out.push(['island4',x,deep+.1,z,r()*6,1]) }
-  for (let i = 0, tries = 0; tries<(float ? 420 : 1500); tries++) {
-    const x = (r()*2-1)*(hx+11), z = -hz-13+r()*(2*hz+20), dx = Math.abs(x)-hx-.9, dz = z<0 ? -z-hz-.9 : z-hz-.9
-    if (dx<0 && dz<0) continue
-    const front = z>hz+.6, near = Math.max(dx,dz), back = z<-hz
-    const tall = !front && near>.7 && (back || near>1) && r()<.5
-    const [name,size] = tall ? plan.big[i%plan.big.length] : plan.low[i%plan.low.length], k = size*(.85+r()*.3), room = tall ? 1.25*k : .55*k
-    if (tall && z>hz-3.5) continue // nothing tall stands so far in front that it hides the edge
-    if (near<room*.75 || wet(x,z,float ? 0 : room*.5) || !free(x,z,room*(front ? 1.15 : 1))) continue
-    i++
-    put(name,x,z,k,room)
+  const out = [], lights = [], k = hx/12, sky = id==='reef'
+  const put = (name,x,z,size=1,turn=0,y=0) => out.push([name,x,deep+y,z,turn,size])
+  for (const [name,x,d,size,a,y] of plan.back) put(name,x*k,-hz-d,size*k,a,y)
+  const [big,mid,side,light,low] = plan.banks
+  for (const s of [-1,1]) {
+    const x = s*(hx+1.85), z = hz*(s<0 ? -.38 : -.55)
+    put(big,x,z,1.07,-s*.25)
+    put(mid,x+s*.68,z+.6,1,-s*.6,sky ? .14 : 0)
+    put(side,x+s*.21,hz*.39,1.17,s*.38)
+    put(low,x,hz*.39+.47,.88,s*.7,sky ? .18 : 0)
+    const lamp = [s*(hx+1.34),s*.36]
+    lights.push(lamp)
+    if (sky) put('island4',...lamp,1,0,-.16)
+    put(light,...lamp,.94)
+    if (sky) continue
+    const front = {dusk:'bush2',frost:'cliff1',moss:'root1',ember:'columns3'}[id]
+    put(front,s*hx*.95,hz+2.55,.76,s*.61)
+    // A tuft at the foot of each group. Nothing loose across the foreground.
+    for (const [u,v] of [[x,z+1],[x,hz*.39+1],[s*hx*.68,hz+1.56]]) {
+      put(plan.grass,u,v,1.25,s)
+      put(plan.grass,u+s*.43,v+.16,.9,-s)
+    }
+    put(low,s*hx*.68+s*.88,hz+1.82,.86,s*.84)
+    // A distant ridge for low camera angles in menus
+    for (let i=0;i<5;i++) {
+      put(big,s*(hx+5+i%2),-hz+i*hz*.48,1.38+i%3*.24,i)
+      if (i>1) put(i===3 ? side : big,s*(i+.54)*hx*.235,-hz-7-i%2,1.34+i%2*.41,i)
+    }
   }
-  // Grass in small groups
-  for (let i = 0, tries = 0; little[id].length && i<44 && tries<900; tries++) {
-    const x = (r()*2-1)*(hx+9), z = -hz-9+r()*(2*hz+14), dx = Math.abs(x)-hx-.75, dz = Math.abs(z)-hz-.75
-    if (dx<0 && dz<0 || wet(x,z,.25) || !free(x,z,.12)) continue
-    i++
-    for (let q = 0; q<3+r()*3; q++) { const a = q*2.4+r(), far = q ? .2+r()*.35 : 0, u = x+Math.cos(a)*far, v = z+Math.sin(a)*far; if ((Math.abs(u)<hx+.65 && Math.abs(v)<hz+.65) || wet(u,v,.15)) continue; out.push([little[id][i%little[id].length],u,deep,v,r()*TAU,.8+r()*.6]) }
-  }
-  lands[id+':'+shape] = {things:out.map(o => o.map(v => typeof v==='number' ? Math.round(v*1000)/1000 : v)),water,lights}
+  const river = plan.river.map(([x,d]) => [Math.abs(x)>12 ? Math.sign(x)*(hx+Math.abs(x)-12) : x*k,-hz-(d<0 ? d*hz/7.125 : d)])
+  lands[id+':'+shape] = {things:out.map(o => o.map(v => typeof v==='number' ? Math.round(v*1000)/1000 : v)),river,width:plan.width,lights}
 }

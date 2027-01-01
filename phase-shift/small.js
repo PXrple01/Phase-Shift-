@@ -79,7 +79,7 @@ export const small = [
     }}],
   ['zahnrad','Zahnrad','Cogwheel',650,{ha:6},'',
     'Jede {6+0}. Fähigkeit ist sofort wieder bereit, nur die großen nicht.','Every {}th ability is ready again at once, except the large ones.',
-    {cast:(g, b, key) => { if ((key==='q' || g.tools().includes(key)) && nth(b,val(b))) { g.hero.cd[key] = 0; g.spark(g.hero.x,g.hero.y,'#ffdc94',40,.3) } }},{count:b => [b.n || 0,val(b)]}],
+    {cast:(g, b, key) => { if ((key==='q' || g.tools().includes(key)) && nth(b,val(b))) { g.hero.cd[key] = 0; g.pulse(b,'reset'); g.spark(g.hero.x,g.hero.y,'#ffdc94',40,.3) } }},{count:b => [b.n || 0,val(b)]}],
   ['gluehwuermchen','Glühwürmchen','Firefly',650,{ap:12},'',
     'Es kreist um dich und sticht jeden Gegner, den es berührt.','It circles you and stings every enemy it touches.',
     {tick:(g, b) => mate(g,b,{kind:'firefly',tick:(g, p, dt) => {
@@ -96,7 +96,7 @@ export const small = [
     {tick:(g, b, dt) => { if (every(b,dt,.3)) for (const o of g.near(g.hero,105)) g.chill(o,val(b)/100,.5) }}],
   ['pflaster','Pflaster','Plaster',500,{hp:70},'',
     '{2+0} Sekunden nach einem Treffer heilen {15+0} % davon wieder.','{} seconds after a hit, {}% of it heals again.',
-    {wounded:(g, b) => { b.heal = (b.heal || 0)+g.blows.at(-1).n*val(b,1)/100; b.t = val(b) },tick:(g, b, dt) => { if (b.heal && (b.t -= dt)<=0) { g.heal(b.heal); b.heal = 0 } }}],
+    {wounded:(g, b) => { b.heal = (b.heal || 0)+g.blows.at(-1).n*val(b,1)/100; b.t = val(b) },tick:(g, b, dt) => { if (b.heal && (b.t -= dt)<=0) { if (g.hero.hp<g.hero.max) g.pulse(b,'heal'); g.heal(b.heal); b.heal = 0 } }}],
   ['geflecktes-ei','Geflecktes Ei','Speckled Egg',700,{hp:80},'',
     'Etwas bewegt sich darin. Nach {6+0} Wellen schlüpft es.','Something moves inside. After {} waves it hatches.',
     {clear:(g, b) => { b.n = (b.n || 0)+1; if (b.n>=val(b)) g.become(b,'jungdrache') }},{seed:'jungdrache',count:b => [b.n || 0,val(b)]}],
@@ -208,7 +208,7 @@ export const small = [
 ...row('extra',[
   ['kaiserfalter','Kaiserfalter','Emperor Butterfly',2400,{ms:14,as:15},'',
     'Nach einem Flash kannst du gleich noch einmal springen. Danach machst du {3+0} Sekunden lang {20+2} % mehr Schaden.','After a Flash you can jump once more right away. After that you deal {1}% more damage for {0} seconds.',
-    {flash:(g, b) => { b.t = val(b); if (b.two>0) { b.two = 0; return } b.two = 2.5; b.skip = true },
+    {flash:(g, b) => { b.t = val(b); if (b.two>0) { b.two = 0; return } b.two = 2.5; b.skip = true; g.pulse(b,'reset') },
       tick:(g, b, dt) => {
         cool(b,dt)
         if (b.skip) { b.skip = false; b.rest = g.hero.cd.d; g.hero.cd.d = .15 }

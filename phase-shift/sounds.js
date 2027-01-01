@@ -76,6 +76,16 @@ const sounds = {
   zap:() => { noise(5200,1300,.11,.5); tone(1700,300,.11,.05,'square') },
   freeze:() => { tone(1400,2100,.28,.08); tone(2100,1500,.32,.06,'sine',.06); noise(5200,2600,.22,.2) },
   rewind:() => { tone(240,980,.32,.13,'triangle'); noise(700,3200,.32,.3) },
+  // The heart closes with a soft double beat inside a bronze shell.
+  giant:() => {
+    noise(1750,460,.058,.24)
+    tone(234,68,.132,.38)
+    tone(142,66,.23,.29,'sine',.119)
+    tone(326,188,.135,.11,'triangle',.122)
+    for (const [f,k,v] of [[384,.55,.124],[812,.4,.065],[1271,.265,.042],[1990,.126,.024]]) {
+      tone(f*1.04,f,k,v,'sine',.014)
+    }
+  },
   thump:() => { tone(170,48,.2,.4); noise(620,140,.16,.6) },
   boom:() => { noise(760,95,.34,.62); tone(128,44,.32,.36); tone(300,120,.16,.13,'triangle') },
   wobble:() => { noise(540,190,.12,.34); tone(230,115,.17,.26,'triangle'); tone(140,205,.16,.12,'sine',.12) },

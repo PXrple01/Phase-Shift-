@@ -14,7 +14,7 @@ import { figure } from './figures.js'
 import { scaling } from './scales.js'
 import { outdated } from './fresh.js'
 import { kinds } from './foes.js'
-import { finale, newGame, rank, tiers } from './game.js'
+import { finale, heartTime, newGame, rank, tiers } from './game.js'
 import { heroes, heroOf } from './heroes.js'
 import { ink } from './ink.js'
 import { bar } from './life.js'
@@ -196,20 +196,54 @@ export function openArena(lang) {
   const size = (o, share, axis = 'X') => { const s = `scale${axis}(${clamp(share,0,1).toFixed(3)})`; if (o.style.transform!==s) o.style.transform = s }
   const name = id => t(kinds[id].de,kinds[id].en), tag = o => t(...kinds[o.id].tag ?? [kinds[o.id].de,kinds[o.id].en])
   // How far an item is that waits for something: a thin bar in its picture
-  const waiting = b => inside([b]).find(b => byId[b.id].count)
+  // Charge is visual only. Item.count also sets the rules for lending and crafting.
+  function meters(b, slot) {
+    const parts = inside([b])
+    const heart = parts.find(x => x.id==='riesenherz')
+    const counter = parts.find(x => byId[x.id].count)
+    // Share one bar when two items with meters have been melted together.
+    const bar = (item, side) => item ? `<i class="phase-fill${heart && counter ? ' '+side : ''}"><u data-at="${slot}" data-part="${item===b ? 0 : 1}"></u></i>` : ''
+    return bar(counter,'first')+bar(heart,'second')
+  }
+  let lit, lastPulse
+  function gleam() {
+    const cue = game.pulseNow
+    if (cue!==lastPulse) {
+      if (lit) lit.style.opacity = '0'
+      lastPulse = cue
+      const slot = cue ? game.bag.indexOf(cue.b) : -1
+      lit = slot>=0 && root.querySelectorAll('.phase-bag span')[slot]?.querySelector('.phase-glint')
+      if (lit) lit.className = 'phase-glint '+cue.kind
+    }
+    if (!lit) return
+    const age = game.time-cue.at
+    const alpha = game.calm ? .46 : .68*clamp(age/.07,0,1)*clamp((.55-age)/.36,0,1)
+    lit.style.opacity = age>=.55 ? '0' : alpha.toFixed(2)
+    if (age>=.55) lit = null
+  }
   function fill() {
     for (const o of root.querySelectorAll('.phase-fill u')) {
-      const b = game.bag[o.dataset.at] && waiting(game.bag[o.dataset.at])
-      if (b) { const [n,all] = byId[b.id].count(b); size(o,n/all) }
+      const slot = game.bag[o.dataset.at]
+      const b = o.dataset.part==='1' ? slot?.mate : slot
+      if (b?.id==='riesenherz') {
+        size(o,Math.floor((b.t || 0)*10)/30)
+        o.toggleAttribute('data-full',b.t>=3)
+      } else if (b) { const [n,all] = byId[b.id].count(b); size(o,n/all) }
     }
   }
   function bag() { // pictures of your items, only after something has changed
-    fill()
     const now = inside(game.bag).map(b => b.id+(b.key ?? '')).join()+game.bag.length+game.ult+game.wide
-    if (now===packed) return
+    if (now===packed) { fill(); gleam(); return }
     packed = now
-    ;[...root.querySelectorAll('.phase-bag span')].forEach((o, i) => { const b = game.bag[i]; o.hidden = i>=places(game); o.innerHTML = b ? shot(b)+boltsOf(game,b)+(waiting(b) ? `<i class="phase-fill"><u data-at="${i}"></u></i>` : '') : ''; o.className = b ? byId[b.id].k : '' })
+    ;[...root.querySelectorAll('.phase-bag span')].forEach((o, i) => {
+      const b = game.bag[i]
+      o.hidden = i>=places(game)
+      o.innerHTML = b ? shot(b)+boltsOf(game,b)+'<i class="phase-glint"></i>'+meters(b,i) : ''
+      o.className = b ? byId[b.id].k : ''
+    })
+    lastPulse = null
     fill()
+    gleam()
     keys.r.o.hidden = false
     keys.r.o.dataset.rank = game.ult
     keys.r.o.style.backgroundImage = game.ult ? `url("${ultPicture(game.kit.id,game.second)}")` : ''
@@ -298,7 +332,8 @@ export function openArena(lang) {
     size(pace,game.pace())
     put(hud.pace,'×'+game.tempo().toLocaleString(t('de-DE','en-GB'),{minimumFractionDigits:1,maximumFractionDigits:1}))
     put(hud.life,`${number(hero.hp>0 ? Math.max(1,hero.hp) : 0)} / ${number(hero.max)}`)
-    put(hud.level,'Level '+hero.level)
+    const beat = game.pulseNow
+    put(hud.level,beat?.kind==='heart' && beat.amount>0 && game.time-beat.at<heartTime ? '+'+number(beat.amount)+' MAX' : 'Level '+hero.level)
     life()
     root.toggleAttribute('data-low',hero.hp<hero.max*.3)
     for (const k in keys) {

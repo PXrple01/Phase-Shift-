@@ -99,11 +99,17 @@ func go(to: String) -> void:
 	floor_of.mesh = _floor(place + ("-wide" if half.x > half.y else "-tall"))
 	floor_of.scale = Vector3(half.x / (12.0 if half.x > half.y else 7.125), 1, half.y / (7.125 if half.x > half.y else 12.0))
 	floor_of.material_override.set_shader_parameter("stone", _stone())
-	var pools: Array[Vector4] = []
-	for i in 4:
-		pools.append(Vector4(land.water[i][0], land.water[i][1], land.water[i][2], land.water[i][3]) if i < land.water.size() else Vector4.ZERO)
-	ground.material_override.set_shader_parameter("pools", pools)
-	ground.material_override.set_shader_parameter("cracks", 1.0 if place == "ember" else 0.0)
+	var path: Array[Vector4] = []
+	for i in 8:
+		if i + 1 < land.river.size():
+			var a: Array = land.river[i]
+			var b: Array = land.river[i + 1]
+			path.append(Vector4(a[0], a[1], b[0] - a[0], b[1] - a[1]))
+		else:
+			path.append(Vector4.ZERO)
+	ground.material_override.set_shader_parameter("river", path)
+	ground.material_override.set_shader_parameter("channel", land.width)
+	ground.material_override.set_shader_parameter("cracks", 0.35 if place == "ember" else 0.0)
 	ground.material_override.set_shader_parameter("shine", 0.9 if place == "ember" else 0.35)
 	ground.material_override.set_shader_parameter("stars", 1.0 if place == "reef" else 0.0)
 	ground.position.y = -9.0 if place == "reef" else DEEP

@@ -4,7 +4,7 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 
 1. `AGENTS.md` im Hauptordner: die Regeln für alles.
 2. Diese Datei: wo wir stehen, was gewünscht ist, was schon schiefging.
-3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 20, mit Zahlen und Stellen im Code.
+3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 23, mit Zahlen und Stellen im Code.
 4. `3d/checks/`: die Prüfungen. Was sie tun, steht oben in jeder Datei.
 
 ## Wo wir stehen
@@ -13,11 +13,13 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - Ziel ist nur noch die **Windows-Version** (`3d/`, Godot 4.8). Die beiden Browser-Seiten in Watchweb bleiben, wie sie sind, dorthin wird vom Spiel nichts mehr geladen. Die Person bekommt das Spiel als Zip.
 - Der Code in `phase-shift/` wird trotzdem weiter geändert: Die Windows-Version führt ihn aus.
 - Fertig sind alle 100 Wellen, 6 Figuren mit je 2 Ults, die Items und Kombos, Karte, Shop, Spind, Akte, Übungsplatz und 3 Schwierigkeiten. Es ist gerade keine Aufgabe halb fertig.
-- Zuletzt gebaut: echter Steinboden (Punkt 20), nichts steckt mehr im Boden und weniger Ruckler (19), weiche Bewegungen (18), FPS-Anzeige (17).
+- Zuletzt gebaut wurden fünf eigene Kulissen (21), Begrüßungen im Spind (22) und kurze Hinweise im Itembild einschließlich des eigenen Tons für das Riesenherz (23).
+- 138 Tests bestanden. Die fünf Kulissen und die Begrüßungen wurden mit Godot 4.7.2 unter Linux geprüft. Der Windows-Export mit Godot 4.8, die Lautstärke auf dem Spiel-PC und die Bildrate bei 165 Hz sind noch offen.
 
 ## Mit wem man arbeitet
 
 - Die Person fängt gerade mit Programmieren an. Antworten auf Deutsch, kurz, ohne Fachwörter. Erst sagen, was sich im Spiel geändert hat.
+- Codex übernimmt das kreative Design samt Umsetzung im Code. Claude betreut die Spielfunktionen. Bei Überschneidungen setzt Codex die zum Design gehörenden Änderungen direkt um.
 - Sie schickt oft Bildschirmfotos und schreibt mehrere Wünsche in eine Nachricht. Alles in einen Plan aufnehmen und Schritt für Schritt abarbeiten, auch wenn mittendrin etwas Neues kommt.
 - Wünsche werden gebaut, eigene Ideen nur vorgeschlagen. Geht es ums Aussehen großer Teile, will sie vorher Bilder zur Auswahl sehen und erst dann ein „Los“ geben.
 - Claude soll allein arbeiten, ohne viele Helfer gleichzeitig, weil das zu viel vom Nutzungslimit kostet.
@@ -34,6 +36,7 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - Der Boden ist Stein mit echten Rillen. Aufgemalte Rillen haben nicht gereicht.
 - Dunkle Grundlage mit Lila in den Menüs. Fleckiges Lila im Hintergrund mag sie nicht. In den Welten dürfen die Farben bunt sein.
 - Items sehen aus wie in League of Legends, die Ults haben eigene Icons.
+- Hinweise nur bei schwer erkennbaren Auslösungen. Keine zusätzlichen Meldungen über dem Feld und keine Hinweise für feste Werte wie mehr kritischen Schaden. Das Riesenherz soll erst beim Treffer hörbar sein.
 - Qualität vor Menge: lieber 6 gute Figuren als viele.
 
 **Menüs**

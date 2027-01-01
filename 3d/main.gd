@@ -93,6 +93,9 @@ func _frame() -> void:
 	rig.half = size * Bodies.U / 2
 	# On a phone that lies on its side the field needs every bit of the height
 	var top := minf(84.0 / window.y, 0.145)
+	# Leave room for the skyline on wide screens without moving the bottom HUD.
+	if window.x >= window.y:
+		top = maxf(top, lerpf(0.10, 0.145, smoothstep(1.55, 1.94, window.aspect())))
 	var low := minf(78.0 / window.y, 0.13)
 	rig.free = Rect2(0.06, top, 0.88, 1 - top - low)
 	rig.frame(window)

@@ -456,12 +456,31 @@ func _shoot(draw: float, out: float, sway: float) -> Dictionary:
 		p.grab = 0.0
 	return p
 
+## In the locker only. One gesture in the existing two seconds, feet planted.
+func _greeting() -> Dictionary:
+	var t := since / 2.0
+	var k := _soft(since / 0.4) * (1 - _soft((t - 0.66) / 0.34))
+	var beat := sin(t * TAU)
+	match id:
+		"bulwark": # square the shoulders, then bow behind the shield
+			return {"k": k, "lean": Vector2(0.18 * sin(PI * t), 0), "tall": 0.966, "twist": -0.07}
+		"weaver": # follow a spark up to the tip of the wand
+			return {"k": k, "nod": -0.18, "lean": Vector2(-0.09, -0.06), "twist": 0.17 * beat}
+		"dancer": # a low curtsy with a turn
+			return {"k": k, "twist": 0.31 * beat, "tall": 1.0 - 0.08 * sin(PI * t), "lean": Vector2(0.13, 0.08 * beat)}
+		"swarm": # cock an ear towards the little companion
+			return {"k": k, "nod": 0.21, "twist": -0.15, "lean": Vector2(0.08, 0.09)}
+		"time": # two swings of a pendulum
+			var tick := sin(t * TAU * 2)
+			return {"k": k, "nod": tick * 0.14, "lean": Vector2(0.0, -0.085 * tick)}
+	# The hunter waves with the free hand.
+	var wave := Vector3(-0.35, 0, -2.25 + 0.2 * sin(since * 6.5))
+	return {"k": k, "R": _swing("right", "toolR", wave), "r": _tilt(0.1, 0, -0.25 + 0.2 * sin(since * 6.5)), "L": _swing("left", "toolL", Vector3(0, 0, 0.22)), "twist": 0.0, "lean": Vector2(0.07 * sin(t * PI), 0.05)}
+
 ## What it does right now besides attacking. k: how much it counts against everything else
 func _cast() -> Dictionary:
-	if act == "hello" and since < 2.0: # a calm greeting: one arm goes up and waves, the feet stay where they are
-		var t := since / 2.0
-		var wave := Vector3(-0.35, 0, -2.25 + 0.2 * sin(since * 6.5))
-		return {"k": _soft(since / 0.4) * (1 - _soft((t - 0.66) / 0.34)), "R": _swing("right", "toolR", wave), "r": _tilt(0.1, 0, -0.25 + 0.2 * sin(since * 6.5)), "L": _swing("left", "toolL", Vector3(0, 0, 0.22)), "twist": 0.0, "lean": Vector2(0.07 * sin(t * PI), 0.05)}
+	if act == "hello" and since < 2.0:
+		return _greeting()
 	# The landslide: before every quake he lifts the hammer, then it comes down. The payback ends with one of these.
 	if id == "bulwark" and how.slam > -0.24 and how.slam < 0.3 and not (how.act == "q" and how.cast < 0.2):
 		return _smash(how.slam, 0.24, 0.3, 9.0)

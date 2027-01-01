@@ -9,7 +9,8 @@ uniform vec3 deep : source_color; // the water
 uniform vec3 shallow : source_color;
 uniform vec3 shore : source_color;
 uniform vec3 far : source_color; // the colour everything gets far away
-uniform vec4 pools[4]; // middle and size
+uniform vec4 river[8]; // start and direction of each reach
+uniform float channel;
 uniform float cracks = 0.0; // how many glowing cracks are in the ground
 uniform float shine = 0.0; // how much the water shines by itself
 uniform float stars = 0.0;
@@ -63,11 +64,15 @@ void fragment() {
 		c = mix(c, mix(shallow, shore, 1.0 - smoothstep(0.0, wide * 0.8, v)), in_it);
 		glow = max(glow, in_it * shine);
 	}
-	float reach = 9.0, uneven = (hills(p * 0.9 + 4.0) - 0.5) * 0.7;
-	for (int i = 0; i < 4; i++) {
-		if (pools[i].z < 0.01) continue;
-		vec2 q = (p - pools[i].xy) / pools[i].zw;
-		reach = min(reach, (length(q) - 1.0) * min(pools[i].z, pools[i].w) + uneven);
+	float reach = 9.0;
+	if (channel > 0.0) {
+		for (int i = 0; i < 8; i++) {
+			vec2 q = p - river[i].xy, way = river[i].zw;
+			float k = clamp(dot(q, way) / max(0.001, dot(way, way)), 0.0, 1.0);
+			reach = min(reach, length(q - way * k));
+		}
+		float bank_shape = (hills(p * 0.81 + 4.0) - 0.5) * 0.52;
+		reach += (cracks > 0.0 ? bank_shape * 0.35 : bank_shape) - channel;
 	}
 	if (reach < 0.6) {
 		// The ground bends down to the water and gets darker there

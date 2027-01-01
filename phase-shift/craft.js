@@ -35,10 +35,16 @@ export const byId = {} // every item, filled by items.js
 
 const part = {ad:'kurzklinge',ap:'funkenstein',as:'flinkdolch',cr:'zielauge',ls:'blutzahn',hp:'rotglas',ar:'blechweste',rg:'moosperle',ha:'taktkugel',ms:'wanderschuhe'}
 
+// These counters change the rest of the run. Only signal a real gain, never a capped stack.
+const lasting = new Set(['ehrgeiz','jahresring','tintenfass','wurzelwerk','jagdguertel','schneekugel','krone-ohne-kratzer','allesfresser','wanderpokal'])
 // Adds to a counter of the item. The values are added up again if it has changed.
 export const grow = (g, b, n = 1, max = Infinity) => {
   const now = clamp((b.n || 0)+n,0,max)
-  if (now!==b.n) { b.n = now; g.dirty = true }
+  if (now!==b.n) {
+    if (now>(b.n || 0) && lasting.has(b.id)) g.pulse(b,'gain')
+    b.n = now
+    g.dirty = true
+  }
 }
 // True once every few seconds
 export const every = (b, dt, wait) => {

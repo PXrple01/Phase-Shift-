@@ -312,6 +312,24 @@ Nur 3D. Vorher waren Fugen und Zeichen nur mit Licht und Schatten aufgemalt, das
 - **Licht:** Wie viel Himmel und Sonne in eine Rille kommt, ist für jede Ecke schon ausgerechnet. Der Boden braucht deshalb keinen eigenen Schatten. Die Richtung der Sonne steht als `SUN` in `slabs.mjs` und muss zu `land.gd` passen.
 - `shaders/floor.gdshader` gibt nur noch Farbe, raue Oberfläche und Licht und liest weniger aus Bildern als vorher. Wer flach über den Boden schaut, sieht dunklere Rillen (`v.y`), sonst wirkt das Startmenü unruhig.
 
+### [x] 21. Fünf eigene Kulissen
+
+- In `3d/make/landmarks.mjs` entstehen die Brücke im Dämmerfeld, die Seilbahn auf der Frosthöhe, die Wasserleitung im Moosgrund, die Gießerei in der Glutschlucht und das Planetenmodell im Sternenriff.
+- `3d/make/worlds.mjs` setzt für jedes Format Gruppen am Rand und lässt die Mitte frei. `3d/scripts/land.gd` und `3d/shaders/land.gdshader` zeichnen den Lauf von Wasser und Lava entlang von acht Abschnitten. Das Sternenriff hat keinen Fluss. `3d/main.gd` lässt oben auf breiten Bildschirmen etwas mehr Platz.
+- Nach Änderungen an den Modellen mit `npm run build` auch `lands.json`, `worlds.bin` und `made.txt` erneuern.
+
+### [x] 22. Begrüßungen im Spind
+
+- `_greeting` in `3d/scripts/actor.gd` gibt jeder der sechs Figuren eine eigene Bewegung während der zwei Sekunden von `hello`. `3d/tools/pierce.gd` prüft dabei auch den Abstand der Waffen zum Körper.
+
+### [x] 23. Leise Hinweise für Items und der Ton des Riesenherzens
+
+- `game.js` nimmt mit `g.pulse` jeweils einen Hinweis an. Über `ledger.js` finden auch Zwillinge und verschmolzene Items ihren Platz. `index.js` und `style.css` lassen nur das betreffende Bild kurz aufleuchten. Bei weniger Bewegung entfällt das Einblenden. Die Hinweise werden nicht gespeichert.
+- Gold steht für einen besonderen Treffer oder Gewinn, Blau für Schutz, Grün für Heilung und Lila für eine wieder verfügbare Fähigkeit. Auslöser stehen in `items.js`, `large.js`, `small.js`, `craft.js` und `game.js`. Dauerhafte Grundwerte, normale Treffer und laufende Regeneration bleiben ruhig.
+- Das Riesenherz lädt im Itembild drei Sekunden lang. Ein zweiter Zähler im selben Platz teilt sich mit ihm die Breite. Erst der auslösende Treffer spielt `giant`. Kurz steht an der Lebensleiste der tatsächliche Zuwachs einschließlich Verstärkungen. Gleichzeitige Herzen zählen zusammen und klingen nur einmal.
+- Den doppelten Herzschlag aus `sounds.js` mit `node 3d/make/sounds.mjs giant` aufnehmen. Dafür braucht man Playwright mit Chromium. Der Pfad zum Browser lässt sich über `CHROMIUM` setzen. Die Aufnahme und die Godot-Importdatei gehören ins Repo.
+- `phase.test.js` prüft unter anderem Aufladen, Abklingen, echte Auslösung, volle Tonliste, doppelte Herzen, Grenzen beim Sammeln, Heilbeginn und Abklingzeit.
+
 ## Regeln und Zeichnung sind getrennt
 
 Die Regeln brauchen keinen Browser und laufen auch in Node. Wer sie verstehen will, fängt damit an:

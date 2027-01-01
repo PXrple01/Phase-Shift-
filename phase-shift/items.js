@@ -55,7 +55,7 @@ export const items = [
     {hit:(g, o, b, n, at) => { for (const x of g.near(at,78,o)) g.harm(x,n*val(b)/100,'item') }}],
   ['schlussstrich','Schlussstrich','Final Line',3000,{ad:35,cr:15},'ad cr',
     'Gegner unter {8+0.6} % Health sterben sofort und geben {20+4} % mehr Punkte.','Enemies below {}% Health fall at once and give {}% more points.',
-    {after:(g, o, b) => { if (o.hp<o.max*val(b)/(o.boss ? 200 : 100)) { o.hp = 0; o.worth = 1+val(b,1)/100 } }}],
+    {after:(g, o, b) => { if (o.hp<o.max*val(b)/(o.boss ? 200 : 100)) { g.pulse(b,'hit'); o.hp = 0; o.worth = 1+val(b,1)/100 } }}],
   ['riesenfaeller','Riesenfäller','Giant Feller',3000,{ad:30,cr:15},'ad cr',
     'Bis zu {25+2} % mehr Schaden gegen Gegner mit viel Health, also Elite und Bosse.','Up to {}% more damage to enemies with a lot of Health, such as elites and bosses.',
     {mul:(g, o, b) => 1+val(b)/100*Math.min(1,o.max/(6*g.unit))}],
@@ -89,7 +89,7 @@ export const items = [
     {hit:(g, o, b) => g.burn(o,val(b)/100,3)}],
   ['adlerauge','Adlerauge','Eagle Eye',2900,{ad:18,cr:25},'ad cr',
     'Jeder kritische Treffer bringt dein Q {0.4+0.04} Sekunden früher zurück.','Every critical hit brings your Q back {} seconds sooner.',
-    {hit:(g, o, b, n, at, crit) => { if (crit) g.hero.cd.q -= val(b) }}],
+    {hit:(g, o, b, n, at, crit) => { if (crit) g.refund(b,'q',val(b)) }}],
   ['kopfgeldbrief','Kopfgeldbrief','Bounty Letter',2800,{ad:32,ms:4},'ad ms',
     'Gegner mit voller Health trifft dein Angriff {2+0.15}-mal so hart.','Your attack hits enemies with full Health {} times as hard.',
     {strong:(g, o, b) => o.hp>=o.max*.999 ? val(b) : 1}],
@@ -136,10 +136,10 @@ export const items = [
     {skill:(g, o, b) => g.chill(o,val(b)/100,1.5)}],
   ['nachklang','Nachklang','Aftertone',2900,{ap:45,ha:10,ms:5},'ap ms',
     'Nach jeder Fähigkeit trifft dein nächster Angriff zusätzlich mit {100+8} % deiner Ability Power.','After every ability your next attack also hits with {}% of your Ability Power.',
-    {cast:(g, b) => { b.n = 1 },hit:(g, o, b) => { if (b.n) { b.n = 0; g.harm(o,(20+g.v.ap)*val(b)/100,'item') } }}],
+    {cast:(g, b) => { b.n = 1 },hit:(g, o, b) => { if (b.n) { b.n = 0; if (g.harm(o,(20+g.v.ap)*val(b)/100,'item')) g.pulse(b,'hit') } }}],
   ['taktgeber','Taktgeber','Metronome',2700,{as:25,ha:15},'as ha',
     'Jeder Angriff macht deine Fähigkeiten {0.15+0.01} Sekunden früher bereit.','Every attack readies your abilities {} seconds sooner.',
-    {hit:(g, o, b) => { for (const k of ['q',...g.tools(true)]) g.hero.cd[k] -= val(b) }}],
+    {hit:(g, o, b) => { for (const k of ['q',...g.tools(true)]) g.refund(b,k,val(b)) }}],
   ['faecherlinse','Fächerlinse','Fan Lens',3000,{ap:40,ha:10},'ap ha',
     'Dein Q kommt dreifach. Die beiden äußeren machen {50+4} % Schaden.','Your Q comes three times. The two outer ones deal {}% damage.',
     {stat:(v, b) => { v.fan = val(b)/100 }}],
@@ -229,7 +229,17 @@ export const items = [
     'Bleibst du 3 Sekunden nah an einem Gegner, trifft dein nächster Angriff extra hart und gibt dir dauerhaft +{12+1} Health. Du wirst dabei immer größer.','Stay close to an enemy for 3 seconds and your next attack hits extra hard and gives you +{} Health for good. You grow bigger every time.',
     {stat:(v, b) => { v.hp += val(b)*(b.n || 0); v.size *= 1+Math.min(.4,.006*(b.n || 0)) },
       tick:(g, b, dt) => { b.t = g.near(g.hero,190).length ? Math.min(3,(b.t || 0)+dt) : Math.max(0,(b.t || 0)-dt) },
-      hit:(g, o, b) => { if (b.t<3) return; b.t = 0; g.harm(o,(80+.15*g.hero.max)*pow(b),'item'); g.spark(o.x,o.y,'#ff8f9c',54,.35); g.say('thump'); grow(g,b) }}],
+      hit:(g, o, b) => {
+        if (!(b.t>=3)) return
+        b.t = 0
+        g.harm(o,(80+.15*g.hero.max)*pow(b),'item')
+        g.spark(o.x,o.y,'#ff8f9c',54,.35)
+        // Isolate this stack from a simultaneous level-up and include Health multipliers.
+        const before = g.maxHealth()
+        grow(g,b)
+        g.pulse(b,'heart',g.maxHealth()-before)
+        g.say('giant')
+      }}],
   ['ofenpanzer','Ofenpanzer','Furnace Plate',2800,{hp:250,ar:30},'hp ar',
     'Alles in deiner Nähe brennt: jede Sekunde {30+2.5} Schaden + {5+0.4} % deiner Health.','Everything near you burns: {} damage + {}% of your Health every second.',
     {aura:g => ({r:96+g.hero.r,c:'#ff9a5c'}),tick:(g, b, dt) => { if (every(b,dt,.5)) for (const o of g.near(g.hero,96+g.hero.r)) g.harm(o,val(b)/2+val(b,1)/200*g.hero.max,'item') }}],
@@ -238,16 +248,22 @@ export const items = [
     {wounded:(g, b, o) => { if (o) g.harm(o,g.last*val(b)/100,'item') }}],
   ['waldherz','Waldherz','Forest Heart',3100,{hp:500},'hp rg',
     'Fünf Sekunden ohne Treffer, dann heilst du jede Sekunde {4+0.3} % deiner Health.','Five seconds without a hit, then you heal {}% of your Health every second.',
-    {tick:(g, b, dt) => { if (g.time-g.hero.last>5) g.heal(val(b)/100*g.hero.max*dt,true) }}],
+    {tick:(g, b, dt) => {
+      const elapsed = g.time-g.hero.last
+      if (elapsed<=5) return
+      const hp = g.hero.hp
+      g.heal(val(b)/100*g.hero.max*dt,true)
+      if (elapsed<=5+dt && g.hero.hp>hp) g.pulse(b,'heal')
+    }}],
   ['blutharnisch','Blutharnisch','Blood Harness',3200,{hp:350,ad:15},'hp ad',
     '{5+0.4} % deiner Health zählen zusätzlich als Attack Damage.','{}% of your Health also counts as Attack Damage.',
     {turn:(v, b) => { v.ad += val(b)/100*v.hp }}],
   ['letzte-linie','Letzte Linie','Last Line',3000,{hp:300,ar:15},'hp ar',
     'Fällst du unter 30 % Health, schützt dich ein Schild, so groß wie {40+3} % deiner Health. Einmal pro Welle.','Below 30% Health a shield worth {}% of your Health protects you. Once per wave.',
-    {wave:(g, b) => { b.n = 0 },low:(g, b) => { if (b.n) return; b.n = 1; g.guard(val(b)/100*g.hero.max,6); g.spark(g.hero.x,g.hero.y,'#bfe9ff',70,.5); g.say('block') }}],
+    {wave:(g, b) => { b.n = 0 },low:(g, b) => { if (b.n) return; b.n = 1; g.pulse(b,'guard'); g.guard(val(b)/100*g.hero.max,6); g.spark(g.hero.x,g.hero.y,'#bfe9ff',70,.5); g.say('block') }}],
   ['schmerzspeicher','Schmerzspeicher','Pain Bank',3200,{ad:25,ar:30},'ad ar',
     '{33+3} % jedes Treffers kommen erst verteilt über 3 Sekunden an. Ein Kill löscht den Rest.','{}% of every hit arrives spread over 3 seconds. A kill clears the rest.',
-    {hurt:(g, n, b) => { const later = n*val(b)/100; b.n = (b.n || 0)+later; b.part = b.n/6; return n-later },kill:(g, o, b) => { b.n = 0 },
+    {hurt:(g, n, b) => { const later = n*val(b)/100; b.n = (b.n || 0)+later; b.part = b.n/6; return n-later },kill:(g, o, b) => { if (b.n>1) g.pulse(b,'guard'); b.n = 0 },
       tick:(g, b, dt) => { if (every(b,dt,.5) && b.n>1) { const n = Math.min(b.n,b.part); b.n -= n; g.hurt(n/g.power,null,{dot:true,by:b.id,how:'item'}) } }}],
   ['nebelschleier','Nebelschleier','Mist Veil',2900,{hp:250,ha:10},'hp ha',
     'Alle {12-0.6} Sekunden fängt ein Schleier den nächsten Treffer komplett ab.','Every {} seconds a veil stops the next hit completely.',
@@ -313,7 +329,7 @@ export const items = [
     {turn:(v, b) => { v.ad += val(b)/100*v.ar }}],
   ['notanker','Notanker','Sheet Anchor',2800,{hp:280,ha:8},'hp ha',
     'Fällst du unter 30 % Health, wird alles um dich langsam und du heilst {20+2} %. Alle {20-1} Sekunden.','If you fall below 30% Health, everything around you slows down and you heal {}%. Every {} seconds.',
-    {tick:(g, b, dt) => { b.t = Math.max(0,(b.t || 0)-dt) },low:(g, b) => { if (b.t>0) return; b.t = val(b,1); g.pets.push({kind:'slow',x:g.hero.x,y:g.hero.y,r:190,left:4}); g.heal(val(b)/100*g.hero.max) }}]
+    {tick:(g, b, dt) => { b.t = Math.max(0,(b.t || 0)-dt) },low:(g, b) => { if (b.t>0) return; b.t = val(b,1); g.pulse(b,'guard'); g.pets.push({kind:'slow',x:g.hero.x,y:g.hero.y,r:190,left:4}); g.heal(val(b)/100*g.hero.max) }}]
 ]),
 
 ...row('extra',[
@@ -352,7 +368,7 @@ export const items = [
     'In jedem Shop würfelst du {2+1}-mal umsonst neu.','You reroll for free {} times in every shop.'],
   ['gluecksklee','Glücksklee','Lucky Clover',1600,{cr:8},'cr',
     'Jeder zwanzigste Kill gibt {5+0.5}-mal so viele Punkte.','Every twentieth kill gives {} times the points.',
-    {kill:(g, o, b) => { b.n = ((b.n || 0)+1)%20; if (!b.n) g.gain(40*o.units*(val(b)-1)*g.tempo(),o.x,o.y-18) }}],
+    {kill:(g, o, b) => { b.n = ((b.n || 0)+1)%20; if (!b.n) { g.pulse(b,'gain'); g.gain(40*o.units*(val(b)-1)*g.tempo(),o.x,o.y-18) } }}],
   ['kompass','Kompass','Compass',1500,{ms:6},'ms',
     'Auf der Karte darfst du auch in Räume gehen, zu denen kein Weg führt, wenn sie nah genug sind (Abstand bis {1+1}).','On the map you may also enter rooms that no path leads to if they are close enough (distance up to {}).'],
   ['siebenmeiler','Siebenmeilenstiefel','Seven-League Boots',1400,{ms:14},'ms',
@@ -596,7 +612,7 @@ export const items = [
       stat:(v, b) => { if (b.souls?.includes('wind')) { v.as += 30*pow(b); v.ms += 15*pow(b) } },
       kill:(g, o, b) => {
         const rest = ['fire','wind','rock','water'].filter(x => !b.souls.includes(x))
-        if (o.boss && rest.length) { b.souls.push(g.pick(rest)); g.dirty = true }
+        if (o.boss && rest.length) { b.souls.push(g.pick(rest)); g.pulse(b,'gain'); g.dirty = true }
         if (b.souls.includes('fire') && !o.boss) g.blast(o.x,o.y,86,o.max*.35*pow(b),'item','#ff9a5c')
       },
       tick:(g, b, dt) => {
@@ -640,13 +656,13 @@ export const items = [
   ['zockerhand','Zockerhand','Gambler’s Hand',4500,{as:35,ha:20,ad:20,ap:30},'',
     'Treffer legen Punkte in einen Topf. Kommst du ohne Treffer durch die Welle, gehört er dir. Sonst ist die Hälfte weg.','Your hits put points into a pot. Get through the wave without being hit and it is yours. Otherwise half of it is gone.',
     {hit:(g, o, b) => { b.n = (b.n || 0)+(1+g.wave*.08)*pow(b) },skill:(g, o, b) => { b.n = (b.n || 0)+(2+g.wave*.12)*pow(b) },
-      clear:(g, b) => { if (!g.clean) b.n /= 2; else if (b.n>=1) { g.gain(b.n,g.hero.x,g.hero.y-20); b.n = 0 } }}],
+      clear:(g, b) => { if (!g.clean) b.n /= 2; else if (b.n>=1) { g.pulse(b,'gain'); g.gain(b.n,g.hero.x,g.hero.y-20); b.n = 0 } }}],
   ['wundertuete','Wundertüte','Grab Bag',4500,{},'',
     'Völlig zufällige Werte. In jedem Shop darfst du sie einmal neu würfeln, und jedes Mal werden sie besser.','Completely random values. You may reroll them once in every shop, and they get better every time.',
     {get:(g, b) => { b.n = 0; b.s = luck(g,0) },again:(g, b) => { b.n++; b.s = luck(g,b.n) }}],
   ['phasenklinge','Phasenklinge','Phase Blade',4500,{ad:35,as:30,ms:6},'',
     'Jeder Angriff holt den Flash {0.3+0.03} Sekunden früher zurück. Nach einem Flash trifft dein nächster Angriff immer kritisch.','Every attack brings Flash back {} seconds sooner. After a Flash your next attack always crits.',
-    {hit:(g, o, b) => { g.hero.cd.d -= val(b) },flash:g => { g.hero.sure = true }}],
+    {hit:(g, o, b) => { g.refund(b,'d',val(b)) },flash:g => { g.hero.sure = true }}],
   ['glaskanone','Glaskanone','Glass Cannon',4500,{ad:30,ap:45},'',
     'Du machst {100+8} % mehr Schaden. Deine Health halbiert sich.','You deal {}% more damage. Your Health is halved.',
     {more:(v, b) => { v.dmg *= 1+val(b)/100; v.hp *= .5 }}],
@@ -673,7 +689,7 @@ export const items = [
     },shot:(g, o, b) => { const p = g.pets.find(p => p.kind==='mirror'); if (p) g.bolt(o,{x:p.x,y:p.y,part:val(b)/100,first:false,r:3,c:'#d9b8ff'}) }}],
   ['zeitmaschine','Zeitmaschine','Time Machine',4500,{ha:30,ap:40},'',
     'Jede Fähigkeit lädt sie um {25+2.5} % auf. Ist sie voll, ist deine Fähigkeit sofort wieder bereit.','Every ability charges it by {}%. Once it is full, your ability is ready again at once.',
-    {cast:(g, b, key) => { b.c = (b.c || 0)+val(b); if (b.c<100) return; b.c -= 100; if (['q','r',...g.tools()].includes(key)) g.hero.cd[key] = .15 }}],
+    {cast:(g, b, key) => { b.c = (b.c || 0)+val(b); if (b.c<100) return; b.c -= 100; if (['q','r',...g.tools()].includes(key)) { g.hero.cd[key] = .15; g.pulse(b,'reset') } }}],
   ['nachthimmel','Nachthimmel','Night Sky',4500,{ap:80},'',
     'Alle 1,5 Sekunden fällt ein Stern auf einen Gegner.','Every 1.5 seconds a star falls on an enemy.',
     {tick:(g, b, dt) => {
@@ -721,7 +737,8 @@ export const items = [
       stat:(v, b) => { if (b.n===0) v.as += 60*pow(b); if (b.n===1) v.ha += 60*pow(b); if (b.n===2) v.ar += 60*pow(b); if (b.n===3) v.cr += 40*pow(b) },more:(v, b) => { if (b.n===4) v.dmg *= 1+.35*pow(b); if (b.n===5) v.hp *= 1+.5*pow(b) }}],
   ['gluecksrad','Glücksrad','Wheel of Fortune',4500,{cr:20,ls:4,ad:20},'',
     'Jeder Kill hat {4+0.4} % Chance auf einen Kern und {6+0.6} % Chance auf 10 % Health.','Every kill has a {}% chance of a core and a {}% chance of 10% Health.',
-    {kill:(g, o, b) => { if (g.chance(val(b)/100)) g.core(1,o.x,o.y-18,true); if (g.chance(val(b,1)/100)) g.heal(.1*g.hero.max) }}],
+    {kill:(g, o, b) => { if (g.chance(val(b)/100)) { g.core(1,o.x,o.y-18,true); g.pulse(b,'gain') }
+      if (g.chance(val(b,1)/100)) { if (g.hero.hp<g.hero.max) g.pulse(b,'heal'); g.heal(.1*g.hero.max) } }}],
   ['uhrwerkherz','Uhrwerkherz','Clockwork Heart',4500,{hp:250,ha:20,ad:20},'',
     'Alle 7 Sekunden fliegen {12+1} Zahnräder auf die Gegner.','Every 7 seconds {} cogs fly at the enemies.',
     {tick:(g, b, dt) => { if (g.wait || !every(b,dt,7)) return; const list = g.near(g.hero,620); g.spark(g.hero.x,g.hero.y,'#ffdc94',70,.35); for (let i = 0; i<val(b) && list.length; i++) g.bolt(list[i%list.length],{speed:520,r:5,c:'#ffdc94',land:x => g.harm(x,28+.45*g.v.ad+.45*g.v.ap,'item')}) }}],
