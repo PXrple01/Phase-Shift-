@@ -16,7 +16,8 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - Zuletzt gebaut wurden fünf eigene Kulissen (21), Begrüßungen im Spind (22) und kurze Hinweise im Itembild einschließlich des eigenen Tons für das Riesenherz (23).
 - Hinweise möglichst im vorhandenen Itembild zeigen. Punkt 24 ergänzt drei Stapelhinweise und verlegt zwei Ringe ins Itembild.
 - Neu sind die drei schwebenden Spitzenwerte und die Rekordtabelle (25), der Schmelzofen bis +6 und das Aufdecken seltener Items (26) sowie Crit-Reaktionen, der letzte Bosstreffer, die Siegesgesten, die fünf Weltreaktionen und die Blende zur Karte (27).
-- 144 Tests bestanden. Die fünf Kulissen und die Begrüßungen wurden mit Godot 4.7.2 unter Linux geprüft. Der Windows-Export mit Godot 4.8, die Lautstärke auf dem Spiel-PC und die Bildrate bei 165 Hz sind noch offen.
+- 144 Tests bestanden. In Godot 4.7.2 unter Linux wurden die fünf Kulissen, die Begrüßungen und die fünf Weltreaktionen geprüft. Für die Bilder der drei Spitzenwerte und der Rekordtabelle wurden in einer separaten Kopie Beispielwerte gesetzt.
+- Der Windows-Export von `472305f` mit Godot 4.8 ist geprüft. Die ZIP enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine 10 die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
 
 ## Mit wem man arbeitet
 
