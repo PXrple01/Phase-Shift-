@@ -2446,3 +2446,45 @@ test('Eagle Eye announces a ready Q and Forest Heart announces the first healing
   tick(7)
   assert.equal(g.pulseNow.at,5.01)
 })
+
+test('Ember Blade and Coffee Pot light up only on reaching full stacks', () => {
+  for (const [id,max,seconds] of [['glutklinge',8,3],['kaffeekanne',5,6]]) {
+    const g = field(9), b = shop.put(g,id), on = byId[id].on
+    const add = () => on.hit ? on.hit(g,null,b) : on.cast(g,b)
+    for (let i=1; i<max; i++) add()
+    assert.ok(!g.pulseNow)
+    add()
+    const first = g.pulseNow
+    assert.equal(first.b,b)
+    assert.equal(first.kind,'gain')
+    g.time += 2
+    add()
+    on.tick(g,b,seconds)
+    assert.equal(g.pulseNow,first)
+    assert.equal(b.n,0)
+    for (let i=0; i<max; i++) add()
+    assert.notEqual(g.pulseNow,first)
+  }
+})
+
+test('Clean Slate signals an actual loss only', () => {
+  const g = field(9), b = shop.put(g,'weisse-weste'), on = byId[b.id].on
+  on.wounded(g,b)
+  for (let i=0; i<5; i++) on.kill(g,null,b)
+  assert.ok(!g.pulseNow)
+  on.wounded(g,b)
+  assert.equal(b.n,2)
+  assert.equal(g.pulseNow.kind,'loss')
+  assert.equal(g.pulseNow.b,b)
+})
+
+test('Cogwheel and Hair’s Breadth use the item icon without a ring around the hero', () => {
+  for (const id of ['zahnrad','haaresbreite']) {
+    const g = field(9), b = shop.put(g,id), on = byId[id].on
+    const before = g.fx.length
+    if (on.close) on.close(g,b)
+    else for (let i=0; i<val(b); i++) on.cast(g,b,'q')
+    assert.equal(g.pulseNow.b,b)
+    assert.equal(g.fx.length,before)
+  }
+})

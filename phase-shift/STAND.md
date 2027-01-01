@@ -4,7 +4,7 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 
 1. `AGENTS.md` im Hauptordner: die Regeln für alles.
 2. Diese Datei: wo wir stehen, was gewünscht ist, was schon schiefging.
-3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 23, mit Zahlen und Stellen im Code.
+3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 24, mit Zahlen und Stellen im Code.
 4. `3d/checks/`: die Prüfungen. Was sie tun, steht oben in jeder Datei.
 
 ## Wo wir stehen
@@ -14,7 +14,8 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - Der Code in `phase-shift/` wird trotzdem weiter geändert: Die Windows-Version führt ihn aus.
 - Fertig sind alle 100 Wellen, 6 Figuren mit je 2 Ults, die Items und Kombos, Karte, Shop, Spind, Akte, Übungsplatz und 3 Schwierigkeiten. Es ist gerade keine Aufgabe halb fertig.
 - Zuletzt gebaut wurden fünf eigene Kulissen (21), Begrüßungen im Spind (22) und kurze Hinweise im Itembild einschließlich des eigenen Tons für das Riesenherz (23).
-- 138 Tests bestanden. Die fünf Kulissen und die Begrüßungen wurden mit Godot 4.7.2 unter Linux geprüft. Der Windows-Export mit Godot 4.8, die Lautstärke auf dem Spiel-PC und die Bildrate bei 165 Hz sind noch offen.
+- Hinweise möglichst im vorhandenen Itembild zeigen. Punkt 24 ergänzt drei Stapelhinweise und verlegt zwei Ringe ins Itembild.
+- 141 Tests bestanden. Die fünf Kulissen und die Begrüßungen wurden mit Godot 4.7.2 unter Linux geprüft. Der Windows-Export mit Godot 4.8, die Lautstärke auf dem Spiel-PC und die Bildrate bei 165 Hz sind noch offen.
 
 ## Mit wem man arbeitet
 

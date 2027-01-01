@@ -330,6 +330,12 @@ Nur 3D. Vorher waren Fugen und Zeichen nur mit Licht und Schatten aufgemalt, das
 - Den doppelten Herzschlag aus `sounds.js` mit `node 3d/make/sounds.mjs giant` aufnehmen. Dafür braucht man Playwright mit Chromium. Der Pfad zum Browser lässt sich über `CHROMIUM` setzen. Die Aufnahme und die Godot-Importdatei gehören ins Repo.
 - `phase.test.js` prüft unter anderem Aufladen, Abklingen, echte Auslösung, volle Tonliste, doppelte Herzen, Grenzen beim Sammeln, Heilbeginn und Abklingzeit.
 
+### [x] 24. Hinweise direkt im Itembild
+
+- In `craft.js` leuchten Glutklinge und Kaffeekanne beim Erreichen von acht bzw. fünf Stapeln einmal golden auf. Die Weiße Weste leuchtet bei einem tatsächlichen Verlust korallenrot auf. `game.js` und `style.css` verwenden dafür den vorhandenen Platz und die bisherige Begrenzung auf einen Hinweis.
+- Bei Zahnrad und Haaresbreite übernimmt das Itembild den Hinweis vollständig. Die zusätzlichen Ringe um die Figur entfallen in `small.js` und `large.js`. Schilde und Treffer am Gegner bleiben erkennbar. Keine neuen Töne.
+- `phase.test.js` prüft das Erreichen der Grenze, erneutes Aufladen, den Verlust und die Anzeige ohne Ringe.
+
 ## Regeln und Zeichnung sind getrennt
 
 Die Regeln brauchen keinen Browser und laufen auch in Node. Wer sie verstehen will, fängt damit an:

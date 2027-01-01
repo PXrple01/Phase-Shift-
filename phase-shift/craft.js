@@ -41,7 +41,9 @@ const lasting = new Set(['ehrgeiz','jahresring','tintenfass','wurzelwerk','jagdg
 export const grow = (g, b, n = 1, max = Infinity) => {
   const now = clamp((b.n || 0)+n,0,max)
   if (now!==b.n) {
-    if (now>(b.n || 0) && lasting.has(b.id)) g.pulse(b,'gain')
+    const full = now===max && (b.id==='glutklinge' || b.id==='kaffeekanne')
+    if (now>(b.n || 0) && (full || lasting.has(b.id))) g.pulse(b,'gain')
+    if (now<b.n && b.id==='weisse-weste') g.pulse(b,'loss')
     b.n = now
     g.dirty = true
   }

@@ -22,7 +22,7 @@ import { offer, talentOf } from './talents.js'
 // Only a spent defence or a real damage cap. Passive resistances stay quiet.
 const defence = new Set(['nebelschleier','federkissen','eisenlunge','porzellanhaut','seifenblase','fanghandschuh','brummkreisel','glueckssieben'])
 const empowered = new Set(['drittschlag','gummiband','mondscherbe','dampfkessel','notenblatt','glueckssieben'])
-const priority = {hit:1,heal:2,reset:3,gain:4,guard:5,heart:6}
+const priority = {hit:1,heal:2,reset:3,gain:4,loss:4,guard:5,heart:6}
 
 export const heartTime = 1.15 // time to read the gain in the life bar
 export const finale = 100 // the last wave

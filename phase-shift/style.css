@@ -484,6 +484,7 @@
 #phase .phase-bag span{width:32px;height:32px;border-radius:7px;background:var(--deep);box-shadow:var(--rim);position:relative}
 #phase .phase-bag img{display:block;width:100%;height:100%;border-radius:7px;clip-path:inset(0 round 7px)}
 #phase .phase-glint{position:absolute;inset:1px;border-radius:8px;opacity:0;background:#ffe19e;pointer-events:none}
+#phase .phase-glint.loss{background:#ff7255}
 #phase .phase-glint.heart{background:#ff96a8}
 #phase .phase-glint.guard{background:#a2dfff}
 #phase .phase-glint.heal{background:#73ffcc}

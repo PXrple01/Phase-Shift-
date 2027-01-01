@@ -79,7 +79,7 @@ export const small = [
     }}],
   ['zahnrad','Zahnrad','Cogwheel',650,{ha:6},'',
     'Jede {6+0}. Fähigkeit ist sofort wieder bereit, nur die großen nicht.','Every {}th ability is ready again at once, except the large ones.',
-    {cast:(g, b, key) => { if ((key==='q' || g.tools().includes(key)) && nth(b,val(b))) { g.hero.cd[key] = 0; g.pulse(b,'reset'); g.spark(g.hero.x,g.hero.y,'#ffdc94',40,.3) } }},{count:b => [b.n || 0,val(b)]}],
+    {cast:(g, b, key) => { if ((key==='q' || g.tools().includes(key)) && nth(b,val(b))) { g.hero.cd[key] = 0; g.pulse(b,'reset') } }},{count:b => [b.n || 0,val(b)]}],
   ['gluehwuermchen','Glühwürmchen','Firefly',650,{ap:12},'',
     'Es kreist um dich und sticht jeden Gegner, den es berührt.','It circles you and stings every enemy it touches.',
     {tick:(g, b) => mate(g,b,{kind:'firefly',tick:(g, p, dt) => {

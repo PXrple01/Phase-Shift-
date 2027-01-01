@@ -460,7 +460,7 @@ export const large = [
     }}],
   ['haaresbreite','Haaresbreite','Hair’s Breadth',2700,{hp:150,ms:8},'rennfahne hp',
     'Verfehlt dich etwas nur knapp, heilst du {3+0.3} % und machst 3 Sekunden lang {20+2} % mehr Schaden.','When something barely misses you, you heal {}% and deal {}% more damage for 3 seconds.',
-    {close:(g, b) => { if (b.t>2.5) return; g.pulse(b,'heal'); b.t = 3; g.heal(val(b)/100*g.hero.max); g.spark(g.hero.x,g.hero.y,'#ffe07a',40,.3) },tick:(g, b, dt) => cool(b,dt),mul:(g, o, b) => b.t>0 ? 1+val(b,1)/100 : 1}],
+    {close:(g, b) => { if (b.t>2.5) return; g.pulse(b,'heal'); b.t = 3; g.heal(val(b)/100*g.hero.max) },tick:(g, b, dt) => cool(b,dt),mul:(g, o, b) => b.t>0 ? 1+val(b,1)/100 : 1}],
   ['schuldschein','Schuldschein','IOU',2700,{hp:300},'hp hp',
     'Statt zu fallen zahlst du 1500 Punkte und stehst mit {40+4} % Health wieder auf. Jedes Mal kostet es 1500 mehr.','Instead of falling you pay 1500 points and stand up again with {}% Health. Every time it costs 1500 more.',
     {save:(g, b) => {
