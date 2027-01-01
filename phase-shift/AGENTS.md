@@ -336,6 +336,23 @@ Nur 3D. Vorher waren Fugen und Zeichen nur mit Licht und Schatten aufgemalt, das
 - Bei Zahnrad und Haaresbreite übernimmt das Itembild den Hinweis vollständig. Die zusätzlichen Ringe um die Figur entfallen in `small.js` und `large.js`. Schilde und Treffer am Gegner bleiben erkennbar. Keine neuen Töne.
 - `phase.test.js` prüft das Erreichen der Grenze, erneutes Aufladen, den Verlust und die Anzeige ohne Ringe.
 
+### [x] 25. Rekorde am Ende einer Runde
+
+- Links über dem Itemring schweben drei Werte in absteigender Größe. „Alle Bestwerte“ schaltet die Mitte zwischen bisheriger Auswertung und acht Vergleichen um. Die Tabelle zeigt Punkte, höchsten einzelnen Crit, Spitzenwerte von AP, AD und Leben, besiegte Gegner, Kills in drei Sekunden und die längste Folge perfekter Wellen.
+- `records.js` stellt überbotene frühere Rekorde nach vorne. Innerhalb der Gruppen zählt der Anteil am jeweiligen bisherigen Rekord. Beim ersten Mal gibt es für die Sortierung Vergleichswerte pro Kategorie. Der Crit zählt wie die Schadenszahl beim Treffer, vor dem Zusammenfassen mehrerer Zahlen.
+- `game.js` speichert die Spitzen der Runde in `peak` und den Vergleichsstand vom Start in `records`. Beide reisen im Spielstand mit. `profile.js` übernimmt wie bisher die Höchstwerte. Ältere Spielstände liefern für neu gemessene Werte nur die Werte ab dem Update.
+
+### [x] 26. Schmelzofen und seltene Funde
+
+- In `shop.js` bekommen beide Hälften die höhere Stufe plus eins. Nur der Ofen kann so +6 erreichen. Kerne gehen weiterhin bis +5, Erwecken geht auch bei +6. `melt-view.js` zeigt das Ergebnis vor der Wahl. Beim Verschmelzen holen beide Teile aus und treffen im Kessel aufeinander.
+- `shop-view.js` zeigt bei prismatischen Items, Flüchen und Trophäen einmal pro Auslage einen Lichtschein. `3d/rules/main.js` und `3d/scripts/shelf.gd` färben den Rand des Podests mit. `forge` und `unveil` sind eigene Geräusche aus `sounds.js`, aufgenommen mit `3d/make/sounds.mjs`.
+
+### [x] 27. Treffer, Siegesfeiern und Übergang zur Karte
+
+- `game.js` und `3d/rules/scene.js` lassen überlebende Gegner nach einem Crit kurz nachgeben. Die vorhandenen größeren Taumelbewegungen gehen vor. `cinema.js` hält den letzten Bosstreffer 65 ms an und fährt in Zeitlupe näher heran.
+- `3d/rules/picture.js` meldet die Zeit bis zur nächsten Seite. `3d/scripts/finale.gd` zeichnet die Siegesreaktion hinter den Anzeigen und die diagonale Blende auf einer eigenen Ebene davor. Die Karte öffnet sich entlang einer goldenen Linie. Die Übergänge nutzen die bestehende Wartezeit.
+- Nach dem Boss kommen je nach Welt Blüten, Nordlicht, aufleuchtende Pilze, Feuer aus der Gießerei oder eine Sternschnuppe. `actor.gd` spielt für jede Figur eine eigene Geste. `tools/pierce.gd` prüft die Waffen dabei. Bei reduzierter Bewegung bleiben Kamera, Figur und Kulisse ruhig.
+
 ## Regeln und Zeichnung sind getrennt
 
 Die Regeln brauchen keinen Browser und laufen auch in Node. Wer sie verstehen will, fängt damit an:

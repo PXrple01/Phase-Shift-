@@ -4,6 +4,7 @@ import { boltsOf, bonds, tints } from './bolts.js'
 import { openBook } from './book-view.js'
 import { placeOf } from './places.js'
 import { choice, ultimate } from './talent-view.js'
+import { podium } from './records.js'
 import { furnace } from './melt-view.js'
 import { talentAt, talentOf } from './talents.js'
 import { entrance, lastHit, second, strip } from './cinema.js'
@@ -120,7 +121,7 @@ export function openArena(lang) {
   let film = null, filmed = 0, slow = null, final = null, view = null, eyes = null // the camera and the strip with your eyes, see cinema.js
   let own = {pain:0}, long = 0, drawn = '', seen = 0, tip = '', tipEnd = 0, gift = null, packed = '', tier = '', idle = true // idle: nobody has played this game yet
   function fresh(width = 960, height = 570, load = null) {
-    game = newGame(width,height,Math.random,{hero,load,map:true,known:new Set(profile.file.combos),locked:profile.locked(),mastered:profile.open('ult:'+(load?.kit ?? hero)),nemesis:profile.file.nemesis,will:profile.file.will,moon,gift:true})
+    game = newGame(width,height,Math.random,{hero,load,map:true,records:profile.file.peak,known:new Set(profile.file.combos),locked:profile.locked(),mastered:profile.open('ult:'+(load?.kit ?? hero)),nemesis:profile.file.nemesis,will:profile.file.will,moon,gift:true})
     if (game.nemesis) prepare([game.nemesis.id,'moon'].map(id => 'scar:'+id))
     idle = true
     news = []
@@ -584,11 +585,12 @@ export function openArena(lang) {
   function endPage() {
     if (!game.score) scores.save(0,game.wave)
     const won = game.state==='won', look = lookBack(game,{t,number,figure,picture,symbol})
+    const highlights = podium(game,profile.file.peak,t,number)
     return {ready:dial,page:`<div class="phase-scene phase-halt phase-over"><canvas class="phase-dim" aria-hidden="true"></canvas>
       ${upper(`${t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
-      <div class="phase-view">${me(game.bag.some(part) ? `<p class="phase-key">${t('Anteil am Schaden','Share of the damage')}${game.bag.some(b => deeds(game,b).guards) ? `, ${symbol('shield')} ${t('am Schutz','of the protection')}` : ''}</p>` : '')}
+      <div class="phase-view">${me(game.bag.some(part) ? `<p class="phase-key">${t('Anteil am Schaden','Share of the damage')}${game.bag.some(b => deeds(game,b).guards) ? `, ${symbol('shield')} ${t('am Schutz','of the protection')}` : ''}</p>` : '',highlights.top)}
         <div class="phase-finish"><h1>${won ? t('Geschafft','Victory') : `${t('Welle','Wave')} ${game.wave}`}</h1>
-          <section class="phase-sheet phase-glass"><div class="phase-facts">${won ? `<p class="phase-won">${t(`Alle ${finale} Wellen geschafft`,`All ${finale} waves cleared`)}</p>` : ''}${look || `<dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>`}${game.fell ? sworn(game.fell) : ''}${mastering()}</div><div class="phase-tell" aria-live="polite"></div></section></div>
+          <section class="phase-sheet phase-glass"><div class="phase-facts">${highlights.list}<div class="phase-outcome">${won ? `<p class="phase-won">${t(`Alle ${finale} Wellen geschafft`,`All ${finale} waves cleared`)}</p>` : ''}${look || `<dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>`}${game.fell ? sworn(game.fell) : ''}${mastering()}</div></div><div class="phase-tell" aria-live="polite"></div></section></div>
         ${standing(game.score,`<p class="phase-past">${t('Bestwert','Best score')} <b>${number(scores.read().best ?? 0)}</b></p>${unlocked(news.length>4 ? 3 : 4)}`)}
         ${panes()}</div>
       <div class="phase-lower"><div class="phase-words">${word('book','book',t('Akte','File'))}${word('lobby','person',t('Figur und Mond','Figure and moon'))}</div>${way(game.wave || 1,finale,t)}<button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button></div></div>`}
@@ -607,7 +609,7 @@ export function openArena(lang) {
   const screenButton = () => word('fullscreen','screen','','hidden')
   const upper = (title, more = '') => `<div class="phase-upper"><h2>${title}</h2><div class="phase-tools">${word('renew','again',t('Neue Version laden','Load new version'),'hidden')}${more}${word('tune','gear',t('Einstellungen','Settings'),'aria-expanded="false"')}</div></div>`
   const sky = () => `<small>${t(moons[game.moon].de,moons[game.moon].en)}</small>`
-  const me = (more = '') => `<section class="phase-me" aria-label="${t('Figur','Figure')}"><div class="phase-stand"></div><h2>${t(game.kit.de,game.kit.en)} <small>Level ${game.hero.level}</small></h2>${more}<div class="phase-ties" role="group" aria-label="${t('Deine Kombos','Your combos')}"></div></section>`
+  const me = (more = '', above = '') => `<section class="phase-me" aria-label="${t('Figur','Figure')}">${above}<div class="phase-stand"></div><h2>${t(game.kit.de,game.kit.en)} <small>Level ${game.hero.level}</small></h2>${more}<div class="phase-ties" role="group" aria-label="${t('Deine Kombos','Your combos')}"></div></section>`
   // What you seldom need lies on two panes that only open when you ask for them
   const panes = (more = '') => `<section class="phase-more phase-glass" aria-label="${t('Einstellungen','Settings')}" hidden>${slider(lang)}
       ${canLock ? `<button class="phase-word phase-flip" data-act="lock" aria-pressed="${lockWanted}"><i><u></u></i><span>${t('Maus im Spiel halten','Keep the mouse in the game')}</span></button>` : ''}${more}</section>
@@ -796,6 +798,12 @@ export function openArena(lang) {
     if (a==='quit') end.hasAttribute('data-sure') ? finish() : quit(end)
     else if (end?.hasAttribute('data-sure')) quit(end)
     if (a==='continue') { hero = heroOf[profile.file.run.kit] ? profile.file.run.kit : hero; resume(profile.file.run) }
+    if (a==='records') {
+      const list = find('.phase-records')
+      list.hidden = !list.hidden
+      find('.phase-outcome').hidden = !list.hidden
+      find('[data-act=records]').setAttribute('aria-pressed',String(!list.hidden))
+    }
     if (a==='book') book()
     if (a==='yard') bench()
     if (a==='lobby') menu('start')

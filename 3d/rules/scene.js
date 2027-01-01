@@ -333,6 +333,11 @@ export function stage(tilt, most) {
         for (const {a,k} of stars(o.reel,calm)) if (k>.3) bodies.push({id:'star',x:wx(o.x+Math.cos(a)*o.r*1.05),z:wz(o.y+Math.sin(a)*o.r*.95),y:(up+o.r*2.5)*U,k:(.2+o.r*.0085)*k,yaw:0,roll:Math.cos(a)*.5,a:1,tone:none})
       }
       else { const wave = jolt(g,o,calm); if (wave) one.reel = wave }
+      if (!one.reel && !calm && o.pressed!==undefined && g.time-o.pressed<.2) {
+        const u = (g.time-o.pressed)/.2
+        const tall = 1-(o.boss ? .055 : .13)*Math.sin(2*Math.PI*u)*(1-u)
+        one.reel = {tall,wide:1/Math.sqrt(tall),lean:0,a:0}
+      }
       if (view?.list?.includes(o)) { one.act = 1; drama(o) } // the film is about it
       foes.push(one)
       ;(o.parts ?? []).forEach((q, i) => { foes.push({...one,n:one.n+'/'+i,x:wx(q.x),z:wz(q.y),yaw:angle(q,hero),born:.5*born,scar:0}) }) // its reflection

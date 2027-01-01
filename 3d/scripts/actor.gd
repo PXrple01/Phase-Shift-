@@ -479,6 +479,22 @@ func _greeting() -> Dictionary:
 
 ## What it does right now besides attacking. k: how much it counts against everything else
 func _cast() -> Dictionary:
+	if act == "cheer" and since < 1.42:
+		var t := since / 1.42
+		var k := _soft(t / 0.18) * (1 - _soft((t - 0.7) / 0.3))
+		var beat := sin(t * TAU * 2)
+		match id:
+			"bulwark": # two proud chest beats
+				return {"k": k, "tall": 1.03, "twist": 0.13 * beat, "nod": -0.22 * absf(beat)}
+			"weaver": # lift the chin towards the light
+				return {"k": k, "nod": -0.32, "lean": Vector2(-0.15, 0.08 * beat), "twist": 0.18}
+			"dancer": # dip and turn
+				return {"k": k, "twist": 0.52 * sin(t * TAU), "tall": 1 - 0.09 * beat, "lean": Vector2(0.08, 0.14 * beat)}
+			"swarm": # bounce twice
+				return {"k": k, "tall": 1 - 0.11 * beat, "nod": 0.24 * beat, "twist": -0.17}
+			"time": # wind back and stop
+				return {"k": k, "twist": 0.35 * cos(t * TAU), "nod": 0.2 * beat}
+		return {"k": k, "R": _swing("right", "toolR", Vector3(-0.35, 0, -2.42 + 0.19 * beat)), "lean": Vector2(-0.1, 0.05)}
 	if act == "hello" and since < 2.0:
 		return _greeting()
 	# The landslide: before every quake he lifts the hammer, then it comes down. The payback ends with one of these.

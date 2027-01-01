@@ -101,6 +101,11 @@ export function lastHit(g, {x, y, boss}) {
     time += dt
     const k = time/end
     if (k>=1) return null
-    return [.2+.8*soft((k-.4)/.6),closer(g,{x,y},boss ? 1.22 : 1.09,Math.sin(Math.PI*soft(k))**2)]
+    if (boss) {
+      // Hold the fracture, follow the fragments, leave room for the celebration.
+      const focus = soft(time/.34)*(1-soft((time-.46)/.93))
+      return [time<.065 ? 0 : .12+.88*soft((time-.38)/.88),closer(g,{x,y},1.33,focus)]
+    }
+    return [.2+.8*soft((k-.4)/.6),closer(g,{x,y},1.09,Math.sin(Math.PI*soft(k))**2)]
   }
 }

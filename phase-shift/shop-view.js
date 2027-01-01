@@ -30,6 +30,7 @@ const habits = () => { const h = {tips:true,sips:false}; try { Object.assign(h,J
 const keep = h => { try { window.localStorage.setItem(drawer,JSON.stringify(h)) } catch {} }
 
 // root: the empty element for it · leave: called when the next wave is about to start
+const revealed = new WeakSet()
 export function shelves(root, g, {t, number, sound, done}) {
   let waking = false, picked = -1, look = -1, note = '', wanted = '', fresh = [], shown = -1, tapped = 0 // look: the stand you have chosen · shown: the card of three whose values are compared
   const habit = habits()
@@ -112,7 +113,7 @@ export function shelves(root, g, {t, number, sound, done}) {
     const b = g.bag[picked], c = open(look) ? g.shop.cards[look] : null, cores = n => `${n} ${n===1 ? t('Kern','core') : t('Kerne','cores')}`
     if (b) {
       const both = inside([b]), price = canUpgrade(g,picked) && upgradePrice(g,b)
-      return `${price ? button('upgrade',picked,`${t('Verbessern','Upgrade')}, ${cores(price)}`,{off:price>g.cores,more:'class="phase-go"'}) : canWake(g,picked) ? button('rouse',undefined,t('Erwecken','Awaken'),{more:'class="phase-go"'}) : b.up===top ? `<small>${b.live ? t('Erwacht','Awake') : t('Höchste Stufe','Highest step')}</small>` : ''}
+      return `${price ? button('upgrade',picked,`${t('Verbessern','Upgrade')}, ${cores(price)}`,{off:price>g.cores,more:'class="phase-go"'}) : canWake(g,picked) ? button('rouse',undefined,t('Erwecken','Awaken'),{more:'class="phase-go"'}) : b.up>=top ? `<small>${b.live ? t('Erwacht','Awake') : t('Höchste Stufe','Highest step')}</small>` : ''}
         ${button('sell',picked,`${t('Verkaufen','Sell')}, +${number(sellPrice(b,g))}`,{more:'class="phase-edge"'})}${canSwap(g,picked) ? button('swap',picked,t('Tauschen','Swap'),{more:`class="phase-edge" aria-label="${t('Gegen ein anderes tauschen','Swap for another one')}"`}) : ''}${both.some(b => b.id==='wundertuete' && !b.rolled) ? button('again',picked,t('Werte neu würfeln','Reroll its values'),{more:'class="phase-edge"'}) : ''}`
     }
     if (!c) return ''
@@ -200,6 +201,30 @@ export function shelves(root, g, {t, number, sound, done}) {
     if (soft && !g.calm) card.firstChild.animate([{opacity:0,transform:'scale(.5) rotate(-40deg)'},{opacity:1,transform:'none'}],{duration:600,easing:'cubic-bezier(.2,.8,.2,1)'})
   }
 
+  // The same spread is redrawn on hover, selection and purchase.
+  function reveal() {
+    const prize = g.state==='prize', cards = prize ? g.prize : g.shop.cards
+    if (revealed.has(cards)) return
+    revealed.add(cards)
+    let count = 0
+    const rows = root.querySelectorAll(prize ? '.phase-deck>article' : '.phase-stands>article')
+    cards.forEach((card,i) => {
+      const item = byId[prize ? card : card.id], row = rows[i]
+      if (!row || card.sold || !(item.trophy || item.k==='prisma' || item.k==='fluch')) return
+      const icon = row.querySelector('.phase-shot')
+      if (!icon) return
+      if (!count) sound('unveil')
+      const delay = Math.min(count++,3)*115
+      if (g.calm) return
+      const light = document.createElement('i')
+      light.className = 'phase-reveal '+item.k
+      icon.append(light)
+      row.setAttribute('data-lit',item.k)
+      const glow = light.animate([{opacity:0,transform:'scale(.33)'},{opacity:1,offset:.38,transform:'scale(1)'},{opacity:0,transform:'scale(1.32)'}],{duration:760,delay})
+      glow.onfinish = () => row.removeAttribute('data-lit')
+      icon.animate([{transform:'scale(.63)',opacity:.15},{transform:'scale(1.09)',opacity:1,offset:.58},{transform:'scale(1)',opacity:1}],{duration:590,delay,fill:'backwards',easing:'ease-out'})
+    })
+  }
   function show(focus) {
     note = (note+news()).trim()
     const more = g.state==='shop' && g.wide===1
@@ -213,6 +238,7 @@ export function shelves(root, g, {t, number, sound, done}) {
       root.scrollTop = 0
       return root.querySelector('h2').focus({preventScroll:true})
     }
+    reveal()
     root.scrollTop = focus==='start' ? 0 : top
     if (g.state==='shop') { advise(); count() }
     // The new place and new lightning come softly

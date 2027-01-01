@@ -8,6 +8,7 @@ import { byId, items, val, values } from './phase-shift/items.js'
 import { figure } from './phase-shift/figures.js'
 import * as shop from './phase-shift/shop.js'
 import { scoreBook } from './phase-shift/index.js'
+import { podium, results } from './phase-shift/records.js'
 import { formOf, forms, offers } from './phase-shift/awake.js'
 import { boltsOf, bonds, tied, tints } from './phase-shift/bolts.js'
 import { looks } from './3d/rules/ult-fx.js'
@@ -2487,4 +2488,63 @@ test('Cogwheel and Hair’s Breadth use the item icon without a ring around the 
     assert.equal(g.pulseNow.b,b)
     assert.equal(g.fx.length,before)
   }
+})
+
+test('the furnace improves both max-level halves and keeps normal upgrades capped', () => {
+  const g = field(9)
+  for (const id of ['riesenherz','sonnenklinge']) shop.put(g,id,[],{least:5})
+  const before = g.hero.max
+  const preview = shop.alloy(...g.bag)
+  g.state = 'melt'
+  const b = shop.melt(g,0,1)
+  assert.equal(b.up,6)
+  assert.equal(b.mate.up,6)
+  assert.equal(preview.up,b.up)
+  assert.ok(g.hero.max>before)
+  assert.equal(shop.canUpgrade(g,0),false)
+  assert.ok(shop.canWake(g,0))
+  const back = newGame(960,570,dice(4),{load:g.pack()})
+  assert.equal(back.bag[0].mate.up,6)
+  assert.equal(back.hero.max,g.hero.max)
+})
+
+test('personal records keep the highest crit and AP after selling, saving and resuming', () => {
+  const box = memory(), profile = openFile(() => box)
+  profile.file.peak.critHit = 20
+  const g = newGame(960,570,dice(5),{records:profile.file.peak})
+  const o = g.call('brawler',{x:220,y:220,born:0,life:1000})
+  const hit = g.harm(o,200,'aa',true)
+  g.harm(o,10,'aa',true)
+  g.harm(o,350,'aa',false)
+  shop.put(g,'kaffeekanne')
+  const ap = Math.round(g.v.ap)
+  g.bag = []
+  g.refresh()
+  assert.ok(g.v.ap<ap)
+  g.state = 'shop'
+  profile.take(g)
+  const file = openFile(() => box).file
+  const back = newGame(960,570,dice(4),{load:file.run,records:file.peak})
+  assert.equal(back.records.critHit,20)
+  assert.equal(back.peak.ap,ap)
+  assert.equal(file.peak.critHit,Math.round(hit))
+  assert.ok(results(back,file.peak).find(r => r.key==='critHit').record)
+  const next = newGame(960,570,dice(4),{records:file.peak})
+  assert.ok(!results(next,file.peak).find(r => r.key==='critHit').record)
+  const {top,list} = podium(back,file.peak,de => de,String)
+  assert.equal(top.match(/class="phase-peak /g).length,3)
+  assert.ok(list.includes('Höchster Crit') && list.includes('Max. AP'))
+})
+
+test('the last boss hit holds for an instant then returns to full speed', () => {
+  const g = field(4), shot = lastHit(g,{x:300,y:240,boss:true})
+  const speeds = [], zoom = []
+  for (let frame; (frame = shot(1/120));) {
+    speeds.push(frame[0])
+    zoom.push(frame[1].k)
+    assert.ok(speeds.length<190)
+  }
+  assert.equal(speeds[0],0)
+  assert.equal(speeds.at(-1),1)
+  assert.ok(Math.max(...zoom)>1.3 && zoom.at(-1)===1)
 })

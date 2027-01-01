@@ -75,7 +75,10 @@ func _place(cam: Camera3D, what: Dictionary, window: Vector2, up: float) -> void
 		plates[i].scale = Vector3.ONE * k * far
 		for part: MeshInstance3D in plates[i].get_meta("parts").values(): # the black line is as thick on the screen in every row
 			part.set_instance_shader_parameter("rim", LINE * far)
-		plates[i].get_meta("parts").ring.set_instance_shader_parameter("tone", Color("#d9c6ff") if s[3] else Color("#7a68d8"))
+		var rim := Color("#d9c6ff") if s[3] else Color("#7a68d8")
+		if s.size() > 4 and s[4]:
+			rim = Color("#ff8078") if s[4] == "fluch" else Color("#ffe4a0")
+		plates[i].get_meta("parts").ring.set_instance_shader_parameter("tone", rim)
 	var me: Array = what.me
 	if who != me[0]:
 		who = me[0]

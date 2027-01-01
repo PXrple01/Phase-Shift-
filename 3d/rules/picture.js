@@ -9,7 +9,16 @@ export const prepare = async () => {}
 
 export function draw(ctx, g, more = {}) {
   const {canvas} = ctx
-  if (!more.bare) { shown.g = g; shown.now = main.show(g,more); const {list,...view} = more.view ?? {}; shown.now.view = more.view ? view : null; shown.now.push = nudge(g,more.calm); return }
+  if (!more.bare) {
+    shown.g = g
+    shown.now = main.show(g,more)
+    shown.now.clear = g.wait>0 && g.wave<100 ? g.wait : 0
+    shown.now.victory = !!(g.wait && g.bossWave)
+    const {list,...view} = more.view ?? {}
+    shown.now.view = more.view ? view : null
+    shown.now.push = nudge(g,more.calm)
+    return
+  }
   let s = shown.small.get(canvas)
   if (!s) shown.small.set(canvas,s = stage(tilt,1024))
   s.now = s.show(g,more)

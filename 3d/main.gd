@@ -9,6 +9,7 @@ var rig := Rig.new()
 var land := Land.new()
 var marks := Marks.new()
 var pages := Pages.new()
+var finale := preload("res://scripts/finale.gd").new()
 var noise := Sounds.new()
 var lens := Lens.new()
 var shelf := Shelf.new()
@@ -43,7 +44,7 @@ func _ready() -> void:
 	add_child(shelf)
 	add_child(table)
 	rig.make_current()
-	for layer: Array in [[lens, 0], [locker, 1], [marks, 1], [pages, 2]]:
+	for layer: Array in [[lens, 0], [locker, 1], [finale, 1], [marks, 1], [pages, 2], [finale.shutter, 3]]:
 		var c := CanvasLayer.new()
 		c.layer = layer[1]
 		add_child(c)
@@ -165,6 +166,7 @@ func _process(dt: float) -> void:
 	if lens.visible:
 		lens.look(rig, land.haze, scene)
 	locker.show_team(f.team if mode == "start" else null, dt, Store.calm())
+	finale.advance(dt, mode, scene, now, field.actor, rig, Store.calm())
 	pages.take(f.pages, f.gauge, f.small, dt)
 	if not warm:
 		warm = true

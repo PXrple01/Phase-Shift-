@@ -1104,3 +1104,28 @@
 @media (min-width:1000px) and (max-width:1199px){#phase .phase-slots[data-wide]{grid-template-columns:repeat(8,46px);gap:13px}}
 @media (max-width:639px){#phase .phase-slots[data-wide]{--n:4;gap:14px}} /* two rows, so that a finger still meets them */
 @media (prefers-reduced-motion:reduce){#phase .phase-note{transition:none}}
+
+/* Run highlights float above the item ring. */
+#phase .phase-over .phase-stand{width:min(100%,29vh,300px)}
+#phase .phase-highs{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;margin-bottom:6px}
+#phase .phase-peak{width:94%;display:flex;align-items:center;justify-content:center;gap:13px;border-radius:44px;background:linear-gradient(90deg,transparent,#211b3f 23%,#211b3f 77%,transparent);padding:4px 0}
+#phase .phase-peak b{font-size:min(27px,2.4vw);line-height:1.15;color:#ffbea8}
+#phase .phase-peak span{display:flex;flex-direction:column;align-items:start;line-height:1.15;font-size:15px}
+#phase .phase-peak small{font-size:13px;letter-spacing:1px;color:var(--gold)}
+#phase .peak-0 b{font-size:min(46px,3.55vw);color:var(--gold)}
+#phase .peak-1 b{font-size:min(35px,3vw);color:#aff2ff}
+#phase .peak-1{margin-left:7%}
+#phase .peak-2{margin-right:7%}
+#phase .phase-peak[data-float]{animation:phase-hover-peak 4.8s infinite}
+#phase .peak-1[data-float]{animation-delay:-1.6s}
+#phase .peak-2[data-float]{animation-delay:-3.2s}
+@keyframes phase-hover-peak{0%,100%{transform:translateY(-2px)}50%{transform:translateY(2px)}}
+#phase .phase-highs button{font-size:16px;color:#e3ddff}
+#phase .phase-highs button[aria-pressed=true]{color:var(--gold)}
+#phase .phase-records>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}
+#phase .phase-records b{text-align:right}
+#phase .phase-records>div>b:first-child{text-align:left}
+#phase .phase-records [data-best] b{color:var(--gold)}
+#phase .phase-reveal{position:absolute;inset:-28%;border-radius:50%;background:radial-gradient(circle,#fff6cb66 25%,#ffda82ad 45%,transparent 70%);opacity:0;pointer-events:none}
+#phase .phase-reveal.prisma{background:radial-gradient(circle,#f9f4ff77 25%,#b1e6ffba 40%,#ea91ff80 53%,transparent 70%)}
+#phase .phase-reveal.fluch{background:radial-gradient(circle,#ffb2b344 25%,#ff6076aa 44%,transparent 70%)}

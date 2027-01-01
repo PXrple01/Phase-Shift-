@@ -94,7 +94,7 @@ function land() {
 function shelf(page) {
   const W = world.width, H = world.height, me = page.querySelector('.phase-body'), {x,y,width,height} = me.getBoundingClientRect()
   return {me:[me.get('data-hero'),(x+width/2)/W,(y+height)/H,height/H,+me.get('data-size')],
-    stands:page.querySelectorAll('.phase-block').map(o => { const r = o.getBoundingClientRect(); return [(r.x+r.width/2)/W,(r.y+r.height*.38)/H,r.width/W,o.closest('[data-on]') ? 1 : 0] })}
+    stands:page.querySelectorAll('.phase-block').map(o => { const r = o.getBoundingClientRect(); return [(r.x+r.width/2)/W,(r.y+r.height*.38)/H,r.width/W,o.closest('[data-on]') ? 1 : 0,o.closest('article')?.get('data-lit') ?? ''] })}
 }
 // The board of the map. What stands on it is written on the page: where on the ground, what it is and how it looks.
 // size: of the field · look: for the camera, see lens() in board.js · me: who you are, and where on the ground

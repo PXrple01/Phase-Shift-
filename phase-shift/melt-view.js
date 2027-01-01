@@ -20,7 +20,7 @@ export function furnace(root, g, {t, number, sound, done}) {
     const two = picked.length===2, side = at => { const b = g.bag[picked[at]]; return `<button data-do="out" data-at="${at}" class="${b ? byId[b.id].k : ''}" ${b ? '' : 'disabled'} aria-label="${b ? `${title(b)}: ${t('Herausnehmen','Take out')}` : t('Leer','Empty')}">${b ? shot(b) : ''}</button>` }
     root.innerHTML = `<div class="phase-scene phase-forge"><header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Schmelzofen','Furnace')}</h2></header>
       <section><div class="phase-pot" ${made || picked.length>0 ? 'data-one' : ''} ${made || two ? 'data-two' : ''}>${pot}${made ? `<span class="phase-done ${byId[made.id].k}">${shot(made)}</span>` : side(0)+side(1)}</div>
-      <div class="phase-deck">${made ? card(made) : two ? card(alloy(g.bag[picked[0]],g.bag[picked[1]])) : `<p>${t('Einmal im Lauf werden zwei Items zu einem. Es kann, was beide konnten, braucht nur einen Platz und ist eine Stufe besser.','Once in a run two items become one. It can do what both could, needs only one place and is one step better.')}</p>`}</div></section>
+      <div class="phase-deck">${made ? card(made) : two ? card(alloy(g.bag[picked[0]],g.bag[picked[1]])) : `<p>${t('Einmal im Lauf werden zwei Items zu einem. Es kann, was beide konnten, braucht nur einen Platz und steigt über die höhere Stufe hinaus, bis +6.','Once in a run two items become one. It can do what both could, needs only one place and rises one step above the higher item, up to +6.')}</p>`}</div></section>
       <footer class="phase-lower"><div class="phase-slots" ${g.wide ? 'data-wide' : ''}>${Array.from({length:places(g)},(_, at) => { const b = g.bag[at]; return b ? `<button data-do="in" data-at="${at}" class="${byId[b.id].k}" ${picked.includes(at) ? 'data-on' : ''} ${made || !canMelt(b) ? 'disabled' : ''} aria-pressed="${picked.includes(at)}" aria-label="${title(b)}" title="${title(b)}">${shot(b)}${b.up ? `<small>+${b.up}</small>` : ''}</button>` : '<span></span>' }).join('')}</div>
       <div>${made ? `<button class="phase-go" data-do="on">${t('Weiter','Continue')}${symbol('play')}</button>` : `<button class="phase-edge" data-do="on">${t('Nichts verschmelzen','Melt nothing')}</button><button class="phase-go" data-do="melt" ${two ? '' : 'disabled'}>${t('Verschmelzen','Melt')}</button>`}</div></footer></div>`
     const same = wanted && root.querySelector(wanted)
@@ -31,14 +31,18 @@ export function furnace(root, g, {t, number, sound, done}) {
     const box = root.querySelector('.phase-pot'), all = [...box.querySelectorAll('button')], {width} = box.getBoundingClientRect()
     root.inert = true
     sound('phase')
-    if (!calm) await Promise.all(all.map((o, i) => o.animate([{transform:'none',opacity:1},{transform:`translate(${(i ? -1 : 1)*width*.2}px,0) scale(.8)`,opacity:1,offset:.55},{transform:`translate(${(i ? -1 : 1)*width*.385}px,${width*.13}px) scale(.3)`,opacity:0}],{duration:1000,easing:'cubic-bezier(.45,0,.4,1)',fill:'forwards'}).finished)).catch(() => {})
+    if (!calm) await Promise.all(all.map((o,i) => {
+      const pose = (x,y,k,offset,opacity=1) => ({transform:`translate(${(i ? -1 : 1)*width*x}px,${width*y}px) scale(${k})`,offset,opacity})
+      return o.animate([pose(0,0,1,0),pose(.19,-.036,1.05,.42),pose(.14,-.048,.98,.68),pose(.389,.076,.79,.92),pose(.389,.11,.29,1,0)],
+        {duration:890,easing:'ease-in-out',fill:'forwards'}).finished
+    })).catch(() => {})
     root.inert = false
     if (!root.contains(box)) return
     made = melt(g,...picked)
     picked = []
-    sound('prize')
+    sound('forge')
     show()
-    if (!calm) root.querySelector('.phase-done').animate([{transform:'translateY(70%) scale(.5)',opacity:0},{transform:'none',opacity:1}],{duration:900,easing:'cubic-bezier(.16,1,.3,1)'})
+    if (!calm) root.querySelector('.phase-done').animate([{transform:'translateY(74%) scale(.4)',opacity:0},{transform:'translateY(-9%) scale(1.09)',opacity:1,offset:.55},{transform:'translateY(4%) scale(.97)',offset:.8},{transform:'none',opacity:1}],{duration:610,easing:'ease-out'})
   }
   root.onclick = e => {
     const b = e.target.closest('button')
