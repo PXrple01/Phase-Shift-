@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101123">
+  <meta name="description" content="Phase Shift: 100 Wellen, sechs Figuren, 350 Items und 700 Kombos. Ein Spiel für den Browser.">
+  <meta property="og:title" content="Phase Shift">
+  <meta property="og:description" content="100 Wellen, sechs Figuren, 350 Items und 700 Kombos.">
+  <meta property="og:image" content="https://pxrple01.github.io/Watchweb/phase-shift/icons/icon-512.png">
+  <meta name="apple-mobile-web-app-title" content="Phase Shift">
+  <title>Phase Shift</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    @font-face{font-family:Jost;src:url(jost.woff2);font-weight:100 700;font-display:swap}
+    @font-face{font-family:Manrope;src:url(manrope.woff2);font-weight:200 800;font-display:swap}
+    :root{color-scheme:dark}
+    body{margin:0;background:#101123}
+  </style>
+</head>
+<body>
+  <script type="module">
+    import { fresh } from './fresh.js'
+    const lang = navigator.language.startsWith('de') ? 'de' : 'en'
+    document.documentElement.lang = lang
+    await fresh()
+    const { openArena } = await import('./index.js')
+    openArena(lang)
+  </script>
+</body>
+</html>

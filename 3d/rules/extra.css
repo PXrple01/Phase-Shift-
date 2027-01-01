@@ -1,0 +1,90 @@
+/* What looks different in the 3D version. Everything else comes from phase-shift/style.css.
+   Boxes with a thick black line turn into clay by themselves (rules/paint.js). clay: says which kind it is:
+   dent: pressed in · roll: a small round piece without a line · table: what everything lies on · flat: no clay. */
+#phase{--rim:0 0 0 4px var(--ink);--key:0 0 0 4px var(--ink),0 5px 0 4px var(--ink);--board:0 0 0 6px var(--ink),0 9px 0 6px var(--ink);--slab:#392d70;--sun:#ffcf6e;--lav:#5746a8;--lav2:#6350b5;--dent:#221b47}
+#phase .phase-field{background:none;overflow:visible}
+#phase .phase-ground{display:none}
+
+/* --- The fight: nothing dark lies on the land. White letters with a thick line, bars and keys of clay --- */
+#phase .phase-head{background:none;box-shadow:none;height:54px;padding-top:2px;text-shadow:var(--bold)}
+#phase .phase-head b{font-size:18px}
+#phase .phase-head [data-hud=wave]{font-size:17px;font-weight:600}
+#phase .phase-head small{color:#fff;font-weight:600}
+#phase .phase-pace i{width:clamp(56px,8vw,132px);height:13px;padding:0;border-radius:7px;background:var(--dent);clay:dent;box-shadow:0 0 0 3.5px var(--ink)}
+#phase .phase-head u{background:#ffb83d;clay:roll;border-radius:7px}
+#phase .phase-pace small:last-child{font-size:15px;color:#ffdc94}
+#phase .phase-head .phase-fps{min-width:4.6em;margin-left:14px;font-size:15px;white-space:nowrap}
+#phase .phase-rank{color:#fff;font-weight:600}
+#phase .phase-rank svg{width:34px;height:34px;margin-block:-5px}
+#phase .phase-head strong{font-size:22px}
+#phase .phase-head button{width:38px;height:36px;margin:0 0 0 2px;border-radius:13px;font-size:15px;background:var(--lav);color:#fff;box-shadow:var(--key);text-shadow:none}
+#phase .phase-head button:hover{background:var(--lav2)}
+#phase .phase-foot{background:none;box-shadow:none}
+@media (min-width:721px) and (min-height:511px){#phase .phase-foot{height:66px;padding-bottom:6px}#phase .phase-keys button{width:44px;height:42px}#phase .phase-keys{gap:12px}}
+#phase .phase-life p{font-size:15px;font-weight:600;text-shadow:var(--bold)}
+@media (max-width:720px){#phase .phase-life p{flex:0 0 164px;padding:7px 8px;border-radius:12px;background:#1a1035e0;font-size:13.5px}}
+#phase .phase-life canvas{height:32px}
+#phase .phase-bag{gap:12px}
+#phase .phase-bag span{width:35px;height:35px;border-radius:12px;background:var(--dent);clay:dent;box-shadow:0 0 0 3.5px var(--ink)}
+#phase .phase-bag img{border-radius:11px;clip-path:inset(0 round 11px)}
+#phase .phase-keys button{border-radius:14px;background-color:#1f6f6a;box-shadow:var(--key)}
+#phase .phase-keys button:after{display:none}
+#phase .phase-keys [data-skill=d]{background-color:#75551d}
+#phase .phase-keys [data-skill=r]{background-color:var(--lav)}
+#phase .phase-keys [data-rank="0"]{background-color:var(--dent)}
+#phase .phase-keys [data-tool]{background-color:#392d70}
+#phase .phase-keys kbd{font-size:19px}
+#phase .phase-keys [data-tool] kbd{background:var(--ink);border-radius:9px 0 0}
+#phase .phase-keys [data-skill=r]:not([data-rank="0"]) kbd{width:26px;height:26px;padding:4px 0 0 5px;border-radius:16px 0 10px}
+#phase .phase-keys i{background:#0b0c1cd0;border-radius:14px}
+#phase .phase-keys span{font-size:17px;text-shadow:var(--bold)}
+#phase .phase-keys [data-rank="0"] span{font-size:12px;text-shadow:none}
+
+/* A boss enters: black bars at the edges of the window, and the bars of the game step aside */
+#phase :is(.phase-head,.phase-foot){transition:opacity .4s}
+/* A pause on the map or in the shop: nothing of them shines through */
+#phase:has(.phase-cover:not([hidden])) .phase-shop{opacity:0}
+#phase:is([data-film],[data-entry]) :is(.phase-head,.phase-foot){opacity:0}
+#phase :is(.phase-film,.phase-entry){position:fixed}
+#phase:not([data-title]) .phase-film i{transform:scaleY(0)}
+#phase:not([data-title]) .phase-film :is(u,em){opacity:0}
+#phase:not([data-title]) .phase-film p{opacity:0;transform:scale(1.3)}
+
+/* --- Buttons --- */
+
+/* --- Start, pause and end: the land itself is behind them, and everything drawn for it steps aside --- */
+#phase .phase-cover{background:none}
+#phase .phase-home .phase-view{background:none}
+#phase .phase-land,#phase .phase-dim,#phase .phase-portal{display:none}
+@media (min-width:900px){
+  #phase [data-locker] .phase-home>.phase-lower{align-items:center;padding-block:0}
+  #phase [data-locker] .phase-row{grid-template-columns:repeat(6,minmax(0,112px))}
+}
+#phase .phase-home .phase-stand>div>i,#phase .phase-halt .phase-stand>div:not(.phase-ring)>i{display:none}
+#phase .phase-halt .phase-stand[data-ring]>div>div{left:20%;width:60%;bottom:12%}
+#phase .phase-meter u{background:#ffb83d}
+
+/* --- Pages that lie on a table of clay --- */
+#phase .phase-shop{--card:#392d70;--ground:#261e4e;--deep:#221b47;clay:table}
+/* The bar at the top is a tablet that sticks out from behind the edge */
+#phase .phase-goods article{border-radius:22px;box-shadow:var(--key)}
+#phase .phase-news span{border-radius:14px;box-shadow:var(--key)}
+
+
+
+/* --- The map: plates, ways and bosses are real there, the page only draws the signs --- */
+#phase .phase-chart,#phase .phase-road{background:none}
+#phase .phase-plan>svg,#phase .phase-walker{visibility:hidden}
+#phase .phase-plan button svg{visibility:hidden} /* real signs of clay lie there, see scripts/table.gd */
+#phase .phase-plan button:hover{background:none!important}
+#phase .phase-plan button[aria-pressed=true]{box-shadow:none}
+
+/* --- Pages between two black bars --- */
+#phase .phase-shop:has(>.phase-scene){background:rgb(20 14 38/.3);clay:flat}
+#phase .phase-shop:has(>.phase-book){background:rgb(14 11 22/.86);clay:flat}
+/* The shop: the stands and you are real bodies there, see shelf.gd */
+#phase .phase-shop:is(:has(>.phase-shelf),:has(>.phase-chart)){background:none;clay:flat}
+#phase .phase-block:before{display:none}
+#phase .phase-block:after{display:none}
+#phase .phase-body:before{display:none}
+#phase .phase-body svg{visibility:hidden}
