@@ -708,9 +708,6 @@
 #phase .phase-way [data-on]{background:var(--pick)}
 #phase .phase-way em{top:36px;width:20px;height:20px;margin-left:-10px;border-radius:10px;background:#fff}
 /* The end */
-#phase .phase-finish h1{margin-bottom:22px;font-size:min(74px,8.4vh);letter-spacing:.03em;line-height:1;text-align:center}
-#phase .phase-over .phase-view{padding-top:32px}
-#phase .phase-over .phase-sheet{min-height:200px}
 #phase .phase-facts>:first-child{margin-top:0}
 #phase .phase-won{font-size:22px;text-align:center;color:var(--gold)}
 #phase .phase-words{gap:0 30px}
@@ -785,7 +782,7 @@
   #phase .phase-turns{grid-column:auto}
   #phase .phase-row{flex:1;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
   #phase .phase-halt .phase-view{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px 12px;padding:18px var(--side) 24px}
-  #phase .phase-halt :is(.phase-sheet,.phase-finish){grid-column:1/-1;grid-row:2}
+  #phase .phase-halt .phase-sheet{grid-column:1/-1;grid-row:2}
   #phase .phase-finish .phase-sheet{margin:0}
   #phase .phase-halt .phase-stand{width:min(100%,34vh)}
   #phase :is(.phase-me h2,.phase-me h2 small){font-size:19px}
@@ -1106,26 +1103,60 @@
 @media (prefers-reduced-motion:reduce){#phase .phase-note{transition:none}}
 
 /* Run highlights float above the item ring. */
-#phase .phase-over .phase-stand{width:min(100%,29vh,300px)}
-#phase .phase-highs{width:100%;display:flex;flex-direction:column;align-items:center;gap:7px;margin-bottom:6px}
-#phase .phase-peak{width:94%;display:flex;align-items:center;justify-content:center;gap:13px;border-radius:44px;background:linear-gradient(90deg,transparent,#211b3f 23%,#211b3f 77%,transparent);padding:4px 0}
-#phase .phase-peak b{font-size:min(27px,2.4vw);line-height:1.15;color:#ffbea8}
-#phase .phase-peak span{display:flex;flex-direction:column;align-items:start;line-height:1.15;font-size:15px}
-#phase .phase-peak small{font-size:13px;letter-spacing:1px;color:var(--gold)}
-#phase .peak-0 b{font-size:min(46px,3.55vw);color:var(--gold)}
-#phase .peak-1 b{font-size:min(35px,3vw);color:#aff2ff}
-#phase .peak-1{margin-left:7%}
-#phase .peak-2{margin-right:7%}
-#phase .phase-peak[data-float]{animation:phase-hover-peak 4.8s infinite}
-#phase .peak-1[data-float]{animation-delay:-1.6s}
-#phase .peak-2[data-float]{animation-delay:-3.2s}
-@keyframes phase-hover-peak{0%,100%{transform:translateY(-2px)}50%{transform:translateY(2px)}}
-#phase .phase-highs button{font-size:16px;color:#e3ddff}
-#phase .phase-highs button[aria-pressed=true]{color:var(--gold)}
+/* A 944 x 760 moon gate next to the result. Both use the same drawing scale. */
+#phase .phase-over{--unit:min(.055vw,.105vh,calc((100vh - 164px)/760));--film:#0d0a20}
+#phase .phase-over .phase-view{display:flex;align-items:center;justify-content:center;gap:0;padding:0;overflow:hidden;background:radial-gradient(ellipse at 27% 53%,#503686,#241c50 45%,#100d2b)}
+#phase .phase-over>.phase-lower{display:flex;justify-content:space-between;align-items:center;min-height:96px}
+#phase .phase-over .phase-go{max-width:275px}
+#phase .phase-over .phase-word[aria-expanded=true]{color:var(--gold)}
+#phase .phase-starlight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.38}
+#phase .phase-portrait{position:relative;z-index:1;flex:none;width:calc(var(--unit)*944);height:calc(var(--unit)*760)}
+#phase .phase-portrait>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#phase .phase-portrait .phase-corona{transform-origin:50% 47.63%}
+#phase .phase-portrait .phase-sprig{inset:auto;width:52.54%;height:39.48%;transform-origin:50% 94.67%}
+#phase .phase-portrait .phase-stand{position:absolute;left:31%;top:18%;width:38%;height:47.2%;aspect-ratio:auto}
+#phase .phase-portrait .phase-stand>div>div{inset:0;width:100%;height:100%}
+#phase .phase-portrait .phase-slots{position:absolute;top:81.4%;left:21.7%;width:56.6%;display:flex;align-items:center;justify-content:center;gap:calc(var(--unit)*12)}
+#phase .phase-portrait .phase-slots button{flex:none;width:calc(var(--unit)*55);border-radius:12%}
+#phase .phase-portrait .phase-slots[data-short] button{width:calc(var(--unit)*65)}
+#phase .phase-portrait .phase-slots button[data-on]{outline:2px solid var(--gold);outline-offset:3px}
+#phase .phase-finish{position:relative;z-index:1;flex:none;width:calc(var(--unit)*794);height:calc(var(--unit)*760);margin-right:calc(var(--unit)*54)}
+#phase .phase-summary{position:absolute;inset:0;text-align:center}
+#phase .phase-summary h1{position:absolute;left:0;top:12%;width:100%;display:flex;align-items:center;justify-content:center;gap:calc(var(--unit)*40);line-height:1.1;letter-spacing:0;font-size:calc(var(--unit)*83);font-weight:600;color:#fff4d8}
+#phase .phase-flourish{width:18%;height:calc(var(--unit)*32)}
+#phase .phase-total{position:absolute;left:0;top:26%;width:100%;text-align:center}
+#phase .phase-total strong{display:block;color:var(--gold);line-height:calc(var(--unit)*156);font-weight:700}
+#phase .phase-total p{font-size:calc(var(--unit)*25);letter-spacing:calc(var(--unit)*6);color:#fff1cf}
+#phase .phase-highs{position:absolute;left:3%;top:60%;width:94%;display:flex;border-top:2px solid #d5b689}
+#phase .phase-award{position:relative;flex:1;display:flex;justify-content:center}
+#phase .phase-peak{position:relative;flex:none;width:calc(var(--unit)*200);height:calc(var(--unit)*233);color:var(--gold)}
+#phase .peak-1{color:#adeaff}
+#phase .peak-2{color:#d2b7ff}
+#phase .phase-pennant{position:absolute;left:0;top:calc(var(--unit)*-50);width:100%;height:calc(var(--unit)*285)}
+#phase .phase-peak b,#phase .phase-peak span,#phase .phase-peak small{position:absolute;left:0;width:100%;text-align:center}
+#phase .phase-peak b{top:22%;line-height:calc(var(--unit)*70);font-weight:700}
+#phase .phase-peak span{left:6%;width:88%;top:54%;font-size:calc(var(--unit)*21);line-height:1.05;font-weight:500;color:#fff1db}
+#phase .phase-peak small{top:74%;font-size:calc(var(--unit)*15);letter-spacing:1.5px;font-weight:600;color:var(--gold)}
+#phase .phase-finish :is(.phase-details,.phase-tell){position:absolute;top:4%;left:3%;right:3%;max-height:92%;overflow:auto;background:#18132f;padding:22px 28px}
+#phase .phase-finish .phase-tell[data-combo]{left:-99%;right:115%;top:19%;z-index:2}
+#phase .phase-details nav{margin-bottom:16px}
+#phase .phase-details nav button{min-height:40px;font-size:18px}
+#phase .phase-details .phase-medal{margin:12px auto 20px}
+#phase .phase-details .phase-crest{width:82px;height:82px}
+#phase .phase-details .phase-medal strong{font-size:40px}
+#phase .phase-outcome>h2{text-align:center;margin-bottom:12px}
+#phase .phase-details .phase-ties{margin:12px auto}
 #phase .phase-records>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}
 #phase .phase-records b{text-align:right}
 #phase .phase-records>div>b:first-child{text-align:left}
 #phase .phase-records [data-best] b{color:var(--gold)}
+@media (max-width:899px) and (min-height:511px){
+  #phase .phase-over{--unit:min(.104vw,calc((100vh - 206px)/1520))}
+  #phase .phase-over .phase-view{flex-direction:column}
+  #phase .phase-over .phase-finish{margin-right:0;width:95%}
+  #phase .phase-finish .phase-tell[data-combo]{left:4%;right:4%;top:-85%}
+  #phase .phase-over>.phase-lower{flex-wrap:wrap;justify-content:center;gap:4px}
+}
 #phase .phase-reveal{position:absolute;inset:-28%;border-radius:50%;background:radial-gradient(circle,#fff6cb66 25%,#ffda82ad 45%,transparent 70%);opacity:0;pointer-events:none}
 #phase .phase-reveal.prisma{background:radial-gradient(circle,#f9f4ff77 25%,#b1e6ffba 40%,#ea91ff80 53%,transparent 70%)}
 #phase .phase-reveal.fluch{background:radial-gradient(circle,#ffb2b344 25%,#ff6076aa 44%,transparent 70%)}

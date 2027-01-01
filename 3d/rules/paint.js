@@ -234,7 +234,7 @@ function draw(box, at) {
     const large = o?.tag==='svg' && !o.has('class') && o.closest('.phase-stand') && !o.closest('.phase-ring') // the large figure of the menus is a real body
     const body = o?.tag==='svg' && !large && !globalThis.plain3 ? bodyOf(o) : null
     if (large && !globalThis.plain3 && o.closest('[data-stage=start]')) ; // it flies outside of the page, see locker.js
-    else if (large) put([shapes.spot,near(x),near(y),near(box.w),near(box.h),'figure',o.closest('[data-figure]')?.get('data-figure') ?? '',o.closest('[data-dim]') ? 1 : 0,s.raw.slice(0,7)])
+    else if (large) put([shapes.spot,near(x),near(y),near(box.w),near(box.h),'figure',o.closest('[data-figure]')?.get('data-figure') ?? '',o.closest('[data-dim]') ? 1 : 0,s.raw.slice(0,7),o.closest('[data-still]') ? 1 : 0])
     else if (body?.startsWith('pot')) { const k = box.w*.777; put([shapes.portrait,near(x+(box.w-k)/2),near(y+box.h*.62-k/2),near(k),near(k),body,0,'#ffffff']) }
     else if (body?.startsWith('eyes')) put([shapes.portrait,near(x),near(y),near(box.w),near(box.h),body,0,'#ffffff'])
     else if (body) { const k = Math.min(box.w,box.h)*(body.startsWith('moon') ? 1.12 : body.startsWith('rank') ? 1.1 : 1.16); put([shapes.portrait,near(x+(box.w-k)/2),near(y+(box.h-k)/2),near(k),near(k),body,o.closest('[data-locked]') ? 1 : 0,o.parentElement.get('data-state')==='off' ? '#b7aed6' : '#ffffff']) }

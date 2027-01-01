@@ -1,3 +1,5 @@
+import { ribbon } from './run-card.js'
+
 // Compare like with like. The last column gives the scale for a first run.
 const fields = [
   ['best','Punkte','Score',12000],
@@ -24,11 +26,14 @@ export function results(g, career) {
 
 export function podium(g, career, t, number) {
   const all = results(g,career)
-  const three = [...all].sort((a,b) => b.beat-a.beat || b.weight-a.weight).slice(0,3)
-  const top = `<div class="phase-highs">${three.map(({de,en,n,record},i) =>
-    `<div class="phase-peak peak-${i}" ${g.calm ? '' : 'data-float'}><b>${number(n)}</b><span>${t(de,en)}${record ? `<small>${t('Rekord','Best')}</small>` : ''}</span></div>`).join('')}
-    <button class="phase-word" data-act="records" aria-pressed="false">${t('Alle Bestwerte','All records')}</button></div>`
+  // The score already has its own place above the three banners.
+  const three = all.filter(r => r.key!=='best').sort((a,b) => b.beat-a.beat || b.weight-a.weight).slice(0,3)
+  const top = `<div class="phase-highs">${three.map(({key,de,en,n,record},i) => {
+    const value = number(n), size = Math.min(69-i*5,270/value.length)
+    return `<div class="phase-award"><div class="phase-peak peak-${i}">${ribbon(key)}
+      <b style="font-size:calc(var(--unit)*${size})">${value}</b><span>${t(de,en)}</span>${record ? `<small>${t('REKORD','NEW BEST')}</small>` : ''}</div></div>`
+  }).join('')}</div>`
   const list = `<div class="phase-records" hidden><div><b>${t('Bestwerte','Records')}</b><b>${t('Runde','Run')}</b><b>${t('Rekord','Best')}</b></div>
     ${all.map(({de,en,n,best,record}) => `<div ${record ? 'data-best' : ''}><span>${t(de,en)}</span><b>${number(n)}</b><b>${number(best)}</b></div>`).join('')}</div>`
-  return {top,list}
+  return {top,list,scoreRecord:all.find(r => r.key==='best').beat}
 }

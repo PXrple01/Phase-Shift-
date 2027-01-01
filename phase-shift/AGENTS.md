@@ -353,6 +353,12 @@ Nur 3D. Vorher waren Fugen und Zeichen nur mit Licht und Schatten aufgemalt, das
 - `3d/rules/picture.js` meldet die Zeit bis zur nächsten Seite. `3d/scripts/finale.gd` zeichnet die Siegesreaktion hinter den Anzeigen und die diagonale Blende auf einer eigenen Ebene davor. Die Karte öffnet sich entlang einer goldenen Linie. Die Übergänge nutzen die bestehende Wartezeit.
 - Nach dem Boss kommen je nach Welt Blüten, Nordlicht, aufleuchtende Pilze, Feuer aus der Gießerei oder eine Sternschnuppe. `actor.gd` spielt für jede Figur eine eigene Geste. `tools/pierce.gd` prüft die Waffen dabei. Bei reduzierter Bewegung bleiben Kamera, Figur und Kulisse ruhig.
 
+### [x] 28. Die animierte Heldenkarte am Rundenende
+
+- Die Heldenkarte ersetzt die Anordnung aus Punkt 25. Links steht die Figur vor dem Vollmond, darunter liegen bis zu acht Items. Der Ring bleibt in der Pause. Die Beschreibung eines Items zeigt auch seinen Anteil an Schaden und Schutz.
+- Rechts stehen Welle und Punkte über drei Wimpeln. `records.js` wählt dafür drei Werte ohne die Punkte. Ein überbotener Punkterekord wird direkt unter der großen Zahl angezeigt. „Details“ öffnet den Rückblick mit Rang, Weg, Freischaltungen und Kombos. „Alle Bestwerte“ vergleicht weiterhin alle acht Werte.
+- `run-card.js` zeichnet den Mondbogen, die Berge, Sterne, Zweige und Wimpel als einzelne SVGs. Zehn Zweige drehen sich um ihre Stiele. Licht und Wimpel bewegen sich mit verschiedenen Zeiten. Bei reduzierter Bewegung bleiben Bild und Figur ruhig. `3d/main.gd` spart die verdeckte Arena am Rundenende aus. Die Figur hat in `stand.gd` ihre eigene Kamera.
+
 ## Regeln und Zeichnung sind getrennt
 
 Die Regeln brauchen keinen Browser und laufen auch in Node. Wer sie verstehen will, fängt damit an:

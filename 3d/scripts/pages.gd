@@ -95,7 +95,7 @@ func live(leaf: Leaf, c: Array) -> void:
 		# Room above and beside it for hats, jumps and the thick line
 		node.position -= Vector2(0.2 * c[3], 0.3 * c[4])
 		node.size *= Vector2(1.4, 1.7)
-		node.show_figure(c[6], c[7] > 0, c[8])
+		node.show_figure(c[6], c[7] > 0, c[8], c[9] > 0)
 	leaf.lives.append(id)
 
 func drop(leaf: Leaf) -> void:

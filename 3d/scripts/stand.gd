@@ -8,6 +8,7 @@ var actor: Actor
 var id := ""
 var time := 0.0
 var dim := false
+var still := false
 var plinth: Node3D
 var shadow := Contact.new()
 
@@ -41,11 +42,13 @@ func _init() -> void:
 	stage.add_child(shadow)
 
 ## faint: it is still locked, so it is made of grey clay that nobody has painted yet · c: the colour of the figure
-func show_figure(name_of: String, faint: bool, c: String) -> void:
+func show_figure(name_of: String, faint: bool, c: String, calm := false) -> void:
 	dim = faint
 	plinth.get_meta("parts").ring.set_instance_shader_parameter("tone", Color(Color(c), 1.0))
-	if name_of == id:
+	if name_of == id and still == calm:
 		return
+	time = 0.0
+	still = calm
 	id = name_of
 	if actor:
 		actor.node.queue_free()
@@ -55,10 +58,12 @@ func show_figure(name_of: String, faint: bool, c: String) -> void:
 		part.set_instance_shader_parameter("rim", 0.042)
 	Field.on_ground(actor.node)
 	Field.dye(actor.node, Color(0.8, 0.76, 0.88, 0.94) if dim else Color(1, 1, 1, 0))
-	if not dim:
+	if not dim and not still:
 		actor.do_it("hello")
 
 func _process(dt: float) -> void:
+	if still and time > 0.0:
+		return
 	time += dt
 	if actor:
 		var yaw := 0.35 + sin(time * 0.5) * 0.16

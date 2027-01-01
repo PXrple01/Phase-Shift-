@@ -2548,3 +2548,17 @@ test('the last boss hit holds for an instant then returns to full speed', () => 
   assert.equal(speeds.at(-1),1)
   assert.ok(Math.max(...zoom)>1.3 && zoom.at(-1)===1)
 })
+
+test('the run card reserves all three banners for highlights other than the score', () => {
+  const g = {peak:{ap:642,critHit:1633,unhurt:10},kills:374,score:58314,records:{best:40000,ap:180,unhurt:5}}
+  const de = podium(g,{},de => de,String)
+  assert.equal(de.scoreRecord,true)
+  assert.equal(de.top.match(/class="phase-pennant"/g).length,3)
+  assert.doesNotMatch(de.top,/58314|Punkte|undefined/)
+  assert.match(de.top,/Max. AP.*Perfekte Wellen in Folge.*Höchster Crit/s)
+  assert.match(de.list,/Punkte.*58314/s)
+  const en = podium({...g,score:40000},{best:40000},(de,en) => en,String)
+  assert.equal(en.scoreRecord,false)
+  assert.match(en.top,/Peak AP.*Flawless streak.*Biggest crit/s)
+  assert.doesNotMatch(en.top,/REKORD/)
+})

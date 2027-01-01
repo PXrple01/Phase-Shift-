@@ -142,7 +142,7 @@ func _process(dt: float) -> void:
 	marks.visible = mode == "play"
 	marks.modulate.a = 1 - minf(1, field.film * 4)
 	# Behind the other pages nobody sees the land, so nothing has to be drawn there
-	get_viewport().disable_3d = mode == "shop" and scene == ""
+	get_viewport().disable_3d = mode == "end" or (mode == "shop" and scene == "")
 	var window := get_viewport().get_visible_rect().size
 	var drift := Vector2.ZERO
 	if now and mode == "play" and not Store.calm():

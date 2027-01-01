@@ -4,6 +4,7 @@ import { boltsOf, bonds, tints } from './bolts.js'
 import { openBook } from './book-view.js'
 import { placeOf } from './places.js'
 import { choice, ultimate } from './talent-view.js'
+import { animateCard, flourish, moonGate, starlight } from './run-card.js'
 import { podium } from './records.js'
 import { furnace } from './melt-view.js'
 import { talentAt, talentOf } from './talents.js'
@@ -586,21 +587,44 @@ export function openArena(lang) {
     if (!game.score) scores.save(0,game.wave)
     const won = game.state==='won', look = lookBack(game,{t,number,figure,picture,symbol})
     const highlights = podium(game,profile.file.peak,t,number)
-    return {ready:dial,page:`<div class="phase-scene phase-halt phase-over"><canvas class="phase-dim" aria-hidden="true"></canvas>
-      ${upper(`${t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
-      <div class="phase-view">${me(game.bag.some(part) ? `<p class="phase-key">${t('Anteil am Schaden','Share of the damage')}${game.bag.some(b => deeds(game,b).guards) ? `, ${symbol('shield')} ${t('am Schutz','of the protection')}` : ''}</p>` : '',highlights.top)}
-        <div class="phase-finish"><h1>${won ? t('Geschafft','Victory') : `${t('Welle','Wave')} ${game.wave}`}</h1>
-          <section class="phase-sheet phase-glass"><div class="phase-facts">${highlights.list}<div class="phase-outcome">${won ? `<p class="phase-won">${t(`Alle ${finale} Wellen geschafft`,`All ${finale} waves cleared`)}</p>` : ''}${look || `<dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>`}${game.fell ? sworn(game.fell) : ''}${mastering()}</div></div><div class="phase-tell" aria-live="polite"></div></section></div>
-        ${standing(game.score,`<p class="phase-past">${t('Bestwert','Best score')} <b>${number(scores.read().best ?? 0)}</b></p>${unlocked(news.length>4 ? 3 : 4)}`)}
+    const score = number(game.score), wave = `${t('Welle','Wave')} ${game.wave}`
+    const items = game.bag.map((b,i) => `<button data-item="${i}" class="${byId[b.id].k}" aria-label="${talk.title(b)}">${shot(b)}${b.up ? `<small>+${b.up}</small>` : ''}</button>`).join('')
+    const summary = `<div class="phase-summary">
+      <h1>${flourish}${wave}${flourish}</h1>
+      <div class="phase-total"><strong style="font-size:calc(var(--unit)*${Math.min(147,1050/score.length)})">${score}</strong><p>${highlights.scoreRecord ? t('PUNKTREKORD','NEW HIGH SCORE') : t('PUNKTE','POINTS')}</p></div>
+      ${highlights.top}</div>`
+    const details = `<div class="phase-details phase-sheet phase-glass" hidden>
+      <nav><button data-act="outcome" aria-pressed="true">${t('Runde','Run')}</button><button data-act="records" aria-pressed="false">${t('Alle Bestwerte','All records')}</button></nav>
+      ${highlights.list}<div class="phase-outcome">
+        <h2>${t(game.kit.de,game.kit.en)} · Level ${game.hero.level}</h2>
+        ${won ? `<p class="phase-won">${t(`Alle ${finale} Wellen geschafft`,`All ${finale} waves cleared`)}</p>` : ''}
+        ${way(game.wave || 1,finale,t)}
+        ${standing(game.score,`<p class="phase-past">${t('Bestwert','Best score')} <b>${number(scores.read().best ?? 0)}</b></p>${unlocked()}`)}
+        ${look || `<dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>`}
+        ${game.fell ? sworn(game.fell) : ''}${mastering()}
+        <div class="phase-ties" role="group" aria-label="${t('Deine Kombos','Your combos')}"></div>
+      </div></div>`
+    return {ready() {
+      dial()
+      if (!game.calm && !still.matches) animateCard(veil)
+    },page:`<div class="phase-scene phase-halt phase-over"><canvas class="phase-dim" aria-hidden="true"></canvas>
+      ${upper(`${won ? t('Geschafft','Victory') : t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
+      <div class="phase-view">${starlight()}
+        <section class="phase-me phase-portrait" aria-label="${t(game.kit.de,game.kit.en)}">
+          ${moonGate()}<div class="phase-stand" ${game.calm || still.matches ? 'data-still' : ''}></div>
+          <div class="phase-slots" ${game.bag.length<=6 ? 'data-short' : ''} aria-label="${t('Deine Items','Your items')}">${items}</div>
+        </section>
+        <section class="phase-finish"><div class="phase-facts">${summary}${details}</div><div class="phase-tell phase-glass" aria-live="polite"></div></section>
         ${panes()}</div>
-      <div class="phase-lower"><div class="phase-words">${word('book','book',t('Akte','File'))}${word('lobby','person',t('Figur und Mond','Figure and moon'))}</div>${way(game.wave || 1,finale,t)}<button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button></div></div>`}
+      <div class="phase-lower"><div class="phase-words">${word('details','cup',t('Details','Details'),'aria-expanded="false"')}${word('lobby','person',t('Figur und Mond','Figure and moon'))}${word('book','book',t('Akte','File'))}</div>
+        <button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button></div></div>`}
   }
   // You in the ring of your items, and your combos below
   function dial() {
     const tint = tints(game), stand = find('.phase-stand'), ties = find('.phase-ties')
     enter(stand,game.kit.id,{calm:true})
     knots = [...game.pairs].sort((a, b) => b.k-a.k).map(c => ({id:c.id,link:c,c:tint(c),k:force(c),at:placesOf(game.bag,c)}))
-    ring(stand,game.bag.map(b => ({k:byId[b.id].k,inner:shot(b)+part(b)})),game.bag.map(talk.title),places(game),knots)
+    if (mode==='pause') ring(stand,game.bag.map(b => ({k:byId[b.id].k,inner:shot(b)+part(b)})),game.bag.map(talk.title),places(game),knots)
     ties.hidden = !knots.length
     ties.innerHTML = knots.map(({link,c}, i) => `<button data-tie="${i}" style="--tie:${c}">${link.need.map(id => `<img src="${picture(id)}" alt="">`).join('')}${t(link.de,link.en)}</button>`).join('')
   }
@@ -609,12 +633,18 @@ export function openArena(lang) {
   const screenButton = () => word('fullscreen','screen','','hidden')
   const upper = (title, more = '') => `<div class="phase-upper"><h2>${title}</h2><div class="phase-tools">${word('renew','again',t('Neue Version laden','Load new version'),'hidden')}${more}${word('tune','gear',t('Einstellungen','Settings'),'aria-expanded="false"')}</div></div>`
   const sky = () => `<small>${t(moons[game.moon].de,moons[game.moon].en)}</small>`
-  const me = (more = '', above = '') => `<section class="phase-me" aria-label="${t('Figur','Figure')}">${above}<div class="phase-stand"></div><h2>${t(game.kit.de,game.kit.en)} <small>Level ${game.hero.level}</small></h2>${more}<div class="phase-ties" role="group" aria-label="${t('Deine Kombos','Your combos')}"></div></section>`
+  const me = () => `<section class="phase-me" aria-label="${t('Figur','Figure')}"><div class="phase-stand"></div><h2>${t(game.kit.de,game.kit.en)} <small>Level ${game.hero.level}</small></h2><div class="phase-ties" role="group" aria-label="${t('Deine Kombos','Your combos')}"></div></section>`
   // What you seldom need lies on two panes that only open when you ask for them
   const panes = (more = '') => `<section class="phase-more phase-glass" aria-label="${t('Einstellungen','Settings')}" hidden>${slider(lang)}
       ${canLock ? `<button class="phase-word phase-flip" data-act="lock" aria-pressed="${lockWanted}"><i><u></u></i><span>${t('Maus im Spiel halten','Keep the mouse in the game')}</span></button>` : ''}${more}</section>
     <section class="phase-rules phase-glass" aria-label="${t('Ränge und Regeln','Ranks and rules')}" hidden><p>${touch ? t('Tippe auf Boden oder Gegner. Ziehe Q oder D zum Zielen und lass los.','Tap ground or enemies. Drag Q or D to aim and release.')
       : t('Rechtsklick zum Laufen oder Angreifen. X greift den Gegner an, der der Maus am nächsten ist.','Right-click to move or attack. X attacks the enemy closest to the mouse.')}</p>${rules(rank(mode==='start' ? scores.read().best ?? 0 : game.score))}</section>${unsaved()}`
+  function showDetails(open) {
+    find('.phase-details').hidden = !open
+    find('.phase-summary').hidden = open
+    find('[data-act=details]').setAttribute('aria-expanded',String(open))
+    fade(find('.phase-facts'))
+  }
   function unfold(name, open) { // one pane at a time
     for (const k of ['tune','rules']) {
       const yes = k===name && open, box = find(k==='tune' ? '.phase-more' : '.phase-rules')
@@ -651,8 +681,10 @@ export function openArena(lang) {
     box.dataset.of = now
     for (const x of veil.querySelectorAll('[data-item]')) x.toggleAttribute('data-on',x.dataset.item===item || !!tie && mine[0].at.includes(Number(x.dataset.item)))
     for (const x of veil.querySelectorAll('[data-tie]')) x.toggleAttribute('data-on',mine.includes(knots[x.dataset.tie]))
-    find('.phase-ring').toggleAttribute('data-tied',mine.length>0)
-    box.parentElement.toggleAttribute('data-told',!!(b || link))
+    find('.phase-ring')?.toggleAttribute('data-tied',mine.length>0)
+    const combo = mode==='end' && !!link
+    box.parentElement.toggleAttribute('data-told',!combo && !!(b || link))
+    box.toggleAttribute('data-combo',combo)
     box.innerHTML = b ? `<h2>${talk.title(b)}${b.up ? ` +${b.up}` : ''}</h2>${done(b)}<p class="phase-values">${talk.pieces(yields(b))}</p><p>${talk.tale(b)}${inside([b]).map(b => standOf(b,talk)).filter(Boolean).map(s => `<br><em>${s}</em>`).join('')}</p>${bonds(game,b,talk)}`
       : link ? `<h2>${t(link.de,link.en)}</h2><p class="phase-values">${link.need.map(talk.name).join(' + ')}</p><p>${talk.say(t(link.text.de,link.text.en))}</p>` : ''
     fade(b || link ? box : find('.phase-facts'))
@@ -798,10 +830,12 @@ export function openArena(lang) {
     if (a==='quit') end.hasAttribute('data-sure') ? finish() : quit(end)
     else if (end?.hasAttribute('data-sure')) quit(end)
     if (a==='continue') { hero = heroOf[profile.file.run.kit] ? profile.file.run.kit : hero; resume(profile.file.run) }
-    if (a==='records') {
+    if (a==='details') showDetails(find('.phase-details').hidden)
+    if (a==='records' || a==='outcome') {
       const list = find('.phase-records')
-      list.hidden = !list.hidden
+      list.hidden = a!=='records'
       find('.phase-outcome').hidden = !list.hidden
+      find('[data-act=outcome]').setAttribute('aria-pressed',String(list.hidden))
       find('[data-act=records]').setAttribute('aria-pressed',String(!list.hidden))
     }
     if (a==='book') book()
@@ -831,7 +865,14 @@ export function openArena(lang) {
     if (item) tell(item)
   })
   on(root,'focusin',e => { if ((mode==='pause' || mode==='end') && e.target.matches(':is([data-item],[data-tie]):focus-visible')) tell(e.target) })
-  on(root,'pointerout',e => { if ((mode==='pause' || mode==='end') && e.pointerType==='mouse' && e.target.closest?.('.phase-me') && !e.relatedTarget?.closest?.('.phase-me')) tell() })
+  on(root,'pointerout',e => {
+    if ((mode!=='pause' && mode!=='end') || e.pointerType!=='mouse') return
+    const area = mode==='end' ? '[data-item],[data-tie]' : '.phase-me'
+    if (e.target.closest?.(area) && !e.relatedTarget?.closest?.(area)) tell()
+  })
+  on(root,'focusout',e => {
+    if (mode==='end' && e.target.matches('[data-item],[data-tie]')) tell()
+  })
   wire(root,{done:sample})
   on(root,'contextmenu',e => e.preventDefault())
   on(root,'pointerdown',e => {
@@ -887,6 +928,7 @@ export function openArena(lang) {
     if (k!=='escape' && k!=='x' && !(k in keys)) return
     e.preventDefault()
     e.stopImmediatePropagation()
+    if (k==='escape' && mode==='end' && find('.phase-details:not([hidden])') && !find('.phase-more:not([hidden]),.phase-rules:not([hidden])')) return showDetails(false)
     if (k==='escape') find('[data-act][aria-expanded=true]') && !veil.hidden ? unfold() : open ? locker(false) : mode==='pause' ? resume() : mode==='book' || mode==='bench' ? find('[data-do=close]').click() : mode==='play' || mode==='shop' ? pause() : exit()
     else if (film) film.skip()
     else if (mode==='play' && k==='x') {

@@ -4,7 +4,7 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 
 1. `AGENTS.md` im Hauptordner: die Regeln für alles.
 2. Diese Datei: wo wir stehen, was gewünscht ist, was schon schiefging.
-3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 27, mit Zahlen und Stellen im Code.
+3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 28, mit Zahlen und Stellen im Code.
 4. `3d/checks/`: die Prüfungen. Was sie tun, steht oben in jeder Datei.
 
 ## Wo wir stehen
@@ -16,8 +16,9 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - Zuletzt gebaut wurden fünf eigene Kulissen (21), Begrüßungen im Spind (22) und kurze Hinweise im Itembild einschließlich des eigenen Tons für das Riesenherz (23).
 - Hinweise möglichst im vorhandenen Itembild zeigen. Punkt 24 ergänzt drei Stapelhinweise und verlegt zwei Ringe ins Itembild.
 - Neu sind die drei schwebenden Spitzenwerte und die Rekordtabelle (25), der Schmelzofen bis +6 und das Aufdecken seltener Items (26) sowie Crit-Reaktionen, der letzte Bosstreffer, die Siegesgesten, die fünf Weltreaktionen und die Blende zur Karte (27).
-- 144 Tests bestanden. In Godot 4.7.2 unter Linux wurden die fünf Kulissen, die Begrüßungen und die fünf Weltreaktionen geprüft. Für die Bilder der drei Spitzenwerte und der Rekordtabelle wurden in einer separaten Kopie Beispielwerte gesetzt.
-- Der Windows-Export von `472305f` mit Godot 4.8 ist geprüft. Die ZIP enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine 10 die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
+- Das Rundenende zeigt jetzt die violett-goldene Heldenkarte (28). Große Figur und Items links, Welle, Punkte und drei animierte Auszeichnungen rechts. Die weiteren Zahlen stehen hinter „Details“. Drei Vorschläge zum Startmenü wurden in einer separaten Kopie gestaltet. Die Auswahl ist offen, das Startmenü blieb unverändert.
+- 145 Tests bestanden. Der große Godot-Test meldete für 1.685 Fälle keine Fehler. Mit Godot 4.8 unter Linux wurden Heldenkarte, Details und Rekorde mit Beispielwerten in einer separaten Kopie geprüft, auch der Sieg bei Welle 100 mit acht Items und siebenstelliger Punktzahl.
+- Die Windows-ZIP der Heldenkarte enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine 10 die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
 
 ## Mit wem man arbeitet
 
