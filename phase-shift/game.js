@@ -1,5 +1,8 @@
 // The rules of Phase Shift, without picture and sound. index.js shows what happens in here.
 // phase.test.js and checks/phase.mjs play it without a page.
+import { lastWave, prismWave } from './campaign.js'
+import { passives } from './passives.js'
+import { stars } from './stars.js'
 import { living } from './awake.js'
 import { inside, linksOf } from './combos.js'
 import { bossOrder, kinds, levelOf, roster } from './foes.js'
@@ -25,7 +28,7 @@ const empowered = new Set(['drittschlag','gummiband','mondscherbe','dampfkessel'
 const priority = {hit:1,heal:2,reset:3,gain:4,loss:4,guard:5,heart:6}
 
 export const heartTime = 1.15 // time to read the gain in the life bar
-export const finale = 100 // the last wave
+export const finale = lastWave // victory, before optional endless play
 export const rise = 48 // how fast numbers float up, in points a second
 export const actOf = wave => Math.ceil(wave/5)
 
@@ -37,16 +40,16 @@ export const rank = score => tiers.filter(([min]) => score>=min).at(-1)[1]
 
 // All numbers that decide how hard it gets, w is the wave
 export const tune = {
-  life: w => 58*(1+.17*(w-1)+.01*(w-1)**2)*(1+.055*w+.0008*w*w), // one unit, a small enemy has about one
+  life: w => w>finale ? tune.life(finale)*(1+.045*(w-finale)+.00055*(w-finale)**2) : 58*(1+.17*(w-1)+.01*(w-1)**2)*(1+.055*w+.0008*w*w), // one unit, a small enemy has about one
   // What a normal hit takes from you: a share of the life your level gives you, without any items.
   // It grows from a quarter to four tenths. So a mistake hurts, but nobody needs life items to survive one.
-  share: w => .23+.002*w,
+  share: w => .23+.003*Math.min(w,finale)+.0009*Math.max(0,w-finale),
   hit: w => tune.share(w)*bare(start,middle,between(w-1)),
   armor: w => Math.max(0,(w-5)*.9),
-  units: w => Math.round(4.5+.32*w),
+  units: w => Math.min(32,Math.round(4.5+.32*w)),
   crowd: w => 5+6.5*(1-Math.exp(-w/45)), // units on the field at the same time
   quick: w => Math.max(.84,1-.0017*w), // warnings get shorter
-  boss: w => w===finale ? 90 : 22+.6*w,
+  boss: w => w===finale ? 86 : 22+.6*Math.min(100,w),
   par: units => 12.5+1.9*units, // seconds until the pace bar is empty. Slow enough that careful playing still pays
   bossPar: w => 60+.5*w,
   drain: p => .07*p/(p+30), // the share of your life that p percent of your damage give you back in one second, at most
@@ -74,11 +77,11 @@ export const start = {hp:600,ar:0,rg:0,ad:60,as:0,cr:10,cd:200,ls:0,ap:0,ha:0,ms
 export function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'hunter', locked = new Set(), known = new Set(), records = {}, load = null, map = false, mastered = false, practice = 0, nemesis = null, will = null, moon = 2, gift = false} = {}) {
   const figure = heroOf[load?.kit ?? who] ?? heroOf.hunter
   let kit = figure // the same, but with the ultimate ability you have chosen
-  const hero = {x:width/2,y:height/2,vx:0,vy:0,r:11,hp:600,max:600,level:1,guard:0,guardLeft:0,safe:0,gone:0,stun:0,
+  const hero = {x:width/2,y:height/2,vx:0,vy:0,r:11,hp:600,max:600,level:1,guard:0,guardLeft:0,stompLeft:0,safe:0,gone:0,stun:0,
     slow:0,slowLeft:0,frost:0,floor:0,last:-9,cd:{aa:0,q:0,d:0,r:0,w:0,e:0,1:0,2:0,3:0},trail:[]}
   // wide: an eighth place for items. 0: not yet, 1: brand-new, 2: the shop has told you
   const g = {width,height,random,hero,v:{...start},time:0,clock:0,par:8,wave:0,state:'fight',wait:0,stop:0,part:0,all:1,
-    score:0,purse:0,kills:0,casts:0,clean:true,calm:false,focus:null,chase:true,goal:null,
+    passive:null,endless:false,starlight:0,score:0,purse:0,kills:0,casts:0,clean:true,calm:false,focus:null,chase:true,goal:null,
     bag:[],wide:practice ? 2 : 0,woken:'',juice:{},extra:{},shards:0,talents:[],offer:null,melted:false,on:[],fresh:'',kit,self:{},links:{},locked,known,counted:0,
     cores:0,way:null,road:{},twist:null,rule:{},told:[],asked:[],perk:null,found:[],board:null,room:null,beaten:[],ult:0,second:map ? null : 0,mastered,gems:[],zone:null,
     moon,trophy:'',will, // the last boss that fell, what your last run has left you
@@ -282,6 +285,8 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     const bag = inside(g.bag)
     for (const b of bag) if (byId[b.id].k==='fluch') b.free = pairs.some(c => c.need.includes(b.id)) // the curse is broken
     const list = [[g.self,kit.on,{s:{}}],...kit.ult.on ? [[{},kit.ult.on,{s:{}}]] : [],...g.talents.map(b => [b,talentOf[b.id].on,{s:{}}]),...bag.map(b => [b,byId[b.id].on,byId[b.id]]),...g.bag.filter(b => b.live).flatMap(living),...pairs.map(c => [g.links[c.id] ?? {},c.on,{s:{}}])]
+    if (g.passive) list.push([g.passive,passives[kit.id][g.passive.at].on,{s:{}}])
+    for (const b of bag) if (b.stars) for (const star of b.stars) list.push([star,stars[star.path].on,{s:{}}])
     if (bag.some(b => b.id==='verstaerker')) for (const c of pairs) list.push([g.links[c.id+' 2'] ??= {},c.on,{s:{}}]) // every combo once more
     if (g.way) list.push([g.road,g.way.on,{s:{}}])
     if (g.twist) list.push([g.rule,g.twist.on,{s:{}}])
@@ -351,13 +356,15 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     g.sips[key] = {left:can-got,t:g.time}
     g.heal(got,true,by)
   }
-  g.guard = (n, time, plain) => {
+  g.guard = (n, time, plain, stomp = false) => {
     if (n<=0) return
-    // Every new shield also keeps the old ones. Without a limit they grew until nothing could hurt you.
+    // Stomp replaces only itself. Neither shield timer can extend the other.
+    if (stomp) book.expire(true)
     const now = Math.max(hero.guard,Math.min(hero.max,hero.guard+(plain ? n : n*g.v.healing)))
-    book.shield(now-hero.guard)
+    book.shield(now-hero.guard,stomp)
     hero.guard = now
-    hero.guardLeft = Math.max(hero.guardLeft,time)
+    if (stomp) hero.stompLeft = time
+    else hero.guardLeft = Math.max(hero.guardLeft,time)
   }
   g.gain = (n, x, y) => {
     n = Math.round(n*g.v.pts)
@@ -384,6 +391,13 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
   g.hurt = (n, o, {shot = false, dot = false, by = '', how = ''} = {}) => {
     if (hero.hp<=0 || hero.gone>0 || !dot && hero.safe>0) return false
     let left = n*g.power*tune.rage(g.clock-g.v.grace-g.par*Math.max(1,g.v.tempo))*(o?.elite ? 1.2 : o?.nemesis ? 1.15 : 1)
+    // Late bosses and elites recover part of the damage lost to bonus health and armor.
+    // The benefit of each defensive purchase stays positive, with an upper bound on pressure.
+    if (!dot && (o?.boss || o?.elite) && g.wave>25) {
+      const bulk = hero.max*(100+g.v.ar)/(g.plain.hp*(100+g.plain.ar))
+      const pressure = clamp((g.wave-25)/30,0,1)*clamp(bulk-1,0,2)
+      left *= 1+pressure*(o.boss ? .48 : .27)
+    }
     g.last = left // what the hit was worth before any protection
     if (!dot) for (const [b,on] of g.on) if (on.hurt && left>0) {
       const full = left
@@ -405,6 +419,7 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     const held = Math.min(hero.guard,left)
     book.caught(held,hero.guard)
     hero.guard -= held
+    if (held && !dot) for (const [b,on] of g.on) on.blocked?.(g,b)
     left -= held
     book.held(Math.min(left,hero.hp),'hp')
     hero.hp -= left
@@ -601,7 +616,7 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
       g.top('streak',g.recent.length)
       if (o.elite && !o.helper) g.core(1,o.x,o.y-20)
       if (o.boss) { g.beaten = [...new Set([...g.beaten,o.id==='moon' ? 'sun' : o.id])]; if (g.bossWave && g.perk?.rival) { g.core(10,o.x,o.y-50,true); g.perk.rival = false } }
-      if (o.boss) g.core((5+g.wave*.05)*(o.kind.worth ?? 1)*(g.bossWave ? 1 : .5),o.x,o.y-26)
+      if (o.boss) g.core((8+g.wave*.07)*(o.kind.worth ?? 1)*(g.bossWave ? 1 : .5),o.x,o.y-26)
       if (o.nemesis && !g.foes.some(x => x.nemesis && x.hp>0)) revenge(o)
       if (o.boss && g.bossWave) g.trophy = o.id==='moon' ? 'sun' : o.id
       if (o.kind.brings && g.bossWave) g.perk = {...g.perk,prize:true,brings:o.kind.brings}
@@ -633,7 +648,7 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
   }
   // You got back at the boss that had defeated you: many cores, and a prismatic item if the next wave brings none anyway
   function revenge(o) {
-    const extra = g.wave%20!==0
+    const extra = !prismWave(g.wave)
     g.core(extra ? 12 : 30,o.x,o.y-74,true)
     if (extra) g.perk = {...g.perk,prize:true}
     g.avenged = g.nemesis?.id ?? ''
@@ -961,7 +976,7 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
       const id = node ? bossOf(g,node) : g.wave===finale ? 'shadow' : g.order1[(g.wave/5-1)%g.order1.length]
       const old = node?.nemesis && g.nemesis?.id===id && g.nemesis, life = old ? tune.grudge(old.times) : 1
       if (kinds[id].brings) g.called = 2 // only once in a run
-      const boss = g.call(id,{x:g.width/2,y:g.height*(hero.y>g.height/2 ? .22 : .78),level:g.wave>50 ? 2 : 1,born:1.1,life})
+      const boss = g.call(id,{x:g.width/2,y:g.height*(hero.y>g.height/2 ? .22 : .78),level:g.wave>30 ? 2 : 1,born:1.1,life})
       if (old) for (const o of g.foes) if (o.boss) { o.nemesis = true; if (o!==boss) o.max = o.hp *= life } // the sun brings the moon
       g.par = tune.bossPar(g.wave)
       g.say('boss')
@@ -977,6 +992,21 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     g.refresh()
   }
   g.onward = () => map ? onward(g) : g.next()
+  g.pickPassive = at => {
+    if (g.state!=='passive' || g.passive || ![0,1].includes(at)) return false
+    g.passive = {at}
+    g.state = 'prize'
+    g.refresh()
+    return true
+  }
+  g.continueEndless = () => {
+    if (g.state!=='won' || g.wave!==finale || g.endless) return false
+    g.endless = true
+    g.starlight++
+    g.state = 'prize'
+    g.refresh()
+    return true
+  }
   // Takes one of the three upgrades. After that everything goes on as after any other wave.
   g.learn = id => {
     if (g.state!=='talent' || !g.offer?.includes(id)) return false
@@ -1019,7 +1049,7 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     if (g.clean) { g.count('clean'); g.unhurt = (g.unhurt || 0)+1; g.top('unhurt',g.unhurt) }
     if (hero.hp<hero.max*.15) g.count('brink')
     if (g.twist) g.count('twists')
-    const calls = g.board && !g.called && !g.walked && !g.bossWave && g.wave>5 && g.wave<80
+    const calls = g.board && !g.called && !g.walked && !g.bossWave && g.wave>5 && g.wave<finale-20
     if (!g.bossWave) g.core(1,hero.x,hero.y-hero.r*3-20)
     g.way?.end?.(g)
     g.top('wave',g.wave)
@@ -1031,7 +1061,12 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     for (const [b,on] of g.on) on.clear?.(g,b)
     g.say('clear')
   }
-  // After a boss: after every 20th wave one of three prismatic items, then the shop
+  function victory() {
+    g.count('wins')
+    g.count('wins:'+kit.id)
+    for (const m of moons.slice(0,g.moon+1)) g.count('moon:'+m.id)
+  }
+  // Victory is counted once. Endless bosses instead leave a star.
   function finish() {
     g.wait = 0
     g.pets = g.pets.filter(p => p.stays)
@@ -1041,11 +1076,12 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     if (g.second===null && ultRank(hero.level)) { g.state = 'ult'; return }
     if (!g.bossWave) return g.onward()
     g.top('purse',g.purse)
-    g.state = g.wave===finale ? 'won' : g.wave%20===0 || g.perk?.prize ? 'prize' : 'shop'
+    if (g.endless) g.starlight++
+    g.state = g.wave===finale ? 'won' : prismWave(g.wave) || g.perk?.prize ? 'prize' : 'shop'
     if (g.perk) g.perk.prize = false
-    // Once in a run there is a furnace on the way to the shop: as soon as you have wave 30 behind you and two items for it
-    if (g.state==='shop' && !g.melted && g.wave>=meltAt && g.bag.filter(canMelt).length>1) g.state = 'melt'
-    if (g.state==='won') { g.count('wins'); g.count('wins:'+kit.id); for (const m of moons.slice(0,g.moon+1)) g.count('moon:'+m.id) } // who can do it on a harder one can also do it on those before
+    // The furnace returns between endless milestones.
+    if (g.state==='shop' && (!g.melted || g.endless && g.wave%10===5) && g.wave>=meltAt && g.bag.filter(canMelt).length>1) g.state = 'melt'
+    if (g.state==='won') victory()
     g.refresh()
   }
 
@@ -1384,8 +1420,9 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     g.time += dt
     if (!g.wait) g.clock += dt
     for (const k in hero.cd) hero.cd[k] = Math.max(0,hero.cd[k]-dt)
-    for (const k of ['safe','gone','stun','slowLeft','guardLeft','frost','floor']) hero[k] = Math.max(0,hero[k]-dt)
-    if (!hero.guardLeft) hero.guard = 0
+    for (const k of ['safe','gone','stun','slowLeft','frost','floor']) hero[k] = Math.max(0,hero[k]-dt)
+    if (hero.stompLeft>0 && (hero.stompLeft -= dt)<=0) book.expire(true)
+    if (hero.guardLeft>0 && (hero.guardLeft -= dt)<=0) book.expire(false)
     book.weigh()
     if (g.v.rg) g.heal(g.v.rg*dt,true,'rg')
     // The last three seconds, for the rewind button
@@ -1420,13 +1457,21 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
   // Everything a run needs to go on later. In a fight that is how things were when the wave started.
   g.pack = fight => {
     const plain = {kit:kit.id,state:fight ? 'next' : g.state,hp:hero.hp/hero.max,way:g.way?.id,twist:g.twist?.id}
-    for (const k of ['time','wave','score','peak','records','purse','kills','cores','rest','bag','wide','woken','juice','extra','shards','talents','offer','second','did','melted','self','links','road','told','asked','perk','prize','order1','beaten','unhurt','board','room','counted','nemesis','called','trophy','will','moon']) plain[k] = g[k]
+    for (const k of ['passive','endless','starlight','time','wave','score','peak','records','purse','kills','cores','rest','bag','wide','woken','juice','extra','shards','talents','offer','second','did','melted','self','links','road','told','asked','perk','prize','order1','beaten','unhurt','board','room','counted','nemesis','called','trophy','will','moon']) plain[k] = g[k]
     if (g.shop) plain.shop = {...g.shop,past:[]}
     return JSON.parse(JSON.stringify(plain))
   }
   if (load) {
     const {kit:_,hp,way,twist,state,...rest} = JSON.parse(JSON.stringify(load))
     Object.assign(g,{moon:2},rest,{way:wayOf[way] ?? null,bossWave:rest.wave%5===0})
+    // A previous campaign beyond the new finale keeps its map and earns its victory once.
+    if (!('endless' in rest) && rest.wave>=finale) {
+      g.endless = true
+      g.starlight = 1+Math.floor((rest.wave-finale)/5)
+      victory()
+      g.count('runs')
+    }
+    if (g.passive && ![0,1].includes(g.passive.at)) g.passive = null
     g.talents = (g.talents ?? []).filter(b => talentOf[b.id])
     g.equip('second' in rest ? rest.second : ultRank(levelAt(g.xp())) ? 0 : null) // an older run already had its first one
     g.lastTwist = twist ?? ''
@@ -1444,6 +1489,6 @@ export function newGame(width = 960, height = 570, random = Math.random, {hero:w
     g.pairs = []
     g.refresh()
     hero.hp = hero.max
-  } else { g.refresh(); hero.hp = hero.max; if (gift) g.state = 'prize'; else g.onward() }
+  } else { g.refresh(); hero.hp = hero.max; if (gift) g.state = 'passive'; else g.onward() }
   return g
 }

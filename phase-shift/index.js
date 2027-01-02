@@ -3,6 +3,8 @@
 import { boltsOf, bonds, tints } from './bolts.js'
 import { openBook } from './book-view.js'
 import { placeOf } from './places.js'
+import { passiveChoice } from './boon-view.js'
+import { passives } from './passives.js'
 import { choice, ultimate } from './talent-view.js'
 import { animateCard, flourish, moonArch, moonGate, starlight } from './run-card.js'
 import { podium } from './records.js'
@@ -488,7 +490,7 @@ export function openArena(lang) {
     wrap.inert = true
   }
   const fade = o => { if (!still.matches) o.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'}) }
-  const between = () => ['shop','prize','map','room','talent','ult','melt'].includes(game.state)
+  const between = () => ['shop','passive','prize','map','room','talent','ult','melt'].includes(game.state)
   // Everything between two waves: the map, a stop, an upgrade for Q, the choice and the shop
   function market(again) {
     halt('shop')
@@ -499,7 +501,8 @@ export function openArena(lang) {
     store.dataset.place = placeOf(game.wave).id // the land behind it, for the 3D version
     reflow = null
     const done = () => { if (between()) return market(); store.replaceChildren(); reflow = null; seen = 0; go() }
-    if (game.state==='map') reflow = chart(store,game,{t,number,sound,done})
+    if (game.state==='passive') passiveChoice(store,game,{t,sound,done})
+    else if (game.state==='map') reflow = chart(store,game,{t,number,sound,done})
     else if (game.state==='room') parlour(store,game,{t,sound,done,talk,rooms})
     else if (game.state==='talent') choice(store,game,{t,number,sound,done})
     else if (game.state==='ult') ultimate(store,game,{t,number,sound,done})
@@ -573,16 +576,22 @@ export function openArena(lang) {
         <button class="phase-go phase-in" data-act="locker"></button>
       </div></div>`}
   }
+  function trait() {
+    if (!game.passive) return ''
+    const p = passives[game.kit.id][game.passive.at]
+    return `<p class="phase-passive"><b>${t(p.de,p.en)}</b> · ${t(p.text,p.tip)}</p>`
+  }
+  const progress = () => game.endless ? `<b>${t('Endlos','Endless')} · ${t('Welle','Wave')} ${game.wave}</b>` : way(game.wave || 1,finale,t)
   function pausePage() {
     return {ready:dial,page:`<div class="phase-scene phase-halt"><canvas class="phase-dim" aria-hidden="true"></canvas>
       ${upper(`Pause ${sky()}`,`${small(lang)}${screenButton()}`)}
       <div class="phase-view">${me()}
         <section class="phase-sheet phase-glass"><div class="phase-facts">
           <dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>
-          <div class="phase-grows">${scaling(game,t,number)}</div>${mastering()}</div><div class="phase-tell" aria-live="polite"></div></section>
+          ${trait()}<div class="phase-grows">${scaling(game,t,number)}</div>${mastering()}</div><div class="phase-tell" aria-live="polite"></div></section>
         ${standing(game.score,unlocked(news.length>3 ? 2 : 3))}
         ${panes()}</div>
-      <div class="phase-lower"><button class="phase-edge" data-act="quit">${quitting[0]}</button>${way(game.wave || 1,finale,t)}<button class="phase-go" data-act="play">${symbol('play')}${t('Weiter','Resume')}</button></div></div>`}
+      <div class="phase-lower"><button class="phase-edge" data-act="quit">${quitting[0]}</button>${progress()}<button class="phase-go" data-act="play">${symbol('play')}${t('Weiter','Resume')}</button></div></div>`}
   }
   function endPage() {
     if (!game.score) scores.save(0,game.wave)
@@ -597,9 +606,9 @@ export function openArena(lang) {
     const details = `<div class="phase-details phase-sheet phase-glass" hidden>
       <nav><button data-act="outcome" aria-pressed="true">${t('Runde','Run')}</button><button data-act="records" aria-pressed="false">${t('Alle Bestwerte','All records')}</button></nav>
       ${highlights.list}<div class="phase-outcome">
-        <h2>${t(game.kit.de,game.kit.en)} · Level ${game.hero.level}</h2>
+        <h2>${t(game.kit.de,game.kit.en)} · Level ${game.hero.level}</h2>${trait()}
         ${won ? `<p class="phase-won">${t(`Alle ${finale} Wellen geschafft`,`All ${finale} waves cleared`)}</p>` : ''}
-        ${way(game.wave || 1,finale,t)}
+        ${progress()}
         ${standing(game.score,`<p class="phase-past">${t('Bestwert','Best score')} <b>${number(scores.read().best ?? 0)}</b></p>${unlocked()}`)}
         ${look || `<dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>`}
         ${game.fell ? sworn(game.fell) : ''}${mastering()}
@@ -609,7 +618,7 @@ export function openArena(lang) {
       dial()
       if (!game.calm && !still.matches) animateCard(veil)
     },page:`<div class="phase-scene phase-halt phase-over"><canvas class="phase-dim" aria-hidden="true"></canvas>
-      ${upper(`${won ? t('Geschafft','Victory') : t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
+      ${upper(`${won ? t('Geschafft','Victory') : game.endless ? t('Endlos · Sieg gesichert','Endless · Victory secured') : t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
       <div class="phase-view">${starlight()}
         <section class="phase-me phase-portrait" aria-label="${t(game.kit.de,game.kit.en)}">
           ${moonGate()}<div class="phase-stand" ${game.calm || still.matches ? 'data-still' : ''}></div>
@@ -618,7 +627,7 @@ export function openArena(lang) {
         <section class="phase-finish"><div class="phase-facts">${summary}${details}</div><div class="phase-tell phase-glass" aria-live="polite"></div></section>
         ${panes()}</div>
       <div class="phase-lower"><div class="phase-words">${word('details','cup',t('Details','Details'),'aria-expanded="false"')}${word('lobby','person',t('Figur und Mond','Figure and moon'))}${word('book','book',t('Akte','File'))}</div>
-        <button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button></div></div>`}
+        ${won ? `<div class="phase-words"><button class="phase-edge" data-act="play">${t('Neue Runde','Play again')}</button><button class="phase-go" data-act="endless">${symbol('play')}${t('Endlos ab Welle 61','Endless from wave 61')}</button></div>` : `<button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button>`}</div></div>`}
   }
   // You in the ring of your items, and your combos below
   function dial() {
@@ -691,8 +700,8 @@ export function openArena(lang) {
     fade(b || link ? box : find('.phase-facts'))
   }
   const rules = own => `<div>${tiers.map(([n,s]) => `<span ${s===own ? 'data-on' : ''}>${emblem(s)}<span>${s} <b>${number(n)}</b></span></span>`).join('')}</div>
-    <p>${t(`Auf der Karte wählst du deinen Weg. Jede fünfte Welle ist ein Boss, danach kommt der Shop. Nach Welle 20, 40, 60 und 80 wählst du vorher eins von drei prismatischen Items. Nach Welle ${finale} hast du gewonnen, und der nächste Mond geht auf: Mit ihm wird es schwerer. Je schneller du bist, desto mehr Punkte gibt jeder Kill, bis zum Doppelten. Im Shop bezahlst du mit deinen Punkten, der Stern zeigt, was dir gerade am meisten bringt. Kerne verstärken Werte und Fähigkeiten deiner Items. Ein Item auf +${top} kann einmal im Lauf erwachen. Damit, oder wenn alle ${slots} auf +${top} sind, bekommst du einen Platz mehr. Nach dem Boss von Welle ${meltAt} machst du im Schmelzofen einmal aus zwei Items eins. Mit jedem Level wirst du von selbst stärker. Mit Level ${talentAt[0]}, ${talentAt[1]} und ${talentAt[2]} baust du dein Q aus. Mit Level 6 wählst du eine von zwei Ults, mit 11 und 16 wird sie stärker. Manche Items ergeben zusammen eine Kombo, Tipps dazu stehen in der Akte. Für den Rang zählt alles, was du verdient hast. Nach jeder zweiten Welle heilst du ein Sechstel deiner Health. Dauert eine Welle sehr lange, treffen die Gegner härter. Nur eine Einschätzung in Phase Shift.`,
-      `You choose your way on the map. Every fifth wave is a boss, then the shop opens. After waves 20, 40, 60 and 80 you first choose one of three prismatic items. After wave ${finale} you have won, and the next moon rises: it makes everything harder. The faster you are, the more points every kill gives, up to twice as many. You pay with your points in the shop, the star shows what helps you most right now. Cores strengthen the values and abilities of your items. Once in a run an item at +${top} can wake up. With that, or once all ${slots} are at +${top}, you get one more place. After the boss of wave ${meltAt} a furnace turns two items into one, once in a run. With every level you get stronger on your own. At levels ${talentAt[0]}, ${talentAt[1]} and ${talentAt[2]} you build up your Q. At level 6 you choose one of two ultimate abilities, at 11 and 16 it becomes stronger. Some items form a combo together, the file has hints. Your rank counts everything you have earned. After every second wave you heal a sixth of your Health. If a wave takes very long, enemies hit harder. Ranks apply only to Phase Shift.`)}</p>`
+    <p>${t(`Auf der Karte wählst du deinen Weg. Jede fünfte Welle ist ein Boss, danach kommt der Shop. Nach Welle 10, 20, 30, 40 und 50 wählst du vorher eins von drei prismatischen Items. Nach Welle ${finale} hast du gewonnen, und der nächste Mond geht auf. Danach kannst du endlos weiterspielen. Jeder Boss gibt dir einen Stern für die Sternenschmiede im Shop. Verkaufte Items geben ihre Sterne zurück. Je schneller du bist, desto mehr Punkte gibt jeder Kill, bis zum Doppelten. Im Shop bezahlst du mit deinen Punkten, der Stern zeigt, was dir gerade am meisten bringt. Kerne verstärken Werte und Fähigkeiten deiner Items. Ein Item auf +${top} kann einmal im Lauf erwachen. Damit, oder wenn alle ${slots} auf +${top} sind, bekommst du einen Platz mehr. Ab Welle ${meltAt} kannst du einmal zwei Items verschmelzen. Im Endlosmodus kehrt der Ofen alle zehn Wellen zurück. Mit jedem Level wirst du von selbst stärker. Mit Level ${talentAt[0]}, ${talentAt[1]} und ${talentAt[2]} baust du dein Q aus. Mit Level 6 wählst du eine von zwei Ults, mit 11 und 16 wird sie stärker. Manche Items ergeben zusammen eine Kombo, Tipps dazu stehen in der Akte. Für den Rang zählt alles, was du verdient hast. Nach jeder zweiten Welle heilst du ein Sechstel deiner Health. Dauert eine Welle sehr lange, treffen die Gegner härter. Nur eine Einschätzung in Phase Shift.`,
+      `You choose your way on the map. Every fifth wave is a boss, then the shop opens. After waves 10, 20, 30, 40 and 50 you first choose one of three prismatic items. After wave ${finale} you have won, and the next moon rises. You can continue in endless mode. Each boss grants a star for the Star Forge in the shop. Sold items return their stars. The faster you are, the more points every kill gives, up to twice as many. You pay with your points in the shop, the star shows what helps you most right now. Cores strengthen the values and abilities of your items. Once in a run an item at +${top} can wake up. With that, or once all ${slots} are at +${top}, you get one more place. From wave ${meltAt} you can fuse two items once. In endless mode the furnace returns every ten waves. With every level you get stronger on your own. At levels ${talentAt[0]}, ${talentAt[1]} and ${talentAt[2]} you build up your Q. At level 6 you choose one of two ultimate abilities, at 11 and 16 it becomes stronger. Some items form a combo together, the file has hints. Your rank counts everything you have earned. After every second wave you heal a sixth of your Health. If a wave takes very long, enemies hit harder. Ranks apply only to Phase Shift.`)}</p>`
   const meter = part => `<i class="phase-meter"><u style="transform:scaleX(${Math.min(1,part).toFixed(3)})"></u></i>`
   // Two ways to the stronger ultimate ability. The bar shows the one that has come further.
   function trial(u) {
@@ -826,6 +835,12 @@ export function openArena(lang) {
       change.catch(() => { find('[data-act=fullscreen]').hidden = true })
     }
     if (a==='renew') location.reload()
+    if (a==='endless' && mode==='end' && game.continueEndless()) {
+      ending = 0
+      veil.hidden = true
+      sound('unveil')
+      return market()
+    }
     if (a==='play' && mode!=='play') resume()
     const end = find('[data-act=quit]')
     if (a==='quit') end.hasAttribute('data-sure') ? finish() : quit(end)

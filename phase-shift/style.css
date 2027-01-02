@@ -1175,3 +1175,28 @@
 #phase .phase-reveal{position:absolute;inset:-28%;border-radius:50%;background:radial-gradient(circle,#fff6cb66 25%,#ffda82ad 45%,transparent 70%);opacity:0;pointer-events:none}
 #phase .phase-reveal.prisma{background:radial-gradient(circle,#f9f4ff77 25%,#b1e6ffba 40%,#ea91ff80 53%,transparent 70%)}
 #phase .phase-reveal.fluch{background:radial-gradient(circle,#ffb2b344 25%,#ff6076aa 44%,transparent 70%)}
+
+/* Passive and star choices use the same deck as the first gift. */
+#phase .phase-sigil{width:128px;height:110px;margin-bottom:8px}
+#phase .phase-boons .phase-deck article{background:#1d1938;border:2px solid #554980;border-radius:22px;gap:18px;padding:24px}
+#phase .phase-boons .phase-deck h3{color:#ffe0a2;font-size:26px}
+#phase .phase-boons .phase-deck article:has(button:hover){border-color:#ffdc94}
+#phase .phase-boons .phase-deck article>p{max-width:320px;justify-self:center}
+#phase .phase-shelf .phase-stars{color:#ffdc94}
+#phase .phase-stars:disabled{opacity:.7}
+#phase .phase-passive{font-size:16px;line-height:1.4;margin:12px 0}
+#phase .phase-passive b{color:#ffdc94}
+@media (max-width:800px),(max-height:640px){
+  #phase .phase-sigil{width:62px;height:54px;margin:0}
+  #phase .phase-boons .phase-deck article{gap:9px;padding:12px}
+  #phase .phase-boons .phase-deck h3{font-size:18px}
+}
+
+#phase .phase-boons .phase-slots{display:grid;grid-template-columns:repeat(var(--n),52px);gap:14px}
+#phase .phase-boons .phase-slots :disabled{opacity:.42}
+#phase .phase-boons .phase-lower{gap:26px}
+#phase .phase-boons .phase-slots small{color:var(--gold)}
+@media (max-width:760px),(max-height:620px){
+  #phase .phase-boons .phase-slots{display:grid;grid-template-columns:repeat(var(--n),38px);gap:12px}
+}
+#phase .phase-boons article>p em{margin-top:12px;font-size:15px;line-height:1.35}

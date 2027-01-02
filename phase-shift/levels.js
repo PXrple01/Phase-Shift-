@@ -3,8 +3,8 @@
 // How much a level adds is written in heroes.js under up.
 export const highest = 18
 
-// Waves that have to be done for a level. The first ones come fast, the last one around wave 87.
-const near = 1.1, far = .235
+// Waves that have to be done for a level. The first ones come fast, the last one around wave 54.
+const near = 1.05, far = .125
 export const need = level => near*(level-1)+far*(level-1)**2
 export const levelAt = waves => { let n = 1; while (n<highest && waves>=need(n+1)-1e-9) n++; return n }
 // The same without steps, for enemies that grow a little with every wave

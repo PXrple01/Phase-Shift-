@@ -43,9 +43,9 @@ const words = {
   'trial:dancer':n => [`Besiege ${n}-mal mit einem Q mindestens 2 Gegner`,`Defeat at least 2 enemies with one Q ${n} times`],
   'trial:swarm':n => [`Lass deine Käfer ${n} Gegner besiegen`,`Let your beetles defeat ${n} enemies`],
   'trial:time':n => [`Besiege ${n} verlangsamte Gegner`,`Defeat ${n} slowed enemies`],
-  'moon:new':() => ['Schaffe alle 100 Wellen auf Neumond','Clear all 100 waves on the New Moon'],
-  'moon:half':() => ['Schaffe alle 100 Wellen auf Halbmond','Clear all 100 waves on the Half Moon'],
-  wins:n => n==='1' ? ['Schaffe alle 100 Wellen','Clear all 100 waves'] : [`Schaffe ${n}-mal alle 100 Wellen`,`Clear all 100 waves ${n} times`]
+  'moon:new':() => ['Schaffe alle 60 Wellen auf Neumond','Clear all 60 waves on the New Moon'],
+  'moon:half':() => ['Schaffe alle 60 Wellen auf Halbmond','Clear all 60 waves on the Half Moon'],
+  wins:n => n==='1' ? ['Schaffe alle 60 Wellen','Clear all 60 waves'] : [`Schaffe ${n}-mal alle 60 Wellen`,`Clear all 60 waves ${n} times`]
 }
 
 export const unlocks = [

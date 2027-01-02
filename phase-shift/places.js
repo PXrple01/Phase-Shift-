@@ -1,4 +1,4 @@
-// The five places of a run, one for each map: a calm colour for the ground and stones of its own.
+// The five places of a run, worlds change at boss gates: a calm colour for the ground and stones of its own.
 // glow: the middle of the field · edge: around it · grid: the fine lines · map: the ground of the map
 import { ink } from './ink.js'
 import { TAU } from './math.js'
@@ -66,7 +66,8 @@ export const places = [
   {id:'ember',de:'Glutschlucht',en:'Ember Gorge',glow:'#462c3b',edge:'#2a1a28',grid:'#ffb59a0d',map:'#35212e',stone:stones.basalt},
   {id:'reef',de:'Sternenriff',en:'Star Reef',glow:'#372a60',edge:'#191336',grid:'#dcc4ff0d',map:'#211a3e',stone:stones.shard}
 ]
-export const placeOf = wave => places[Math.min(places.length,Math.max(1,Math.ceil(wave/20)))-1]
+export const worldStarts = [1,11,21,36,51]
+export const placeOf = wave => places[wave>60 ? Math.floor((wave-61)/10)%places.length : worldStarts.filter(w => w<=Math.max(1,wave)).length-1]
 
 // Draws a stone k: {x, y, r, turn}. turn decides which side is bright and how high it is.
 export function drawStone(c, k, place) {

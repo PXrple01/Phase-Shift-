@@ -1,4 +1,5 @@
 // Takes the place of draw.js in the 3D version: instead of drawing, it writes down what is to be seen.
+import { lastWave } from '../../phase-shift/campaign.js'
 import { stage } from './scene.js'
 import { nudge } from './ult-fx.js'
 
@@ -12,7 +13,7 @@ export function draw(ctx, g, more = {}) {
   if (!more.bare) {
     shown.g = g
     shown.now = main.show(g,more)
-    shown.now.clear = g.wait>0 && g.wave<100 ? g.wait : 0
+    shown.now.clear = g.wait>0 && g.wave!==lastWave ? g.wait : 0
     shown.now.victory = !!(g.wait && g.bossWave)
     const {list,...view} = more.view ?? {}
     shown.now.view = more.view ? view : null

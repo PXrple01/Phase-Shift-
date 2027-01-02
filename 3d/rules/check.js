@@ -8,7 +8,7 @@ import { newGame } from '../../phase-shift/game.js'
 import { heroes } from '../../phase-shift/heroes.js'
 import { byId, items } from '../../phase-shift/items.js'
 import { build, newPlan, yard } from '../../phase-shift/practice.js'
-import { places } from '../../phase-shift/places.js'
+import { places, worldStarts } from '../../phase-shift/places.js'
 import { toolKeys, top } from '../../phase-shift/shop.js'
 import { talents } from '../../phase-shift/talents.js'
 import { twists } from '../../phase-shift/twists.js'
@@ -75,7 +75,7 @@ for (const h of heroes) add('moves','moves-'+h.id,h.de,13,() => {
   }
   return g
 })
-places.forEach((p, i) => add('places',p.id,p.de,2,() => fight(i*20+3)))
+places.forEach((p, i) => add('places',p.id,p.de,2,() => fight(worldStarts[i]+2)))
 
 let g, now, own, faults, bag, result
 // Writes the picture down, or says what went wrong with it

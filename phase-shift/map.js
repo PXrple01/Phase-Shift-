@@ -2,13 +2,13 @@
 // row holds the bosses, each at the end of its own branch.
 //
 // g.board: {act, at, been, nodes}. A room is {row, lane, kind, twist, boss, to}, to are the next ones.
+import { lastWave as last, prismWave } from './campaign.js'
 import { openRoom } from './rooms.js'
 import { newTwist } from './twists.js'
 import { wayOf, ways } from './ways.js'
 import { worthOf } from './items.js'
 
 export const lanes = 5, rows = 20
-const last = 100
 
 export function drawMap(g, act) {
   const nodes = [], {random} = g, find = (row, lane) => nodes.findIndex(n => n.row===row && n.lane===lane)
@@ -55,7 +55,7 @@ export function drawMap(g, act) {
     const wave = (act-1)*rows+n.row, step = n.row%5, from = nodes.filter(x => x.to.includes(i))
     const beside = new Set(from.flatMap(x => x.to.map(k => nodes[k].kind)))
     const stop = step>2 && !from.some(x => wayOf[x.kind]?.room) && random()<(step===3 ? .4 : .5)
-    const open = ways.filter(w => !w.room===!stop && !beside.has(w.id) && !g.locked.has('way:'+w.id) && (w.from ?? 1)<=wave && !(w.id==='prism' && n.row>14) && !(w.id==='smith' && wave<8))
+    const open = ways.filter(w => !w.room===!stop && !beside.has(w.id) && !g.locked.has('way:'+w.id) && (w.from ?? 1)<=wave && !(w.id==='prism' && prismWave(Math.ceil(wave/5)*5)) && !(w.id==='smith' && wave<8))
     let x = random()*open.reduce((s, w) => s+(w.w ?? 1),0)
     n.kind = (open.find(w => (x -= w.w ?? 1)<=0) ?? open[0]).id
     if (n.kind==='wild') { const t = newTwist(g,Math.max(4,wave)); if (t) n.twist = t.id; else n.kind = 'fight' }
@@ -63,11 +63,11 @@ export function drawMap(g, act) {
   g.board = {act,at:-1,been:[],nodes}
 }
 
-// Someone nobody has invited can wait at the end of the second, third or fourth map, once in a run.
+// Someone nobody has invited can wait at the end of the second map, once in a run.
 // g.called: 0 not yet, 1 it waits, 2 you have met it. What calls it is in cleared() in game.js.
 export const uninvited = (g, n) => g.called===1 && n.row===rows && g.board.act>1 && g.board.act<last/rows
 // Who waits in the room of a boss
-export const bossOf = (g, n) => uninvited(g,n) ? 'zero' : n.nemesis && g.nemesis ? g.nemesis.id : n.boss
+export const bossOf = (g, n) => (g.board.act-1)*rows+n.row===last ? 'shadow' : uninvited(g,n) ? 'zero' : n.nemesis && g.nemesis ? g.nemesis.id : n.boss
 
 // The part of the map you can see: from the bosses you have just passed to the next ones, and not further
 export function sight(board) {

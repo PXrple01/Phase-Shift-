@@ -1,6 +1,6 @@
 # Phase Shift
 
-Ein Roguelike mit 100 Wellen, 6 Figuren, vielen Items und Kombos. Die Windows-Version ist in 3D und mit Godot 4.8 gebaut.
+Ein Roguelike mit 60 Wellen, optionalem Endlosmodus, 6 Figuren mit je zwei Passiven zur Wahl, vielen Items und Kombos. Die Windows-Version ist in 3D und mit Godot 4.8 gebaut.
 
 | Ordner oder Datei | Inhalt |
 | --- | --- |

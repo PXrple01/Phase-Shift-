@@ -10,7 +10,7 @@ const good = n => Number.isFinite(n) && n>=0
 const numbers = row => Object.fromEntries(Object.entries(row && typeof row==='object' ? row : {}).filter(([,n]) => good(n)))
 const words = list => new Set(Array.isArray(list) ? list.filter(x => typeof x==='string') : [])
 // The boss that has defeated you: who, in which wave and how often. It stays until you get back at it.
-const grudge = x => x && kinds[x.id]?.grudge && x.wave%5===0 && x.wave>0 && x.wave<100 && x.times>=1 ? {id:x.id,wave:x.wave,times:x.times} : null
+const grudge = x => x && kinds[x.id]?.grudge && x.wave%5===0 && x.wave>0 && Number.isSafeInteger(x.wave) && x.times>=1 ? {id:x.id,wave:x.wave,times:x.times} : null
 
 // What a last will hands on: your most expensive item, but nothing prismatic
 const heir = x => x && byId[x.id] && !byId[x.id].secret ? {id:x.id,up:Math.min(5,x.up || 0)} : null
@@ -97,7 +97,7 @@ export function openFile(storage = () => window.localStorage, before = null) {
     if (g.state==='dead' && !g.closed) file.will = legacy(g) ?? file.will
     file.run = over ? null : g.state==='fight' ? g.start : g.pack()
     if (file.run) file.run.counted = g.counted
-    if (over) file.tally.runs = (file.tally.runs || 0)+(g.closed ? 0 : 1)
+    if (over && !g.endless) file.tally.runs = (file.tally.runs || 0)+(g.closed ? 0 : 1)
     g.closed = over
     const news = look()
     g.locked = locked()

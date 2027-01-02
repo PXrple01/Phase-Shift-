@@ -1,3 +1,4 @@
+import { constellations, stars } from './stars.js'
 // Small helpers for all pages of the game: map, rooms, shop and the file.
 import { signs } from './signs.js'
 import { formOf } from './awake.js'
@@ -33,7 +34,10 @@ export function speaker(t, number) {
   const name = id => t(byId[id].de,byId[id].en)
   // The same for something in your bag. Two items that were melted together have both names, values and texts.
   const title = b => name(b.id)+(b.mate ? ` & ${name(b.mate.id)}` : '')
-  const tale = (b, more) => [...[b,b.mate].filter(Boolean).map(b => about(byId[b.id],b,more)),b.live ? wakes(b.live.form) : ''].filter(Boolean).join('<br>')
+  const tale = (b, more, showStars = true) => [...[b,b.mate].filter(Boolean).map(b => about(byId[b.id],b,more)),b.live ? wakes(b.live.form) : '',...(showStars ? constellations(b) : []).map(x => {
+    const f = stars[x.path]
+    return `<span class="phase-wakes"><b>${t(f.de,f.en)} ★${x.rank}</b> ${f.describe(x.rank,t)}${x.rank>=3 ? ' '+t(...f.bonus) : ''}</span>`
+  })].filter(Boolean).join('<br>')
   // What it can do since it has woken up
   const wakes = id => `<span class="phase-wakes"><b>${t(formOf[id].de,formOf[id].en)}:</b> ${say(t(formOf[id].text.de,formOf[id].text.en))}</span>`
   return {t,number,percent,say,plus,pieces,name,about,title,tale}

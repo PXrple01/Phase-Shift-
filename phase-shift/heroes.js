@@ -65,12 +65,16 @@ export const heroes = [
       }}},
 
   {id:'bulwark',c:'#aebcf5',de:'Bollwerk',en:'Bulwark',s:{hp:730,ar:12,ad:56,range:125,ms:-3},up:{hp:122,ar:5,ad:2.6,as:1.5,rg:.2},cd:2.8,
-    qde:'Ein Stampfer trifft alles um dich und gibt dir einen Schild.',qen:'A stomp hits everything around you and gives you a shield.',
+    qde:'Ein Stampfer trifft alles um dich und gibt bei einem Treffer 2 Sekunden Schild. Stapelt sich nicht.',qen:'Stomp nearby enemies. Hitting one grants a non-stacking shield for 2 seconds.',
     pde:'Je weniger Health du hast, desto weniger Schaden nimmst du.',pen:'The less Health you have, the less damage you take.',
     scales:{ // Health hits, Armor brings more quakes, Ability Power makes a shield mage
       q:{dmg:grow('Schaden','Damage',48,{hp:.05,ar:.5,ap:.4},{wave:1.5}),guard:grow('Schild','Shield',0,{hp:.04,ap:.25}),size:grow('Radius','Radius',150,{ap:[1,8]},{max:220})},
       r:{dmg:grow('Schaden pro Beben','Damage per quake',50,{hp:.07,ar:1},{wave:2.2,ult:true}),count:grow('Beben','Quakes',3,{ar:[1,80]},{max:7})}},
-    q:(g, {part,again,size = 1,at = g.hero}) => { g.blast(at.x,at.y,(g.by('q','size')+g.hero.r)*size,g.qDamage()*part,'q',pale); if (!again) g.guard(g.by('q','guard')*part,3); g.say('thump') },
+    q:(g, {part,main,again,size = 1,at = g.hero}) => {
+      const hit = g.blast(at.x,at.y,(g.by('q','size')+g.hero.r)*size,g.qDamage()*part,'q',pale)
+      if (hit && main && !again) g.guard(g.by('q','guard')*part,2,false,true)
+      g.say('thump')
+    },
     on:{hurt:(g, n) => n*(.8+.2*g.hero.hp/g.hero.max)*(g.pets.some(p => p.kind==='fort') ? .5 : 1),
       wave:(g, b) => { b.low = false },tick:(g, b) => { if (g.hero.hp<g.hero.max*.5) b.low = true },clear:(g, b) => { if (b.low) g.trial(); b.low = false }},
     ult:{de:'Bergsturz',en:'Landslide',cd:55,sound:'ult',

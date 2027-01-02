@@ -242,6 +242,7 @@ test('no enemy brings an item: while you fight the bag only changes through you'
   for (let seed = 1; seed<7; seed++) {
     const g = newGame(960,570,dice(seed))
     for (let i = 0; i<400 && g.wave<20; i++) {
+      if (g.state==='talent') g.learn(g.offer[0])
       const before = g.bag.length
       for (const o of [...g.foes]) { o.born = 0; g.harm(o,1e9,'item') }
       play(g,.5,() => { g.hero.hp = g.hero.max })
@@ -460,7 +461,7 @@ test('pure damage stays what it is, and an attack can be called off', () => {
   assert.ok(!g.warns.some(w => w.o===o))
 })
 
-test('100 waves: a shop after every fifth, one of three prismatic items after every 20th', () => {
+test('60 waves: shops after bosses and a prismatic choice every ten waves before victory', () => {
   const g = newGame(960,570,dice(4)), seen = {shop:[],prize:[]}
   let melted = 0
   g.calm = true
@@ -479,7 +480,7 @@ test('100 waves: a shop after every fifth, one of three prismatic items after ev
       shop.openPrize(g)
       assert.equal(new Set(g.prize).size,3)
       for (const id of g.prize) assert.equal(byId[id].k,'prisma')
-      if (g.wave===60) shop.skip(g) // nobody has to take one
+      if (g.wave===40 || g.wave===50) shop.skip(g) // nobody has to take one
       else assert.ok(shop.take(g,g.prize[1],-1))
     } else shop.openShop(g)
     assert.equal(g.state,'shop')
@@ -487,8 +488,8 @@ test('100 waves: a shop after every fifth, one of three prismatic items after ev
   }
   assert.equal(g.wave,finale)
   assert.equal(g.state,'won')
-  assert.deepEqual(seen.prize,[20,40,60,80])
-  assert.deepEqual([...seen.shop,...seen.prize].sort((a, b) => a-b),Array.from({length:19},(_, i) => 5+5*i))
+  assert.deepEqual(seen.prize,[10,20,30,40,50])
+  assert.deepEqual([...seen.shop,...seen.prize].sort((a, b) => a-b),Array.from({length:11},(_, i) => 5+5*i))
   assert.equal(g.bag.length,3)
   assert.equal(g.talents.length,3)
   assert.equal(melted,1)
@@ -748,6 +749,8 @@ test('before the first wave you choose one of three small items', () => {
   const kindsOf = new Set()
   for (let i = 1; i<30; i++) {
     const g = newGame(960,570,dice(i),{map:true,gift:true,locked:new Set(['item:kieselstein'])})
+    assert.equal(g.state,'passive')
+    assert.ok(g.pickPassive(i%2))
     assert.deepEqual([g.state,g.wave,g.hero.hp],['prize',0,g.hero.max])
     shop.openPrize(g)
     assert.equal(new Set(g.prize).size,3)
@@ -806,7 +809,8 @@ test('the boss that has defeated you comes back stronger until you beat it', () 
   for (const x of [...g.foes]) if (x.boss) g.harm(x,1e9,'item')
   play(g,4)
   if (g.state==='talent') g.learn(g.offer[0])
-  assert.deepEqual([g.cores-had>=12+5,g.nemesis,g.state,g.tally.revenge],[true,null,'prize',1],'cores and a prismatic item')
+  if (g.state==='ult') g.choose(0)
+  assert.deepEqual([g.cores-had>=30+8,g.nemesis,g.state,g.tally.revenge],[true,null,'prize',1],'cores and a prismatic item')
   const other = openFile(() => box) // open in a second tab since before the victory
   file.take(g)
   assert.equal(file.file.nemesis,null)
@@ -825,7 +829,7 @@ test('the boss that has defeated you comes back stronger until you beat it', () 
   last.hero.hp = 0
   last.check()
   assert.deepEqual([calm.fell,last.fell],[null,null])
-  for (const nemesis of [{id:'jumper',wave:5,times:1},{id:'nova',wave:7,times:1},{id:'nova',wave:100,times:1},{id:'nova',wave:5},'nova',4]) {
+  for (const nemesis of [{id:'jumper',wave:5,times:1},{id:'nova',wave:7,times:1},{id:'nova',wave:101,times:1},{id:'nova',wave:5},'nova',4]) {
     const odd = memory()
     odd.setItem('phase-shift.file.v1',JSON.stringify({sum:5,nemesis}))
     assert.equal(openFile(() => odd).file.nemesis,null)
@@ -850,14 +854,14 @@ test('the secret boss comes once in a run, stands in two places and leaves its o
     play(g,1.5)
     assert.equal(g.called===1,calls,`wave ${wave} ${step}`)
   }
-  for (const [called,act,comes] of [[0,2,false],[1,1,false],[1,2,true],[1,4,true],[1,5,false],[2,3,false]]) {
+  for (const [called,act,comes] of [[0,2,false],[1,1,false],[1,2,true],[1,3,false],[1,4,false],[1,5,false],[2,3,false]]) {
     const g = run(called,act), end = g.board.nodes.find(n => n.row===rows)
     assert.equal(uninvited(g,end),comes)
     assert.equal(bossOf(g,end)==='zero',comes)
     assert.ok(g.board.nodes.filter(n => n.row<rows).every(n => bossOf(g,n)!=='zero'),'nowhere else')
   }
-  const g = run(1,3), o = enter(g), {hero} = g
-  assert.deepEqual([o.id,g.wave,g.called],['zero',60,2])
+  const g = run(1,2), o = enter(g), {hero} = g
+  assert.deepEqual([o.id,g.wave,g.called],['zero',40,2])
   assert.ok(!Object.values(kinds).some(k => k.from && k.brings) && !g.order1.includes('zero'))
   play(g,1.3)
   // Its reflection is always on the other side, and what hits it counts as well
@@ -928,9 +932,9 @@ test('every boss has a title and fights in another way once half of its life is 
     }
   }
 })
-test('every map is a place of its own with its own stones and readable text', () => {
+test('all five worlds appear before victory and return in endless mode', () => {
   assert.equal(places.length,5)
-  assert.deepEqual([0,1,20,21,40,41,60,61,80,81,100,140].map(w => placeOf(w).id),['dusk','dusk','dusk','frost','frost','moss','moss','ember','ember','reef','reef','reef'])
+  assert.deepEqual([0,1,10,11,20,21,35,36,50,51,60,61,71,101,111].map(w => placeOf(w).id),['dusk','dusk','dusk','frost','frost','moss','moss','ember','ember','reef','reef','dusk','frost','reef','dusk'])
   const looks = new Set()
   for (const place of places) {
     assert.ok(place.de && place.en)
@@ -2062,7 +2066,11 @@ test('the star lies on the card that makes you strongest, and only on one you ca
   assert.equal(pick(at('hunter',[],['kieselstein',{id:'sonnenklinge',free:true}],0)),'sonnenklinge','a gift costs nothing')
   assert.deepEqual([best(at('hunter',[],['sonnenklinge'],100)),best(at('hunter',[],['stempelkarte','briefmarke']))],[-1,-1],'nothing you could buy, or nothing that makes you stronger')
   // It depends on who you are: magic is worth more to the Rune Weaver than to the Blade Dancer
-  const gain = (hero, id) => { const g = at(hero,[],[]); return strength(g,[{id}],id)-strength(g,[]) }
+  // A single dummy dying a frame sooner changes the next dash. Compare all campaign shops.
+  const gain = (hero, id) => Array.from({length:11},(_, i) => (i+1)*5).reduce((total, wave) => {
+    const g = at(hero,[],[],9000,wave)
+    return total+strength(g,[{id}],id)-strength(g,[])
+  },0)/11
   assert.ok(gain('weaver','funkenstein')-gain('weaver','kurzklinge')>gain('dancer','funkenstein')-gain('dancer','kurzklinge'))
   // Nothing in your run changes while it thinks
   const g = at('hunter',['donnerfeder','lupe'],['sonnenklinge','kettenblitz','prallschild','blutschwur']), before = JSON.stringify([g.pack(),g.v,g.hero.hp])
@@ -2561,4 +2569,263 @@ test('the run card reserves all three banners for highlights other than the scor
   assert.equal(en.scoreRecord,false)
   assert.match(en.top,/Peak AP.*Flawless streak.*Biggest crit/s)
   assert.doesNotMatch(en.top,/REKORD/)
+})
+
+test('both passive choices of every hero work and stay chosen through a save', () => {
+  const withTrait = (hero, at) => {
+    const start = newGame(960,570,dice(11),{hero,gift:true})
+    assert.equal(start.pickPassive(2),false)
+    assert.ok(start.pickPassive(at))
+    assert.equal(start.pickPassive(1-at),false)
+    const g = newGame(960,570,dice(21),{load:start.pack()})
+    assert.deepEqual(g.passive,{at})
+    g.wave = 15
+    g.next()
+    g.queue = []
+    g.foes = []
+    g.rocks = []
+    const h = g.hero, o = g.call('dummy',{born:0,x:h.x+80,y:h.y,life:1000})
+    const on = g.on.find(([b]) => b===g.passive)[1]
+    const hit = () => on.hit(g,o,g.passive,100,{x:o.x,y:o.y},true)
+    return {g,h,o,on,hit}
+  }
+  {
+    const {g,h,hit} = withTrait('hunter',0)
+    const other = g.call('dummy',{born:0,x:h.x+90,y:h.y})
+    hit()
+    assert.equal(g.bolts.at(-1).o,other)
+    assert.equal(g.bolts.at(-1).first,false)
+  }
+  {
+    const {g,o,on} = withTrait('hunter',1)
+    g.spell(o,1,'q')
+    assert.equal(on.aim(g,o),100)
+    on.shot(g,o)
+    assert.equal(on.aim(g,o),0)
+  }
+  {
+    const {g,o,h} = withTrait('bulwark',0)
+    assert.ok(g.cast('d',o))
+    assert.ok(o.hp<o.max && !h.guard)
+  }
+  {
+    const {g,h,o} = withTrait('bulwark',1)
+    assert.ok(g.cast('q',o))
+    const cd = h.cd.q
+    g.hurt(.05,o)
+    assert.equal(h.cd.q,cd-.7)
+  }
+  {
+    const {g,o,hit} = withTrait('weaver',0)
+    for (let i = 0; i<4; i++) hit()
+    assert.equal(o.hp,o.max)
+    play(g,.6)
+    assert.ok(o.hp<o.max)
+  }
+  {
+    const {g,h,o} = withTrait('weaver',1)
+    assert.ok(g.cast('q',o) && g.cast('r',o))
+    assert.ok(g.cast('q',o) && g.cast('q',o) && h.cd.q>0)
+  }
+  {
+    const {g,o,hit} = withTrait('dancer',0)
+    g.spell(o,1,'q')
+    hit()
+    hit()
+    assert.equal(g.bolts.length,1)
+  }
+  {
+    const {g,h,o} = withTrait('dancer',1)
+    h.hp = h.max*.5
+    g.cast('d',{x:h.x-180,y:h.y})
+    assert.ok(h.hp>h.max*.5 && o.hp<o.max)
+  }
+  {
+    const {g,hit} = withTrait('swarm',0)
+    for (let i = 0; i<4; i++) hit()
+    assert.equal(g.pets.filter(p => p.kind==='bug').length,1)
+  }
+  {
+    const {g,h,o} = withTrait('swarm',1), bug = g.bug(10,10,1,6,true)
+    g.cast('d',o)
+    assert.deepEqual([bug.x,bug.y,bug.left],[h.x,h.y,8])
+  }
+  {
+    const {g,h,o} = withTrait('time',0), before = h.x
+    g.cast('d',o)
+    assert.equal(g.pets.find(p => p.kind==='slow').x,before)
+  }
+  {
+    const {g,h,o,hit} = withTrait('time',1)
+    h.cd.r = 10
+    hit()
+    assert.equal(h.cd.r,10)
+    g.bubble(o)
+    hit()
+    hit()
+    assert.equal(h.cd.r,9)
+  }
+})
+
+test('stomp needs a hit, never stacks, and cannot renew a shield from another source', () => {
+  const g = field(23,5,960,570,{hero:'bulwark'}), h = g.hero
+  const stomp = () => { h.cd.q = 0; g.cast('q',h) }
+  stomp()
+  assert.equal(h.guard,0)
+  g.call('dummy',{born:0,x:h.x+60,y:h.y,life:1000})
+  g.guard(200,.5)
+  stomp()
+  stomp()
+  const shield = g.by('q','guard')
+  assert.equal(h.guard,200+shield)
+  play(g,.6)
+  assert.ok(Math.abs(h.guard-shield)<1e-8)
+  g.guard(100,5)
+  play(g,1.5)
+  assert.equal(h.guard,100)
+  play(g,3.6)
+  assert.equal(h.guard,0)
+})
+
+test('the last boss opens endless play, with one victory and one run through wave 125', async () => {
+  const {available} = await import('./phase-shift/stars.js')
+  const box = memory(), profile = openFile(() => box)
+  let g = newGame(960,570,dice(3),{map:true,gift:true,moon:0})
+  assert.equal(finale,60)
+  assert.ok(!g.continueEndless())
+  g.pickPassive(1)
+  shop.skip(g)
+  const clear = () => {
+    g.queue = []
+    g.foes = []
+    g.plans = []
+    g.warns = []
+    g.walked = true
+    const wave = g.wave
+    for (let i = 0; i<240 && g.state==='fight' && g.wave===wave; i++) {
+      g.hero.hp = g.hero.max
+      g.tick(1/60)
+    }
+    while (g.state==='talent') g.learn(g.offer[0])
+    if (g.state==='ult') g.choose(1)
+  }
+  const bosses = [], furnaces = []
+  for (let i = 0; i<500 && g.wave<125; i++) {
+    if (g.state==='map') g.go(choices(g)[0])
+    else if (g.state==='room') rooms.leaveRoom(g)
+    else if (g.state==='fight') {
+      if (g.bossWave) bosses.push(g.wave)
+      if (g.wave===60) {
+        assert.ok(g.foes.some(o => o.id==='shadow'))
+        assert.equal(g.hero.level,18)
+        assert.equal(g.talents.length,3)
+      }
+      clear()
+    } else if (g.state==='won') {
+      assert.equal(g.wave,60)
+      profile.take(g)
+      assert.ok(profile.open('moon:half'))
+      assert.ok(g.continueEndless())
+      assert.ok(!g.continueEndless())
+      assert.equal(available(g),1)
+      profile.take(g)
+      g = newGame(960,570,dice(23),{map:true,load:profile.file.run})
+      assert.ok(g.endless && g.passive.at===1 && g.state==='prize')
+    } else if (g.state==='prize') shop.skip(g)
+    else if (g.state==='melt') { furnaces.push(g.wave); shop.pass(g) }
+    else {
+      assert.equal(g.state,'shop')
+      if (!g.bag.length) for (const id of ['riesenherz','donnerfeder']) shop.put(g,id)
+      if (g.endless) assert.equal(available(g),1+Math.floor((g.wave-60)/5))
+      shop.leave(g)
+    }
+  }
+  assert.equal(g.wave,125)
+  assert.equal(bosses.length,24)
+  assert.ok(furnaces.some(w => w<60) && furnaces.filter(w => w>60).length>=4)
+  g.hero.hp = 0
+  g.check()
+  profile.take(g)
+  profile.take(g)
+  assert.deepEqual([profile.value('wins'),profile.value('runs'),profile.file.run,profile.file.sum],[1,1,null,g.score])
+})
+
+test('stars grant real attacks, combine in the furnace, survive saves and return on sale', async () => {
+  const {available} = await import('./phase-shift/stars.js')
+  const g = field(65)
+  Object.assign(g,{state:'shop',starlight:5})
+  shop.openShop(g)
+  for (const id of ['riesenherz','donnerfeder']) shop.put(g,id)
+  assert.ok(!shop.infuse(g,0,0))
+  g.endless = true
+  assert.ok(!shop.infuse(g,0,3))
+  for (const path of [0,1,2]) assert.ok(shop.infuse(g,0,path))
+  assert.ok(shop.infuse(g,1,0) && shop.infuse(g,0,0))
+  assert.ok(!shop.infuse(g,1,0))
+  shop.undo(g)
+  assert.equal(available(g),1)
+  g.state = 'melt'
+  const item = shop.melt(g,0,1)
+  assert.deepEqual(item.stars.map(s => s.rank),[2,1,1])
+  const h = newGame(960,570,dice(3),{load:g.pack()})
+  assert.equal(available(h),1)
+  shop.sell(h,0)
+  assert.equal(available(h),5)
+  shop.undo(h)
+  assert.equal(available(h),1)
+  h.next()
+  h.foes = []
+  h.queue = []
+  const o = h.call('dummy',{born:0,x:h.hero.x+50,y:h.hero.y,life:1000})
+  const fired = () => h.bag[0].did.hit
+  for (let i = 0; i<4; i++) h.bolt(o,{speed:1e4})
+  play(h,.1)
+  const sun = fired()
+  assert.ok(sun>0)
+  h.spell(o,1,'q')
+  play(h,.5)
+  assert.ok(fired()>sun)
+  const moon = fired()
+  h.power = 12
+  h.hurt(1,o)
+  assert.ok(fired()>moon)
+})
+
+test('three stars on one item unlock burning, a pull and a short stun', () => {
+  const g = field(66), h = g.hero
+  Object.assign(g,{state:'shop',endless:true,starlight:9})
+  shop.openShop(g)
+  shop.put(g,'riesenherz')
+  for (const path of [0,1,2]) for (let i = 0; i<3; i++) assert.ok(shop.infuse(g,0,path))
+  g.state = 'fight'
+  const o = g.call('dummy',{born:0,x:h.x+50,y:h.y,life:1000})
+  const near = g.call('dummy',{born:0,x:h.x+120,y:h.y,life:1000})
+  for (let i = 0; i<4; i++) g.bolt(o,{speed:1e4})
+  play(g,.1)
+  assert.ok(o.burnLeft>0)
+  g.spell(o,1,'q')
+  assert.ok(near.dash.x<near.x)
+  g.hurt(.01,o)
+  assert.ok(o.stun>0)
+})
+
+test('old maps lead to the new finale, later saves carry their rewards only once', () => {
+  const old = newGame(960,570,dice(4),{map:true})
+  drawMap(old,3)
+  const last = old.board.nodes.find(n => n.row===20)
+  Object.assign(last,{boss:'nova',nemesis:true})
+  old.nemesis = {id:'nova',times:1,wave:5}
+  assert.equal(bossOf(old,last),'shadow')
+  old.wave = 80
+  old.state = 'shop'
+  const load = old.pack()
+  delete load.endless
+  delete load.starlight
+  delete load.passive
+  const g = newGame(960,570,dice(4),{load,map:true}), box = memory(), file = openFile(() => box)
+  assert.ok(g.endless && g.starlight===5)
+  file.take(g)
+  const back = newGame(960,570,dice(4),{load:file.file.run,map:true})
+  file.take(back)
+  assert.deepEqual([file.value('wins'),file.value('runs')],[1,1])
 })

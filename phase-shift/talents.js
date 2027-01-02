@@ -29,7 +29,7 @@ const here = g => ({x:g.hero.x,y:g.hero.y})
 const start = (g, o) => ({x:o.shot?.x ?? g.hero.x,y:o.shot?.y ?? g.hero.y})
 const later = (g, left, run) => g.plans.push({left,run})
 // Enemies on foot are pulled to a place, bosses are too heavy
-const pull = (g, at, r, far, speed = 620) => { for (const o of g.near(at,r)) if (!o.boss && !(o.air>0)) { const a = angle(o,at), d = Math.min(far,Math.max(0,dist(o,at)-o.r-14)); if (d>4) o.dash = {x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d,speed,left:.3} } }
+export const pull = (g, at, r, far, speed = 620) => { for (const o of g.near(at,r)) if (!o.boss && !(o.air>0)) { const a = angle(o,at), d = Math.min(far,Math.max(0,dist(o,at)-o.r-14)); if (d>4) o.dash = {x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d,speed,left:.3} } }
 // Something that builds up with every enemy your Q hits and is gone after a while
 const stack = (most, time, stat) => ({land:(g, o, b) => { b.n = Math.min(most,(b.n || 0)+1); b.t = g.time+time; g.dirty = true },
   tick:(g, b) => { if (b.n && !(g.time<b.t)) { b.n = 0; g.dirty = true } },stat:(v, b) => stat(v,b.n || 0)})

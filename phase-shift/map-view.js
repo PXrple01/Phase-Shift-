@@ -1,4 +1,5 @@
 // The map you choose your way on. What is on it comes from map.js.
+import { lastWave, prismWave } from './campaign.js'
 import { board } from './board.js'
 import { figure } from './figures.js'
 import { kinds } from './foes.js'
@@ -36,13 +37,14 @@ export function chart(root, g, {t, number, sound, done}) {
   const of = n => strange(n) ? {icon:'ask',name:t('Unbekannt','Unknown')} : n.boss ? {icon:'skull',name:(hunted(n) ? t('Erzfeind: ','Nemesis: ') : 'Boss: ')+t(kinds[bossOf(g,n)].de,kinds[bossOf(g,n)].en)} : {icon:wayOf[n.kind].icon,name:t(wayOf[n.kind].de,wayOf[n.kind].en)}
   function facts(n) {
     if (strange(n)) return {list:[],text:t('Dieser Ort war vorher nicht da.','This place was not here before.')}
-    if (hunted(n)) return {list:[],text:t('Stärker als beim letzten Mal. ','Stronger than last time. ')+(n.row===rows ? t('Der Sieg bringt 30 Kerne.','Victory brings 30 cores.') : t('Der Sieg bringt 12 Kerne und eins von drei prismatischen Items.','Victory brings 12 cores and one of three prismatic items.'))}
+    if (hunted(n)) return {list:[],text:t('Stärker als beim letzten Mal. ','Stronger than last time. ')+(prismWave((all.act-1)*rows+n.row) ? t('Der Sieg bringt 30 Kerne.','Victory brings 30 cores.') : t('Der Sieg bringt 12 Kerne und eins von drei prismatischen Items.','Victory brings 12 cores and one of three prismatic items.'))}
     const w = wayOf[n.kind], twist = twistOf[n.twist]
-    return {twist,list:[...w ? changes(w.m,t) : [],...twist ? changes(twist.m,t) : []],text:twist ? t(twist.text.de,twist.text.en) : w ? t(w.text.de,w.text.en) : t('Danach kommt der Shop.','The shop comes next.')}
+    return {twist,list:[...w ? changes(w.m,t) : [],...twist ? changes(twist.m,t) : []],text:twist ? t(twist.text.de,twist.text.en) : w ? t(w.text.de,w.text.en) : wave===lastWave ? t('Finale · Danach kannst du endlos weiterspielen.','Finale · Unlock endless play.') : t('Danach kommt der Shop.','The shop comes next.')}
   }
-  const place = placeOf(all.act*rows)
+  const wave = (all.act-1)*rows+view.to, place = placeOf(wave)
+  root.dataset.place = place.id
   root.innerHTML = `<div class="phase-scene phase-chart" style="--glow:${place.glow};--edge:${place.edge}">
-    <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t(place.de,place.en)}<small>${t('Karte','Map')} ${all.act} ${t('von','of')} 5</small></h2><div class="phase-have"><span><b>${number(g.hero.hp)}</b> ${t('von','of')} ${number(g.hero.max)} Health</span><b>${number(g.purse)} ${t('Punkte','points')}</b><b class="phase-cores">${number(g.cores)} ${t('Kerne','cores')}</b></div></header>
+    <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t(place.de,place.en)}<small>${g.endless ? t('Endlos','Endless') : t('Karte','Map')+' '+all.act+' '+t('von','of')+' '+lastWave/rows} · ${t('Welle','Wave')} ${wave-4}–${wave}</small></h2><div class="phase-have"><span><b>${number(g.hero.hp)}</b> ${t('von','of')} ${number(g.hero.max)} Health</span><b>${number(g.purse)} ${t('Punkte','points')}</b><b class="phase-cores">${number(g.cores)} ${t('Kerne','cores')}</b></div></header>
     <div class="phase-road"><div class="phase-plan"></div><div class="phase-dark"></div></div>
     <footer class="phase-lower"><section class="phase-answer" role="status"></section><button data-do="enter" class="phase-go" hidden>${t('Betreten','Enter')}</button></footer></div>`
   const find = s => root.querySelector(s), road = find('.phase-road'), plan = find('.phase-plan'), words = find('.phase-answer'), go = find('.phase-go')

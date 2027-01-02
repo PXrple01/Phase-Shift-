@@ -592,7 +592,7 @@ export const items = [
     {use:(g, b, pos) => { const o = g.near(pos,150)[0] ?? pos; g.pets.push({kind:'mist',c:'#ff9a5c',...g.point(o.x,o.y),r:165,left:1,end:(g, p) => { g.say('boom'); g.fx.push({kind:'star',x:p.x,y:p.y,r:120,c:'#ff9a5c',end:.35,left:.35}); g.blast(p.x,p.y,170,(260+2.6*g.v.ap+1.8*g.v.ad)*pow(b),b.key,'#ff9a5c'); for (const x of g.near(p,170)) g.burn(x,.03,4) }}) }},{key:'r',cd:38,sound:'ult'}]
 ]),
 
-// You do not buy these. After every 20th wave you choose one of three.
+// You do not buy these. At prismatic milestones you choose one of three.
 ...row('prisma',[
   ['turmhoch','Turmhoch','Towering',4500,{hp:600},'',
     '{35+3} % mehr Health, aber 30 % größer. Deine Angriffe schlagen Wellen rund um das Ziel.','{}% more Health, but 30% bigger. Your attacks send waves around the target.',

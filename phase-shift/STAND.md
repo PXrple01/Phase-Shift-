@@ -4,7 +4,7 @@ Stand: 2. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 
 1. `AGENTS.md` im Hauptordner: die Regeln für alles.
 2. Diese Datei: wo wir stehen, was gewünscht ist, was schon schiefging.
-3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 29, mit Zahlen und Stellen im Code.
+3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 30, mit Zahlen und Stellen im Code.
 4. `3d/checks/`: die Prüfungen. Was sie tun, steht oben in jeder Datei.
 
 ## Wo wir stehen
@@ -12,15 +12,16 @@ Stand: 2. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - **Der neueste Stand liegt auf `main` im Repo `PXrple01/Phase-Shift-`.** Seit dem 1.1.2027 wird nur noch hier gearbeitet. Im Repo `pxrple01/Watchweb` liegen ältere Fassungen und die ältere Geschichte der Commits.
 - Ziel ist nur noch die **Windows-Version** (`3d/`, Godot 4.8). Die beiden Browser-Seiten in Watchweb bleiben, wie sie sind, dorthin wird vom Spiel nichts mehr geladen. Die Person bekommt das Spiel als Zip.
 - Der Code in `phase-shift/` wird trotzdem weiter geändert: Die Windows-Version führt ihn aus.
-- Fertig sind alle 100 Wellen, 6 Figuren mit je 2 Ults, die Items und Kombos, Karte, Shop, Spind, Akte, Übungsplatz und 3 Schwierigkeiten. Es ist gerade keine Aufgabe halb fertig.
+- Fertig sind 60 Wellen mit optionalem Endlosmodus, 6 Figuren mit je 2 wählbaren Passiven und je 2 Ults, die Items und Kombos, Karte, Shop, Spind, Akte, Übungsplatz und 3 Schwierigkeiten. Es ist gerade keine Aufgabe halb fertig.
 - Zuletzt gebaut wurden fünf eigene Kulissen (21), Begrüßungen im Spind (22) und kurze Hinweise im Itembild einschließlich des eigenen Tons für das Riesenherz (23).
 - Hinweise möglichst im vorhandenen Itembild zeigen. Punkt 24 ergänzt drei Stapelhinweise und verlegt zwei Ringe ins Itembild.
 - Neu sind die drei schwebenden Spitzenwerte und die Rekordtabelle (25), der Schmelzofen bis +6 und das Aufdecken seltener Items (26) sowie Crit-Reaktionen, der letzte Bosstreffer, die Siegesgesten, die fünf Weltreaktionen und die Blende zur Karte (27).
 - Das Rundenende zeigt jetzt die violett-goldene Heldenkarte (28). Große Figur und Items links, Welle, Punkte und drei animierte Auszeichnungen rechts. Die weiteren Zahlen stehen hinter „Details“.
 - Für das Startmenü wurde Entwurf 2 gewählt und eingebaut (29). Der goldene Mondbogen verbindet Start und Rundenende. Die Figur steht in der Mitte. Titel und Rang bleiben seitlich, Mondwahl und Spielstart unten.
-- 146 Tests bestanden. Der große Godot-Test meldete für 1.685 Fälle keine Fehler. Mit Godot 4.8 unter Linux wurden Heldenkarte, Details und Rekorde mit Beispielwerten in einer separaten Kopie geprüft, auch der Sieg bei Welle 100 mit acht Items und siebenstelliger Punktzahl.
-- Für den Mondbogen wurden ein frischer Start, der Spind, ein Figurenwechsel und gespeicherte Runden auf Deutsch und Englisch mit Godot 4.8 unter Linux geprüft. Die Bilder stammen aus separaten Testspielständen.
-- Die Windows-ZIP mit dem Mondbogen enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine 10 die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
+- Neu ist der Sieg bei Welle 60 (30). Wer danach weiterspielt, behält den Sieg, alle Items und seine Passive. Mit jedem Boss gibt es einen Stern für die Sternenschmiede. Die erste Wahl der Passiven kommt beim Start einer neuen Runde vor dem Geschenk.
+- Die Runden sollten kürzer werden und beim Bollwerk fehlte die Gefahr. Q stapelt den eigenen Schild nicht mehr. Neumond und späte Bosse machen mehr Schaden. In vier simulierten Neumond-Runden mit Bollwerk lag der niedrigste Lebensstand bei 60 bis 80 %. Ob sich das schon gefährlich genug anfühlt, ist noch offen.
+- 152 Tests bestanden, im großen Godot-Test 1.685 Fälle ohne Fehler. Der Ablauftest bis Welle 125 überspringt Kämpfe und prüft unter anderem die Wertung und das Laden. Die neue Auswahl, der Übergang nach dem Sieg und die Sternenschmiede wurden mit separaten Testspielständen in Godot 4.8 unter Linux geprüft.
+- Die Windows-ZIP mit Endlosmodus enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
 
 ## Mit wem man arbeitet
 

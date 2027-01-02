@@ -1,4 +1,6 @@
 // How the shop and the choice of one out of three look. What can happen in there is in shop.js.
+import { available, constellations, stars } from './stars.js'
+import { medal } from './boon-view.js'
 import { formOf, offers } from './awake.js'
 import { bolts, boltsOf, bonds, tints } from './bolts.js'
 import { chances, inside } from './combos.js'
@@ -7,7 +9,7 @@ import { figure } from './figures.js'
 import { ink } from './ink.js'
 import { byId, items, val } from './items.js'
 import { placeOf } from './places.js'
-import { block, buy, canSwap, canUpgrade, canWake, choose, cost, drink, drunk, full, has, leave, again, openPrize, openShop, places, roll, rollPrice, sell, sellPrice, shardPrice, skip, swap, take, top, trying, undo, upgrade, upgradePrice, wake, wakePrice } from './shop.js'
+import { infuse, block, buy, canSwap, canUpgrade, canWake, choose, cost, drink, drunk, full, has, leave, again, openPrize, openShop, places, roll, rollPrice, sell, sellPrice, shardPrice, skip, swap, take, top, trying, undo, upgrade, upgradePrice, wake, wakePrice } from './shop.js'
 import { think } from './tip.js'
 import { image, picture, sheet, shot, speaker, symbol, yields } from './view.js'
 
@@ -32,7 +34,7 @@ const keep = h => { try { window.localStorage.setItem(drawer,JSON.stringify(h)) 
 // root: the empty element for it · leave: called when the next wave is about to start
 const revealed = new WeakSet()
 export function shelves(root, g, {t, number, sound, done}) {
-  let waking = false, picked = -1, look = -1, note = '', wanted = '', fresh = [], shown = -1, tapped = 0 // look: the stand you have chosen · shown: the card of three whose values are compared
+  let forging = false, waking = false, picked = -1, look = -1, note = '', wanted = '', fresh = [], shown = -1, tapped = 0 // look: the stand you have chosen · shown: the card of three whose values are compared
   const habit = habits()
   const {name,say,plus,pieces,about,title,tale} = speaker(t,number)
   const button = (what, at, inner, {off = false, more = ''} = {}) => `<button data-do="${what}" ${at===undefined ? '' : `data-at="${at}"`} ${off ? 'disabled' : ''} ${more}>${inner}</button>`
@@ -44,10 +46,11 @@ export function shelves(root, g, {t, number, sound, done}) {
     match(g.prize)
     const chosen = g.prize[picked]
     return `<div class="phase-scene phase-prize">
-      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Wähle eins','Choose one')}${g.wave ? '' : `<small>${t('Zum Start geschenkt','A gift to start with')}</small>`}</h2></header>
+      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Wähle eins','Choose one')}${g.endless ? `<small>${t('Endlos · Ein Stern wartet im Shop','Endless · A star awaits in the shop')}</small>` : g.wave ? '' : `<small>${t('Zum Start geschenkt','A gift to start with')}</small>`}</h2></header>
       <div class="phase-deck">${g.prize.map((id, at) => { const i = byId[id]
         return `<article class="${i.k}" ${at===picked ? 'data-on' : ''}><span class="phase-shot">${image(id)}${bolts(g,id,luck(id).full)}</span><div><h3>${name(id)}</h3><p class="phase-values">${pieces(i.s)}</p></div><p>${about(i)}</p>${fits(id)}${button('take',at,t('Nehmen','Take'),{more:`class="phase-go" aria-label="${name(id)}: ${t('Nehmen','Take')}" aria-pressed="${at===picked}"`})}</article>` }).join('')}</div>
       <footer class="phase-lower"><dl class="phase-change" aria-live="polite"></dl>
+      ${g.endless && !(chosen && full(g,chosen)) ? button('skip',undefined,t('Alles behalten','Keep everything'),{more:'class="phase-edge"'}) : ''}
       ${chosen && full(g,chosen) ? `<div class="phase-give"><p>${t('Alle Plätze sind voll. Welches Item gibst du dafür ab?','All places are taken. Which item do you give away for it?')}</p>
         <div class="phase-slots" ${g.wide ? 'data-wide' : ''}>${g.bag.map((b, at) => button('give',at,`${shot(b)}${boltsOf(g,b)}<small>+${number(sellPrice(b,g))}</small>`,{more:`class="${byId[b.id].k}" aria-label="${title(b)}, ${points(sellPrice(b,g))}"`})).join('')}</div>${button('skip',undefined,t('Alles behalten','Keep everything'),{more:'class="phase-edge"'})}</div>` : ''}</footer>
     </div>`
@@ -99,7 +102,8 @@ export function shelves(root, g, {t, number, sound, done}) {
       const count = b => b.s ? plus(Object.fromEntries(Object.entries(b.s).map(([k,n]) => [k,n*(1+.1*(b.up || 0))]))) : b.souls ? b.souls.map(s => t(...souls[s])).join(', ') : b.n && collected[b.id] ? plus(collected[b.id](b.n,b)) : ''
       const both = inside([b]), sum = both.map(count).filter(Boolean).join(', '), stand = both.map(b => standOf(b,{t,number})).filter(Boolean).join(', ')
       const more = canUpgrade(g,picked), up = b.up || 0
-      return `${said}<h3>${title(b)}${b.up ? ` +${b.up}` : ''}</h3><p class="phase-values">${pieces(yields(b,up),more ? yields(b,up+1) : undefined)}</p>${habit.tips ? `<p>${tale(b,more)}</p>` : ''}${sum ? `<em>${t('Bisher:','So far:')} ${sum}</em>` : ''}${stand ? `<em>${stand}</em>` : ''}${bonds(g,b,{t,say:habit.tips ? say : () => ''})}`
+      const signs = constellations(b).map(x => t(stars[x.path].de,stars[x.path].en)+' ★'+x.rank).join(' · ')
+      return `${said}<h3>${title(b)}${b.up ? ` +${b.up}` : ''}${signs ? `<em>${signs}</em>` : ''}</h3><p class="phase-values">${pieces(yields(b,up),more ? yields(b,up+1) : undefined)}</p>${habit.tips ? `<p>${tale(b,more,false)}</p>` : ''}${sum ? `<em>${t('Bisher:','So far:')} ${sum}</em>` : ''}${stand ? `<em>${stand}</em>` : ''}${bonds(g,b,{t,say:habit.tips ? say : () => ''})}`
     }
     if (!c) return said
     const i = byId[c.id], {use} = cost(g,c.id,c.free), own = use.map(n => g.bag[n].id), gift = {id:c.id,up:c.up || 0}
@@ -120,11 +124,26 @@ export function shelves(root, g, {t, number, sound, done}) {
     const {price} = cost(g,c.id,c.free), no = block(g,c.id,c.free)
     return button('buy',look,no && no!=='poor' ? why[no] : c.free ? t('Geschenk nehmen','Take the gift') : `${t('Kaufen','Buy')}, ${number(price)}`,{off:!!no,more:`class="phase-go" aria-label="${name(c.id)}, ${points(price)}: ${no && no!=='poor' ? why[no] : t('Kaufen','Buy')}"`})
   }
+  const eligible = b => b && !['teil','klein','saft'].includes(byId[b.id].k)
+  function forge() {
+    const b = g.bag[picked], attached = constellations(b)
+    return `<div class="phase-scene phase-prize phase-boons">
+      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Sternenschmiede','Star Forge')}<small>${title(b)}</small></h2><strong>★ ${available(g)}</strong></header>
+      <div class="phase-deck">${stars.map((f,i) => {
+        const rank = (attached.find(x => x.path===i)?.rank || 0)+1
+        return `<article>${medal('star',i,['#ffca72','#c7b0ff','#89efc9'][i])}<h3>${t(f.de,f.en)} · ${rank}</h3>
+          <p>${f.describe(rank,t)}<em>${rank<3 ? t('Ab Stufe 3','At rank 3')+' · ' : '★ '}${t(...f.bonus)}</em></p>
+          ${button('infuse',i,rank>1 ? t('Verstärken · 1 ★','Strengthen · 1 ★') : t('Einsetzen · 1 ★','Infuse · 1 ★'),{more:'class="phase-go"'})}</article>`
+      }).join('')}</div>
+      <footer class="phase-lower">${button('back',undefined,t('Zurück','Back'),{more:'class="phase-edge"'})}
+        <div class="phase-slots" ${g.wide ? 'data-wide' : ''}>${g.bag.map((x,i) => button('target',i,shot(x)+(constellations(x).length ? `<small>★${constellations(x).reduce((n,a) => n+a.rank,0)}</small>` : ''),{off:!eligible(x),more:`class="${byId[x.id].k}" aria-pressed="${i===picked}" aria-label="${title(x)}"`})).join('')}</div></footer></div>`
+  }
   function shop() {
     match(g.shop.cards.filter(c => !c.sold).map(c => c.id))
     const many = g.shop.cards.length, drinks = items.filter(i => i.k==='saft'), place = placeOf(g.wave)
     return `<div class="phase-scene phase-shelf" style="--glow:${place.glow};--edge:${place.edge}">
-      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">Shop<small>${t('nach Welle','after wave')} ${g.wave}</small></h2><div><strong class="phase-cores">${number(g.cores)} ${g.cores===1 ? t('Kern','core') : t('Kerne','cores')}</strong>${button('undo',undefined,`${symbol('undo')}<span>${t('Rückgängig','Undo')}</span>`,{off:!g.shop.past.length,more:'class="phase-word"'})}</div></header>
+      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">Shop<small>${g.endless ? t('Endlos','Endless') : t('nach Welle','after wave')} ${g.wave}</small></h2><div>
+        ${g.endless ? button('forge',undefined,`★ ${available(g)} · ${t('Sternenschmiede','Star Forge')}`,{off:available(g)<1 || !g.bag.some(eligible) || !!g.shop.shard,more:'class="phase-word phase-stars"'}) : ''}<strong class="phase-cores">${number(g.cores)} ${g.cores===1 ? t('Kern','core') : t('Kerne','cores')}</strong>${button('undo',undefined,`${symbol('undo')}<span>${t('Rückgängig','Undo')}</span>`,{off:!g.shop.past.length,more:'class="phase-word"'})}</div></header>
       <section class="phase-floor">
         <div class="phase-self"><p class="phase-purse" ${g.purse>=1e6 ? 'data-long' : ''}><strong>${number(g.purse)}</strong><span>${t('Punkte','points')}</span></p>
           <div class="phase-body" data-hero="${g.kit.id}" data-size="${Math.min(1.35,Math.max(.7,g.v.size))}">${figure('hero:'+g.kit.id)}</div>
@@ -230,8 +249,9 @@ export function shelves(root, g, {t, number, sound, done}) {
     const more = g.state==='shop' && g.wide===1
     if (more) { g.wide = 2; note = (note+' '+(g.woken ? t('Du bekommst einen achten Platz.','You get an eighth place.') : t('Alles auf +5: Du bekommst einen achten Platz.','Everything at +5: you get an eighth place.'))).trim() }
     const top = root.scrollTop
-    root.innerHTML = g.state==='prize' ? prize() : waking ? rouse() : shop()
+    root.innerHTML = g.state==='prize' ? prize() : forging ? forge() : waking ? rouse() : shop()
     shown = -1
+    if (forging) return root.querySelector('h2').focus({preventScroll:true})
     if (waking) {
       const still = g.calm || matchMedia('(prefers-reduced-motion:reduce)').matches
       play(root,[...root.querySelectorAll('canvas[data-form]')].map(o => stage(o,{hero:g.kit.id,wave:g.wave,awake:[g.bag[picked].id,o.dataset.form],calm:still})),still)
@@ -291,7 +311,24 @@ export function shelves(root, g, {t, number, sound, done}) {
       picked = -1
       return show('start')
     }
-    if (what==='buy') {
+    if (what==='forge') {
+      if (!eligible(g.bag[picked])) picked = g.bag.findIndex(eligible)
+      if (picked<0) return
+      look = -1
+      forging = true
+      note = ''
+      sound('unveil')
+    } else if (what==='target') {
+      picked = at
+      sound('roll')
+    } else if (what==='back') {
+      forging = false
+    } else if (what==='infuse') {
+      if (!infuse(g,picked,at)) return
+      forging = false
+      note = ''
+      sound('forge')
+    } else if (what==='buy') {
       const {id} = g.shop.cards[at]
       if (!buy(g,at)) return
       const used = [...new Set(before.filter(x => !g.bag.some(y => y.id===x)))]

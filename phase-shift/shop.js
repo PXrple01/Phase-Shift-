@@ -1,9 +1,10 @@
-// The shop after every fifth wave and the choice after every 20th, without their looks.
+// The shop after every fifth wave and the choice of prismatic items.
 // A place in the bag is {id, key, ...counters of the item}.
 import { formOf, offers } from './awake.js'
 import { combos, inside } from './combos.js'
 import { common } from './craft.js'
 import { byId, items, worthOf } from './items.js'
+import { available, constellations, stars } from './stars.js'
 import { shuffle } from './math.js'
 
 export const slots = 7
@@ -248,6 +249,18 @@ export function upgrade(g, at, free = false) {
   g.refresh()
   return true
 }
+// A star strengthens the chosen path forever, even on an already fused or awake item.
+export function infuse(g, at, path) {
+  const b = g.bag[at]
+  if (!g.endless || !g.shop || g.state!=='shop' || g.shop.shard || available(g)<1 || !b ||
+      simple.includes(byId[b.id].k) || !Number.isInteger(path) || !stars[path]) return false
+  save(g)
+  const old = constellations(b).find(x => x.path===path)
+  if (old) old.rank++
+  else (b.stars ??= []).push({path,rank:1})
+  g.refresh()
+  return true
+}
 // Once in a run one of those at the highest step can wake up. What it can do then is in awake.js.
 export const wakePrice = 60
 export const canWake = (g, at) => !g.woken && !!g.bag[at] && !simple.includes(byId[g.bag[at].id].k) && g.bag[at].up>=top
@@ -275,13 +288,23 @@ export function again(g, at) {
 // --- The furnace ----------------------------------------------------------------------------------------
 
 // Once in a run two items become one. It can do what both could, needs one place, and cores make both better.
-export const meltAt = 30
+export const meltAt = 15
 export const canMelt = b => !!b && !b.mate && !byId[b.id].holds && !byId[b.id].lends && !simple.includes(byId[b.id].k)
 // What would come out
 export const alloy = (a, b) => {
   const up = Math.min(top+1,Math.max(a.up || 0,b.up || 0)+1), {live,...mate} = b
   const did = a.did && b.did && {hit:a.did.hit+b.did.hit,held:a.did.held+b.did.held,from:a.did.from.map((n, i) => Math.min(n,b.did.from[i]))}
-  return {...a,...live && {live},...did && {did},up,mate:{...mate,up}}
+  const joined = {...a,...live && {live},...did && {did},up,mate:{...mate,up}}
+  if (mate.stars) {
+    joined.stars = (a.stars ?? []).map(x => ({...x}))
+    for (const star of mate.stars) {
+      const own = joined.stars.find(x => x.path===star.path)
+      if (own) own.rank += star.rank
+      else joined.stars.push({...star})
+    }
+    delete joined.mate.stars
+  }
+  return joined
 }
 export function melt(g, one, two) {
   const a = g.bag[one], b = g.bag[two]
@@ -315,7 +338,7 @@ export function openPrize(g) {
   }
   const own = g.perk?.brings, list = shuffle(items.filter(i => i.k==='prisma' && !i.secret && !has(g,i.id) && !g.locked.has('item:'+i.id) && fits(g,i)),g.random).map(i => i.id)
   if (own) delete g.perk.brings
-  g.prize = own && !has(g,own) ? [list[0],own,list[1]] : list.slice(0,3) // what the boss has carried lies in the middle
+  g.prize = own && !has(g,own) ? [list[0],own,list[1]].filter(Boolean) : list.slice(0,3) // what the boss has carried lies in the middle
 }
 // With a full bag one item has to go. You get its price for it.
 export function take(g, id, away = -1) {

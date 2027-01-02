@@ -17,7 +17,7 @@ const dice = n => () => (n = n*16807%2147483647)/2147483647
 // How strong you are with this bag. fresh: the item you have just got · once: use it once, if it is an active one
 export function strength(g, bag, fresh, once) {
   const t = newGame(960,570,dice(11),{hero:g.kit.id,mastered:g.mastered,practice:g.wave+1}), h = t.hero, slots = places.map(() => ({wait:0}))
-  Object.assign(t,JSON.parse(JSON.stringify({bag,talents:g.talents,extra:g.extra,juice:g.juice,self:g.self})),{rocks:[],par:1e9})
+  Object.assign(t,JSON.parse(JSON.stringify({bag,passive:g.passive,time:g.time,talents:g.talents,extra:g.extra,juice:g.juice,self:g.self})),{rocks:[],par:1e9})
   const own = fresh && inside(t.bag).find(b => b.id===fresh)
   if (own) { if (byId[fresh].key) own.key = freeKey(t.bag); byId[fresh].on.get?.(t,own) }
   t.refresh()

@@ -6,8 +6,8 @@
 import { ink } from './ink.js'
 
 export const moons = [
-  {id:'new',de:'Neumond',en:'New Moon',life:.5,hit:.4,crowd:.67,par:1.35},
-  {id:'half',de:'Halbmond',en:'Half Moon',life:.72,hit:.63,crowd:.83,par:1.15},
+  {id:'new',de:'Neumond',en:'New Moon',life:.55,hit:.52,crowd:.67,par:1.35},
+  {id:'half',de:'Halbmond',en:'Half Moon',life:.75,hit:.71,crowd:.83,par:1.15},
   {id:'full',de:'Vollmond',en:'Full Moon',life:1,hit:1,crowd:1,par:1}
 ]
 export const moonOf = Object.fromEntries(moons.map(m => [m.id,m]))

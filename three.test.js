@@ -46,12 +46,12 @@ test('every page between the waves opens in the 3D version, and its small stages
   assert.ok(boss.film?.r>0 && boss.film.me,'the camera knows where the boss of wave 15 stands')
 })
 // One run from the first wave to the hundredth. After every boss the map has to show the next part of the way, with a room you can go to.
-test('the map leads through all 100 waves, and its rooms always stand on the board', async () => {
+test('the map leads through victory and on to endless wave 100, and its rooms always stand on the board', async () => {
   const { newGame } = await import('./phase-shift/game.js'), { choices, onward, rows } = await import('./phase-shift/map.js')
   let seed = 11
   const g = newGame(960,570,() => (seed = seed*16807%2147483647)/2147483647,{map:true,hero:'hunter'}), runs = [], parts = new Set()
   for (let i = 0; i<400 && g.wave<100; i++) {
-    if (g.state!=='map') { if (g.wave>=100) break; onward(g); continue } // the wave is won, the shop is left
+    if (g.state!=='map') { if (g.wave>=100) break; if (g.wave===60) g.endless = true; onward(g); continue } // the wave is won, the shop is left
     const part = Math.floor(g.wave/5)
     if (!parts.has(part)) { parts.add(part); if (g.wave) runs.push(g.pack()) }
     assert.ok(g.go(choices(g)[0]))

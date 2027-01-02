@@ -58,7 +58,7 @@ export function ledger(g) {
     mine = new Map()
     for (const b of g.bag) {
       b.did ??= {hit:0,held:0,from:[g.did.hit,g.did.held]}
-      for (const x of [b,b.mate,...b.live ? living(b).map(([x]) => x) : []]) if (x) mine.set(x,[b])
+      for (const x of [b,b.mate,...b.stars ?? [],...b.mate?.stars ?? [],...b.live ? living(b).map(([x]) => x) : []]) if (x) mine.set(x,[b])
     }
     for (const c of g.pairs) {
       const team = placesOf(g.bag,c).map(i => g.bag[i])
@@ -107,7 +107,11 @@ export function ledger(g) {
     else split('held',n,by ?? maker,cuts.healing ?? [])
   }
   // A shield only counts once it catches something
-  book.shield = n => { if (!g.hero.guard) shields = []; if (n>0) shields.push([maker,n]) }
+  book.shield = (n, stomp) => { if (!g.hero.guard) shields = []; if (n>0) shields.push([maker,n,stomp]) }
+  book.expire = stomp => {
+    shields = shields.filter(s => s[2]!==stomp)
+    g.hero.guard = shields.reduce((n, s) => n+s[1],0)
+  }
   book.caught = (n, all) => {
     if (!(n>0)) return
     const part = n/all

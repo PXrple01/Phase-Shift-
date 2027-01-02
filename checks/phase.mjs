@@ -214,7 +214,8 @@ export function run({seed = 1, skill = .7, style = 'mix', to = finale, first = 0
     if (g.state==='dead' || g.state==='won' || g.wave>=to) break
     log.push([g.wave,g.time-start])
     start = g.time
-    if (['map','room','talent','ult'].includes(g.state)) walker(g,dice(seed+g.wave)); else shopper(g,style)
+    if (g.state==='passive') g.pickPassive(seed%2)
+    else if (['map','room','talent','ult'].includes(g.state)) walker(g,dice(seed+g.wave)); else shopper(g,style)
   }
   return {g,log}
 }

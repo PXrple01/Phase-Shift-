@@ -365,6 +365,14 @@ Nur 3D. Vorher waren Fugen und Zeichen nur mit Licht und Schatten aufgemalt, das
 - Die Größe des Bogens richtet sich nach Fensterbreite und Höhe. Das gewählte Mondbild hat einen goldenen Rand. Für „Weiterspielen“ ist bei schmalen Fenstern weniger Abstand um den Text vorgesehen.
 - Der Bogen lässt Klicks auf die Figur durch. Im Spind verschwinden Bogen und Titel über `.phase-out`. `three.test.js` prüft die Mondwahl, den Figurenwechsel, den Klick nach einer Größenänderung, Escape und die Rückkehr zur gespeicherten Runde.
 
+### [x] 30. Sieg bei Welle 60, zwei Passiven je Figur und Sternenschmiede
+
+- `campaign.js` setzt den Sieg auf Welle 60. Die fünf Welten beginnen bei 1, 11, 21, 36 und 51. Danach wechselt die Welt alle zehn Wellen. Drei Karten mit je 20 Reihen führen zum Finale. Stufe 18 kommt etwa bei Welle 54. Gegner und Belohnungen wachsen früher.
+- Vor der ersten Itemwahl wählt man eine der beiden Passiven seiner Figur. Die bisherigen Eigenschaften bleiben. `passives.js` enthält die zwölf Wirkungen, `boon-view.js` die Zeichen und Karten. `game.js` speichert Wahl und Zähler bis ins Endlosspiel. Bereits laufende alte Runden bekommen die Wahl erst beim nächsten Start.
+- Bollwerks Q gibt nur bei einem Treffer mit Schaden zwei Sekunden Schild. Eine neue Q ersetzt den Rest ihres eigenen Schilds. `ledger.js` rechnet andere Schilde getrennt ab. Neumond hat 55 % Leben und 52 % Schaden der Vollmond-Gegner. Nach Welle 25 werden Bosse und Elitegegner für sehr robuste Figuren gefährlicher.
+- Auf der Heldenkarte nach dem Sieg führt „Endlos“ zur Belohnung und weiter zu Welle 61. `game.js` und `profile.js` zählen Sieg und Runde genau einmal. Alte Spielstände nach dem neuen Finale laufen im Endlosmodus weiter. Der erste Stern kommt beim Wechsel, danach einer pro Boss.
+- `stars.js` und `shop.js` verwalten Sonnenkern, Mondsplitter und Erdstern. In der Sternenschmiede unten das Item wählen, dann einen Stern einsetzen. Ab Rang 3 kommen Brand, Sog oder Betäubung dazu. Weitere Ränge erhöhen die Stärke ohne Obergrenze. Verschmelzen erhält die Sterne, Verkauf gibt sie frei. Der Schmelzofen kann ab Welle 15 und im Endlosspiel wieder ab 65 alle zehn Wellen erscheinen, wenn zwei Items passen und keine Itemwahl vorgeht.
+
 ## Regeln und Zeichnung sind getrennt
 
 Die Regeln brauchen keinen Browser und laufen auch in Node. Wer sie verstehen will, fängt damit an:
@@ -383,7 +391,7 @@ Zeichnung und Seiten: `draw.js`, `figures.js`, `ink.js`, `stage.js`, `style.css`
 - Dicke schwarze Comic-Outlines, ein sehr ruhiges Feld, wenig Text.
 - Stat-Namen auf Englisch wie in League. Veränderte Stats sind grün.
 - Die Figur greift nie ohne Befehl an. X ist Attack Move und zeigt dabei die Reichweite. Q, W, E, D (Flash) und R (Ult, ab Level 6), weitere aktive Items auf 1, 2, 3.
-- 100 Wellen, alle 5 ein Shop, alle 20 ein prismatisches Item. Drei Schwierigkeiten: Neumond, Halbmond, Vollmond.
+- 60 Wellen und optional Endlos. Alle 5 Wellen ein Boss, alle 10 eine prismatische Wahl, nach Welle 60 alle 20. Drei Schwierigkeiten: Neumond, Halbmond, Vollmond.
 - Keine Quests und keine Farben als Belohnung für Ränge. In Menüs ist nichts von der Anzeige aus dem Kampf zu sehen.
 - In der Akte steht ein Rätsel über einen geheimen Boss. Verrate der Person, der das Spiel gehört, nichts darüber.
 

@@ -54,7 +54,7 @@ export function crest(score, {t, number}) {
 // How far the run has come, with a sign at every tenth wave
 export function way(wave, all, t) {
   const part = Math.min(1,wave/all), at = (n, more = '') => `style="left:${(100*n).toFixed(1)}%" ${more}`, text = t(`Welle ${wave} von ${all}`,`Wave ${wave} of ${all}`)
-  return `<div class="phase-way" role="img" aria-label="${text}"><b ${at(Math.min(.92,Math.max(.08,part)))}>${text}</b><i><u style="transform:scaleX(${part.toFixed(3)})"></u></i>${Array.from({length:9},(_, i) => `<span ${at((i+1)/10,(i+1)/10<=part ? 'data-on' : '')}></span>`).join('')}<em ${at(part)}></em></div>`
+  return `<div class="phase-way" role="img" aria-label="${text}"><b ${at(Math.min(.92,Math.max(.08,part)))}>${text}</b><i><u style="transform:scaleX(${part.toFixed(3)})"></u></i>${Array.from({length:all/10-1},(_, i) => `<span ${at((i+1)*10/all,(i+1)*10/all<=part ? 'data-on' : '')}></span>`).join('')}<em ${at(part)}></em></div>`
 }
 
 // --- The land behind the start menu, without 3D -----------------------------------------------------------------

@@ -2752,7 +2752,7 @@ let TAU,ahead,angle,clamp,dist,near,shuffle,wrap; $need('phase-shift/math.js',m 
 
 // Level II comes 16 waves after the first meeting, level III after 44. So in every part of a run
 // some of them get better, never all at once.
-const levelOf = (kind, wave) => kind.from ? 1+(wave>=kind.from+16)+(wave>=Math.min(94,kind.from+44)) : 1
+const levelOf = (kind, wave) => kind.from ? 1+(wave>=kind.from+12)+(wave>=Math.min(59,kind.from+30)) : 1
 
 const marks = {
   quick:{de:'Flink',en:'Swift',c:'#9deeff'},tough:{de:'Zäh',en:'Tough',c:'#ff9d8f'},thorns:{de:'Dornig',en:'Thorny',c:'#b7e34d'},blood:{de:'Blutig',en:'Bloody',c:'#ff6b8a'},
@@ -3253,7 +3253,7 @@ giant:{from:57,de:'Koloss',en:'Colossus',c:'#c79a86',units:4,life:4.6,r:31,range
     return [L>2 ? 1.7 : 1.2,1.6]
   }},
 
-juggler:{from:61,de:'Gaukler',en:'Trickster',c:'#ff7ad9',units:2,range:380,shy:120,
+juggler:{from:58,de:'Gaukler',en:'Trickster',c:'#ff7ad9',units:2,range:380,shy:120,
   act(g, o, L) { // never the same trick twice in a row
     const trick = () => {
       o.trick = g.pick(['jumper','fan','beam','dasher','miner','cannon','storm','drummer','boomer'].filter(id => id!==o.trick))
@@ -4386,7 +4386,7 @@ const items = [
     {use:(g, b, pos) => { const o = g.near(pos,150)[0] ?? pos; g.pets.push({kind:'mist',c:'#ff9a5c',...g.point(o.x,o.y),r:165,left:1,end:(g, p) => { g.say('boom'); g.fx.push({kind:'star',x:p.x,y:p.y,r:120,c:'#ff9a5c',end:.35,left:.35}); g.blast(p.x,p.y,170,(260+2.6*g.v.ap+1.8*g.v.ad)*pow(b),b.key,'#ff9a5c'); for (const x of g.near(p,170)) g.burn(x,.03,4) }}) }},{key:'r',cd:38,sound:'ult'}]
 ]),
 
-// You do not buy these. After every 20th wave you choose one of three.
+// You do not buy these. At prismatic milestones you choose one of three.
 ...row('prisma',[
   ['turmhoch','Turmhoch','Towering',4500,{hp:600},'',
     '{35+3} % mehr Health, aber 30 % größer. Deine Angriffe schlagen Wellen rund um das Ziel.','{}% more Health, but 30% bigger. Your attacks send waves around the target.',
@@ -4817,13 +4817,836 @@ function living(b) {
 
 Object.assign($out,{pace,forms,formOf,offers,living})
 })
+define('phase-shift/ult-icons.js',($need, $out) => {
+// The small picture of every ultimate ability. second: the other one of the same figure
+const ultPicture = (id, second) => new URL(`ults/${id}${second ? '-2' : ''}.webp`,'').href
+const ultIcon = (id, second) => `<img class="phase-ult" src="${ultPicture(id,second)}" width="224" height="224" alt="" decoding="sync" draggable="false">`
+
+Object.assign($out,{ultPicture,ultIcon})
+})
+define('phase-shift/levels.js',($need, $out) => {
+// Levels as in League: every defeated enemy brings you closer to the next one, and with every level
+// your figure itself gets stronger. So you stay alive without buying Health or Armor.
+// How much a level adds is written in heroes.js under up.
+const highest = 18
+
+// Waves that have to be done for a level. The first ones come fast, the last one around wave 54.
+const near = 1.05, far = .125
+const need = level => near*(level-1)+far*(level-1)**2
+const levelAt = waves => { let n = 1; while (n<highest && waves>=need(n+1)-1e-9) n++; return n }
+// The same without steps, for enemies that grow a little with every wave
+const between = waves => Math.min(highest,1+(Math.sqrt(near*near+4*far*waves)-near)/(2*far))
+// How far it is to the next level, from 0 to 1
+const share = waves => { const n = levelAt(waves); return n===highest ? 1 : (waves-need(n))/(need(n+1)-need(n)) }
+
+// League adds a little more with every level than with the one before
+const gained = (each, level) => each*(level-1)*(.7025+.0175*(level-1))
+// The ultimate ability comes at level 6 and gets stronger at 11 and 16. A figure whose trial you have
+// done has a stronger one for good. might: how hard it hits, haste: how much of the waiting time is left
+const ultAt = [6,11,16], mastery = 20
+const ultRank = level => ultAt.filter(n => level>=n).length
+const step = (list, rank) => list[Math.max(0,rank-1)]
+const might = (rank, mastered) => step([1,1.25,1.5],rank)*(mastered ? 1+mastery/100 : 1)
+const haste = rank => step([1,.9,.8],rank)
+
+// The life of a figure without a single item, with what its Armor holds back
+const bare = (s, up, level) => (s.hp+gained(up.hp,level))*(1+((s.ar || 0)+gained(up.ar,level))/100)
+
+Object.assign($out,{highest,need,levelAt,between,share,gained,ultAt,ultRank,might,haste,bare,mastery})
+})
+define('phase-shift/signs.js',($need, $out) => {
+// Signs of the rooms and of the menu, 24 x 24. The 3D version also makes the ones on the map out of clay.
+const signs = {
+  sword:'M20 2l2 2-1 5-9 9-3-3 9-9zM5 13l6 6-2 1-2-2-3 4-2-2 4-3-2-2z',
+  star:'M12 1.5l3 7 7.5.6-5.7 5 1.8 7.4L12 17.4 5.4 21.5l1.8-7.4-5.7-5 7.5-.6z',
+  skull:'M12 2c6 0 9.5 4 9.5 9 0 3.5-1.8 5.5-4 6.7V22h-11v-4.3c-2.2-1.2-4-3.2-4-6.7 0-5 3.5-9 9.5-9zM8 9.5a2.3 2.3 0 100 4.6 2.3 2.3 0 000-4.6zm8 0a2.3 2.3 0 100 4.6 2.3 2.3 0 000-4.6z',
+  core:'M12 1.5l8 10.5-8 10.5L4 12zM12 7l-3.5 5 3.5 5z',
+  coin:'M12 2a10 10 0 110 20 10 10 0 010-20zm0 4a6 6 0 100 12 6 6 0 000-12zm-1.5 2.5h3v7h-3z',
+  leaf:'M21 3c0 11-5 16-12 16-1.5 0-2.8-.4-3.8-1L3 21l-1-1.5 3-3.5C3 8 9 3 21 3z',
+  drop:'M12 1.5c5 6 7.5 9.7 7.5 13a7.5 7.5 0 01-15 0c0-3.3 2.5-7 7.5-13z',
+  shop:'M3 4h18l1.5 6c0 1.7-1.3 3-3 3v8h-15v-8c-1.7 0-3-1.3-3-3zm4 9v5h5v-5z',
+  gift:'M10 2l2 2.5L14 2l3 1-1.5 3H21v5H3V6h5.5L7 3zM4.5 13h6v8.5h-6zm9 0h6v8.5h-6z',
+  bolt:'M14 1L4 14h6l-2 9L20 9h-7z',
+  moon:'M14 2a10 10 0 108 14A9 9 0 0114 2z',
+  shield:'M12 1.5l9 3.5v7c0 5-4 8.5-9 10.5-5-2-9-5.5-9-10.5V5z',
+  boot:'M7 2h7v9l7 4v5H4v-6z',
+  dice:'M5 2.5h14a2.5 2.5 0 012.5 2.5v14a2.5 2.5 0 01-2.5 2.5H5A2.5 2.5 0 012.5 19V5A2.5 2.5 0 015 2.5zM8 6a2 2 0 100 4 2 2 0 000-4zm8 8a2 2 0 100 4 2 2 0 000-4z',
+  clock:'M12 2a10 10 0 110 20 10 10 0 010-20zm-1.3 4v7l5 3 1.3-2-3.7-2.3V6z',
+  fire:'M12 1.5c1 5 7 6.5 7 13a7 7 0 01-14 0c0-3 1.5-5 3-6 0 2 .8 3 2 3.5C9.5 8 10 4 12 1.5z',
+  book:'M4 2.5h13.5A2.5 2.5 0 0120 5v16.5H6.5A2.5 2.5 0 014 19zm3 3v3h10v-3zm-.2 12.3v1.2H17.5v-1.2z',
+  person:'M12 2a4.7 4.7 0 110 9.4A4.7 4.7 0 0112 2zM3 21.5c0-5.2 3.7-8.5 9-8.5s9 3.3 9 8.5z',
+  screen:'M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z',
+  cup:'M6 2.5h12V5h3.5c0 4.5-1.8 7-4.7 7.5-.8 1.6-1.9 2.6-3.3 3v3H17v3H7v-3h3.5v-3c-1.4-.4-2.5-1.4-3.3-3C4.3 12 2.5 9.5 2.5 5H6zM4.8 7c.2 1.4.7 2.4 1.5 3-.2-.9-.3-1.9-.3-3zM18 7c0 1.1-.1 2.1-.3 3 .8-.6 1.3-1.6 1.5-3z',
+  target:'M12 1.5a10.5 10.5 0 110 21 10.5 10.5 0 010-21zm0 3.5a7 7 0 100 14 7 7 0 000-14zm0 3.4a3.6 3.6 0 110 7.2 3.6 3.6 0 010-7.2z',
+  again:'M12 3a9 9 0 018.5 6H22l-3.5 5L14.8 9h2.4A6 6 0 006 11.5H3A9 9 0 0112 3zM5.5 10l3.7 5H6.8A6 6 0 0018 12.5h3A9 9 0 013.5 15H2z',
+  hanger:'M12 3a3 3 0 012.9 3.8c-.3 1-1 1.6-1.7 2.1v.9l8 5.5c1.9 1.4 1 4.2-1.4 4.2H4.2c-2.4 0-3.3-2.8-1.4-4.2l8-5.5V8.4c.9-.5 1.9-1 2.1-1.9A.9.9 0 0011.1 6H9a3 3 0 013-3zM12 11.8l-7 5h14z',
+  gear:'M10 2h4l.6 2.7 1.9 1.1 2.6-.9 2 3.5-2 1.8v2.2l2 1.8-2 3.5-2.6-.9-1.9 1.1L14 22h-4l-.6-2.7-1.9-1.1-2.6.9-2-3.5 2-1.8v-2.2l-2-1.8 2-3.5 2.6.9 1.9-1.1zM12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
+  close:'M5.5 3.5L12 10l6.5-6.5 2 2L14 12l6.5 6.5-2 2L12 14l-6.5 6.5-2-2L10 12 3.5 5.5z',
+  sound:'M3 9h4l6-5v16l-6-5H3zM16 8.5c1.3.8 2 2 2 3.5s-.7 2.7-2 3.5zM16 4.5c3.2 1 5 3.9 5 7.5s-1.8 6.5-5 7.5v-2.2c2-.9 3-2.9 3-5.3s-1-4.4-3-5.3z',
+  play:'M6 3l15 9-15 9z',
+  undo:'M9 3v4h5a6.5 6.5 0 010 13H6v-3h8a3.5 3.5 0 000-7H9v4L2.5 8.5z',
+  down:'M4 8.5h16L12 17z',
+  shard:'M12 1.5l6 6-2.5 15h-7L6 7.5zM12 5L9.5 8l2.5 11L14.5 8z',
+  ask:'M7 8.5C7 4.5 9.5 2.5 12.3 2.5 15.5 2.5 18 4.5 18 7.6c0 3-2 4.2-3.2 5.2-.8.7-1 1.2-1 2.7h-3.6c0-2.7.5-3.8 2-5.1 1.2-1 2-1.5 2-2.7 0-1-.7-1.7-1.9-1.7-1.3 0-2 .9-2 2.5zM10.2 17.7h3.6v3.8h-3.6z'
+}
+
+Object.assign($out,{signs})
+})
+define('phase-shift/view.js',($need, $out) => {
+let constellations,stars; $need('phase-shift/stars.js',m => { constellations = m.constellations; stars = m.stars })
+// Small helpers for all pages of the game: map, rooms, shop and the file.
+let signs; $need('phase-shift/signs.js',m => { signs = m.signs })
+let formOf; $need('phase-shift/awake.js',m => { formOf = m.formOf })
+let byId,gifts,pow,val,waits; $need('phase-shift/items.js',m => { byId = m.byId; gifts = m.gifts; pow = m.pow; val = m.val; waits = m.waits })
+let cooldown; $need('phase-shift/math.js',m => { cooldown = m.cooldown })
+
+const picture = id => new URL('items/'+id+'.webp','').href
+const image = (id, name = '') => `<img src="${picture(id)}" width="224" height="224" alt="${name}" decoding="sync" draggable="false">`
+
+// Name of a value, as in League and the same in both languages, and what stands behind its number
+const names = {
+  ad:['Attack Damage','Attack Damage'],as:['Attack Speed','Attack Speed','%'],cr:['Crit Chance','Crit Chance','%'],ls:['Life Steal','Life Steal','%'],
+  ap:['Ability Power','Ability Power'],ha:['Cooldown Reduction','Cooldown Reduction','%'],hp:['Health','Health'],ar:['Armor','Armor'],
+  rg:['Health Regen','Health Regen'],ms:['Move Speed','Move Speed','%'],dmg:['Damage','Damage','%'],all:['alle Stats','all stats','%'],pot:['Punkte im Topf','points in the pot']
+}
+function speaker(t, number) {
+  const percent = t('\u00a0%','%')
+  const say = text => text.replaceAll(' %','\u00a0%').replaceAll('-mal','\u2011mal')
+  const fine = n => n.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:2})
+  // next: what comes after the next upgrade
+  const step = (now, next) => next===undefined || next===now ? now : `${now}\u00a0→\u00a0${next}`
+  const plus = (values, next) => Object.entries(values).filter(([,n]) => n).map(([k,n]) => { const show = n => number(k==='ha' ? cooldown(n) : n); return `+${step(show(n),next && show(next[k]))}${names[k][2] ? percent : ''}\u00a0${t(names[k][0],names[k][1])}` }).join(', ')
+  // the same with every value in a piece of its own, so that a narrow card breaks between them
+  const pieces = (values, next) => plus(values,next).split(', ').map((s, at, all) => `<span>${s}${at<all.length-1 ? ',' : ''}</span>`).join(' ')
+  // What an item does, with the numbers it has now. b: the item in your bag · more: also show the next upgrade
+  function about(i, b = {id:i.id}, more = false) {
+    const up = b.up || 0, better = {...b,up:up+1}
+    const mark = of => { const text = step(fine(of(b)),more ? fine(of(better)) : undefined); return up || more ? `<b>${text}</b>` : text }
+    const text = t(i.text.de,i.text.en).split('|').slice(0,up || more ? 2 : 1).join('').replace(/\{(\d)\}/g,(_, k) => mark(b => val(b,+k))), [good,price] = text.split('^')
+    const wait = i.key ? mark(b => waits(i,b)) : ''
+    return (i.key ? `<em>${t(`Aktiv, alle ${wait} Sekunden`,`Active, every ${wait} seconds`)}</em> ` : '')+say(good)+(price ? ` <span class="phase-curse" ${b.free ? 'data-free' : ''}>${say(price)}</span>` : '')+(i.power && (up || more) ? ` <em>${t('Stärke','Strength')} ${mark(b => Math.round(100*pow(b)))}${percent}</em>` : '')
+  }
+  const name = id => t(byId[id].de,byId[id].en)
+  // The same for something in your bag. Two items that were melted together have both names, values and texts.
+  const title = b => name(b.id)+(b.mate ? ` & ${name(b.mate.id)}` : '')
+  const tale = (b, more, showStars = true) => [...[b,b.mate].filter(Boolean).map(b => about(byId[b.id],b,more)),b.live ? wakes(b.live.form) : '',...(showStars ? constellations(b) : []).map(x => {
+    const f = stars[x.path]
+    return `<span class="phase-wakes"><b>${t(f.de,f.en)} ★${x.rank}</b> ${f.describe(x.rank,t)}${x.rank>=3 ? ' '+t(...f.bonus) : ''}</span>`
+  })].filter(Boolean).join('<br>')
+  // What it can do since it has woken up
+  const wakes = id => `<span class="phase-wakes"><b>${t(formOf[id].de,formOf[id].en)}:</b> ${say(t(formOf[id].text.de,formOf[id].text.en))}</span>`
+  return {t,number,percent,say,plus,pieces,name,about,title,tale}
+}
+
+// Values of an item with its upgrades
+function worth(i, up) {
+  const out = Object.fromEntries(Object.entries(i.s).map(([k,n]) => [k,n*(1+.1*up)]))
+  if (up) for (const [k,n] of Object.entries(gifts[i.k] ?? {})) out[k] = (out[k] || 0)+n*up*(k==='dmg' ? 100 : 1)
+  return out
+}
+
+// What something in your bag adds, with both halves if it was melted
+function yields(b, up = b.up || 0) {
+  const out = worth(byId[b.id],up)
+  if (b.mate) for (const [k,n] of Object.entries(worth(byId[b.mate.id],up))) out[k] = (out[k] || 0)+n
+  return out
+}
+// Its picture. Two items share one, from corner to corner.
+const shot = b => image(b.id)+(b.mate ? image(b.mate.id).replace('<img ','<img class="phase-half" ')+'<i class="phase-seam"></i>' : '')+(b.live ? '<em class="phase-awake"></em>' : '')
+
+// Signs of the rooms and of the menu, 24 x 24
+const sign = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor" fill-rule="evenodd"/></svg>`
+const symbol = name => sign(signs[name] ?? signs.ask)
+
+// 1 if the number in the second text is higher than in the first, otherwise -1
+function rises(now, then) {
+  const n = s => Number(s.replace(/[^\d,.\u2212-]/g,'').replace('\u2212','-').replace(/[.,](?=\d{3}(?!\d))/g,'').replace(',','.'))
+  return Math.sign(n(then)-n(now)) || 1
+}
+// Your values. The ones that differ from what your figure starts with are marked. all: also those the shop has no room for.
+// next: the values with another bag. Then only the change is marked, green if it is better for you.
+function sheet(g, t, number, all = false, next = null) {
+  const one = n => n.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:1}), percent = n => number(n)+t('\u00a0%','%'), more = n => (n>0 ? '+' : n<0 ? '\u2212' : '')+percent(Math.abs(n))
+  const seconds = n => one(n)+'\u00a0s', rate = v => Math.min(7,2.4*(1+v.as/100)), cool = v => 100/(100+v.ha), {kit} = g
+  const rows = [[1,'Health',v => number(v.hp)],[1,'Armor',v => number(v.ar)],[1,'Health Regen',v => one(v.rg)+'/s'],[0,'Heal & Shield Power',v => percent(100*v.healing)],
+    [1,'Attack Damage',v => number(v.ad)],[1,'Attack Speed',v => one(rate(v))+'/s'],[0,'Attack Range',v => number(v.range)],[1,'Crit Chance',v => percent(v.cr)],[0,'Crit Damage',v => percent(v.cd)],[1,'Life Steal',v => percent(v.ls)],
+    [0,'Lethality',v => percent(100*v.pen)],[1,'Ability Power',v => number(v.ap)],[1,'Cooldown Reduction',v => percent(cooldown(v.ha))],[1,'Move Speed',v => percent(100+v.ms)],[0,'Bonus Damage',v => more(Math.round(100*(v.dmg-1)))],
+    [0,'Size',v => percent(100*v.size),0],[0,'Bonus Points',v => more(Math.round(100*(v.pts-1)))],[0,'Q Cooldown',v => seconds(kit.cd*cool(v)),-1],[0,'Flash Cooldown',v => seconds(6*v.flash*(1+cool(v))/2),-1]]
+  if (next) return rows.map(([short,name,show,good = 1]) => {
+    const now = show(g.v), then = show(next)
+    if (now===then) return all || !short ? '' : `<div><dt>${name}</dt><dd>${now}</dd></div>`
+    return `<div data-${['worse','other','better'][1+good*rises(now,then)]}><dt>${name}</dt><dd>${now}\u00a0→\u00a0${then}</dd></div>`
+  }).join('')
+  return rows.filter(([short]) => all || short).map(([,name,show]) => `<div ${show(g.v)===show(g.plain) ? '' : 'data-on'}><dt>${name}</dt><dd>${show(g.v)}</dd></div>`).join('')
+}
+
+Object.assign($out,{picture,image,names,speaker,worth,yields,shot,symbol,rises,sheet})
+})
+define('phase-shift/scales.js',($need, $out) => {
+// What the Q and the ultimate ability of a figure grow with. The game counts with it and the shop shows it.
+let ultIcon; $need('phase-shift/ult-icons.js',m => { ultIcon = m.ultIcon })
+let mastery,ultAt; $need('phase-shift/levels.js',m => { mastery = m.mastery; ultAt = m.ultAt })
+let talentOf; $need('phase-shift/talents.js',m => { talentOf = m.talentOf })
+let names,rises; $need('phase-shift/view.js',m => { names = m.names; rises = m.rises })
+
+// grow(name in German, in English, number to start with, by, more)
+// by: value: .75 means 75 % of it are added · value: [1,25] means one more for every 25 of it
+// wave: added with every wave · max: it never gets higher · unit: what stands behind the number · ult: see heroes.js
+const grow = (de, en, n, by, more) => ({de,en,n,by,wave:0,max:Infinity,...more})
+const own = (v, k) => Math.max(0,k==='cdr' ? 100*v.ha/(100+v.ha) : v[k])
+function grown({n,by,wave,max,ult}, v, waves, might = 1) {
+  let sum = n+wave*waves
+  for (const k in by) sum += Array.isArray(by[k]) ? own(v,k)*by[k][0]/by[k][1] : own(v,k)*by[k]
+  return Math.min(max,sum)*(ult ? might : 1)
+}
+
+const called = k => k==='cdr' ? names.ha[0] : k==='cd' ? 'Crit Damage' : ['as','ms'].includes(k) ? 'Bonus '+names[k][0] : names[k][0]
+// Only the names of the values that make an ability stronger, for a short line
+const growsWith = list => [...new Set(Object.values(list).flatMap(s => Object.keys(s.by)))].map(called).join(', ')
+// The blocks for the shop, before level 6 with both ultimate abilities: what it is now and what it is made of. Green when your items have changed it.
+// next: the values with another bag, then only what would change is marked
+function scaling(g, t, number, next = null) {
+  const one = n => n.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:1}), space = '\u00a0', percent = t(space+'%','%'), {kit} = g, might = g.might()
+  const show = (s, v) => { const n = grown(s,v,g.wave,might); return (s.unit==='s' || s.fine ? one(n) : number(Math.floor(n+1e-6)))+(s.unit==='%' ? percent : s.unit ? space+s.unit : '') }
+  const mark = s => {
+    const now = show(s,g.v), then = next && show(s,next)
+    if (!next) return now===show(s,g.plain) ? '' : 'data-on'
+    return now===then ? '' : rises(now,then)>0 ? 'data-better' : 'data-worse'
+  }
+  const sum = s => [...(s.n || s.wave ? [one(Math.round((s.n+s.wave*g.wave)*10)/10)] : []),...Object.entries(s.by).map(([k,b]) => `<b>${Array.isArray(b)
+    ? `${one(b[0])} ${t('je','per')} ${b[1]===1 ? '1' : one(b[1])}${['as','cr','ms','cdr','ls'].includes(k) ? percent : ''}` : one(b*100)+percent} ${called(k)}</b>`)].join(' + ')
+  const parts = s => s.ult && might!==1 ? `(${sum(s)}) × ${might.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:2})}` : sum(s)
+  const block = (key, name, list) => `<div><h3><kbd>${key.toUpperCase()}</kbd>${name}</h3><dl>${Object.values(list).map(s =>
+    `<div ${mark(s)}><dt>${t(s.de,s.en)}</dt><dd>${show(s,g.v)}${next && show(s,next)!==show(s,g.v) ? `${space}→${space}${show(s,next)}` : ''}</dd><dd>${parts(s)}${grown(s,g.v,g.wave)>=s.max ? ` · ${t('Maximum','maximum')}` : ''}</dd></div>`).join('')}</dl></div>`
+  return block('q',g.talents.length ? ` <small data-list>${g.talents.map(b => t(talentOf[b.id].de,talentOf[b.id].en).replaceAll(' ',space)).join(space+'· ')}</small>` : 'Skillshot',kit.scales.q)+(g.second===null ? [kit.ult,{...kit.other}] : [kit.ult]).map((u, i) => block('r',ultIcon(kit.id,i || g.second)+t(u.de,u.en)+` <small>${[g.ult ? `${t('Stufe','Rank')} ${g.ult}` : `${t('ab','from')} Level ${ultAt[0]}`,g.mastered && `+${mastery}${percent}`].filter(Boolean).join(' · ')}</small>`,i ? u.scales : kit.scales.r)).join('')
+}
+
+Object.assign($out,{grow,grown,growsWith,scaling})
+})
+define('phase-shift/ults.js',($need, $out) => {
+// The second ultimate ability of every figure. At level 6 you choose between the one in heroes.js and this one.
+//
+// They are written like the first ones: name, text, cd, scales (g.by('r','dmg') reads them) and use(g, pos, a).
+// on: works like the effect of an item while you have chosen it
+let TAU,ahead,angle; $need('phase-shift/math.js',m => { TAU = m.TAU; ahead = m.ahead; angle = m.angle })
+let grow; $need('phase-shift/scales.js',m => { grow = m.grow })
+
+const running = (g, kind) => g.pets.find(p => p.kind===kind && p.left>0)
+const stay = (g, p) => { p.x = g.hero.x; p.y = g.hero.y }
+// Where one of the runes floats around you
+const runeAt = (g, p, i) => ahead(g.hero,i/p.n*TAU-p.left*.9,52)
+
+const seconds = {
+  // One shot that decides instead of many: Attack Damage and Crit
+  hunter:{de:'Meisterschuss',en:'Master Shot',cd:40,sound:'charge',
+    tde:'Du zielst kurz, dann fliegt ein riesiger Pfeil durch das ganze Feld. Er trifft immer kritisch.',ten:'You aim for a moment, then a giant arrow flies across the whole field. It always lands a critical hit.',
+    scales:{dmg:grow('Schaden','Damage',360,{ad:11,ap:10},{wave:20,ult:true}),crit:grow('Crit Damage','Crit Damage',0,{cd:1},{unit:'%'}),wide:grow('Breite','Width',24,{cr:[1,3]},{max:52})},
+    use:(g, pos, a) => {
+      const o = g.near(pos,130)[0]
+      g.pets.push({kind:'scope',c:'#5af4e1',x:g.hero.x,y:g.hero.y,a,left:.7,
+        tick:(g, p) => { stay(g,p); if (o?.hp>0) p.a = angle(p,o) },
+        end:(g, p) => { g.shoot(p.a,{n:g.by('r','dmg'),key:'r',sure:true,r:g.by('r','wide'),speed:1500,left:1.5,look:'arrow'}); g.flair('loose',g.hero,{a:p.a,far:1100,wide:g.by('r','wide')}); g.say('snipe'); g.say('laser') }})
+    }},
+
+  // For everyone who likes to stand in the middle of it all
+  bulwark:{de:'Vergeltung',en:'Payback',cd:60,sound:'block',
+    tde:'Kurz prallt jeder Treffer an dir ab. Dann schlägst du zurück, mit jedem davon 15 % härter.',ten:'For a moment every hit bounces off you. Then you strike back, 15% harder for each of them.',
+    scales:{dmg:grow('Schaden','Damage',130,{hp:.18,ar:2.5},{wave:6,ult:true}),time:grow('Dauer','Duration',2.6,{ar:[.1,12]},{max:4.5,unit:'s'})},
+    use:g => {
+      const left = g.by('r','time')
+      g.pets.push({kind:'oath',x:0,y:0,n:0,left,life:left,tick:stay,end:(g, p) => {
+        g.say('boom')
+        g.blast(p.x,p.y,250,g.by('r','dmg')*(1+.15*p.n),'r','#ffd68a')
+        g.flair('payback',p,{r:250,n:p.n})
+        for (const o of g.near(p,250)) g.stun(o,.9)
+      }})
+    },
+    on:{hurt:(g, n) => { const p = running(g,'oath'); if (!p) return n; p.n = Math.min(12,p.n+1); p.rung = g.time; g.flair('clang',g.hero,{a:p.n*2.4,end:.3,left:.3}); return 0 }}},
+
+  // Lives from casting Q as often as you can
+  weaver:{de:'Runenchor',en:'Rune Choir',cd:50,sound:'ult',
+    tde:'Sechs Sekunden lang schweben Runen um dich. Bei jedem Q wirft jede eine eigene Kugel, und Q ist doppelt so schnell bereit.',ten:'For six seconds runes float around you. With every Q each of them throws an orb of its own, and Q is ready twice as fast.',
+    scales:{dmg:grow('Schaden pro Kugel','Damage per orb',22,{ap:.42,ad:.3},{wave:1.2,ult:true}),count:grow('Runen','Runes',2,{ap:[1,110]},{max:5})},
+    use:g => { g.hero.cd.q = 0; g.pets.push({kind:'choir',x:0,y:0,n:Math.floor(g.by('r','count')),left:6,tick:(g, p, dt) => { stay(g,p); g.hero.cd.q -= dt }}) },
+    on:{cast:(g, b, key) => {
+      const p = key==='q' && running(g,'choir')
+      if (p) g.flair('gather',g.hero,{c:'violet',end:.5,left:.5})
+      for (let i = 0; p && i<p.n; i++) g.plans.push({left:.05+.07*i,run:() => {
+        const at = runeAt(g,p,i), list = g.near(at,620), o = list[i%(list.length || 1)]
+        if (o) g.shoot(angle(at,o),{...at,n:.2*g.by('r','dmg'),key:'r',single:true,r:8,c:'#cf9bff',touch:o => { g.blast(o.x,o.y,66,.8*g.by('r','dmg'),'r','#cf9bff'); g.flair('pop',o,{r:66,c:'violet',end:.6,left:.6}) }})
+      }})
+    }}},
+
+  // The more you do in these four seconds, the harder the end
+  dancer:{de:'Letzter Vorhang',en:'Final Curtain',cd:50,sound:'phase',
+    tde:'Vier Sekunden lang bist du schneller, und jeder Treffer hinterlässt einen Schnitt. Dann brechen alle Schnitte auf und heilen dich.',ten:'For four seconds you are faster and every hit leaves a cut. Then all cuts burst open and heal you.',
+    scales:{dmg:grow('Schaden am Ende','Damage at the end',70,{ad:1.8,ap:1.8},{wave:4,ult:true}),share:grow('Anteil deiner Treffer','Share of your hits',60,{as:[1,5]},{max:100,unit:'%'})},
+    use:g => {
+      for (const o of g.foes) o.cut = 0
+      g.hero.fast = g.time+4
+      g.pets.push({kind:'curtain',x:0,y:0,left:4,tick:stay,end:(g, p) => {
+        const list = g.foes.filter(o => o.cut>0 && g.ready(o)), all = list.map(o => o.cut)
+        list.forEach((o, i) => {
+          const d = o.r+22
+          for (const s of [-1,1]) g.fx.push({kind:'streak',x:o.x-d,y:o.y-d*s,tx:o.x+d,ty:o.y+d*s,c:'#ffd3dc',end:.34,left:.34})
+          g.flair('open',o,{r:o.r*1.6,heal:i<5})
+          g.spell(o,g.by('r','dmg')+all[i]*g.by('r','share')/100,'r')
+          o.cut = 0
+        })
+        g.flair('bow',g.hero,{a:0})
+        if (!list.length) return
+        g.heal(.03*g.hero.max*Math.min(5,list.length),true)
+        g.say('crit')
+      }})
+    },
+    on:{dealt:(g, o, b, kind, full) => { if (running(g,'curtain')) o.cut = (o.cut || 0)+full }}},
+
+  // Many beetles from many enemies at once
+  swarm:{de:'Brutzeit',en:'Hatching Time',cd:55,sound:'phase',
+    tde:'Du legst Eier auf die Gegner. Kurz danach platzen sie, und aus jedem schlüpft ein Käfer.',ten:'You lay eggs on the enemies. A moment later they burst, and a beetle hatches from each.',
+    scales:{dmg:grow('Schaden pro Ei','Damage per egg',90,{ap:.75,ad:.9},{wave:3.5,ult:true}),count:grow('Eier','Eggs',8,{ap:[1,90]},{max:12})},
+    use:g => {
+      const list = g.near(g.hero,760)
+      if (!list.length) return false
+      for (let i = 0; i<Math.floor(g.by('r','count')); i++) {
+        const o = list[i%list.length], at = ahead({x:0,y:0},i*2.4,o.r*.75)
+        g.pets.push({kind:'egg',x:o.x+at.x,y:o.y+at.y,left:1.1+.07*i,born:g.time,
+          tick:(g, p) => { if (o.hp>0) { p.x = o.x+at.x; p.y = o.y+at.y } else p.left = Math.min(p.left,.12) },
+          end:(g, p) => { g.say('pop'); g.blast(p.x,p.y,60,g.by('r','dmg'),'item','#b4e08c'); g.flair('splat',p,{r:60}); g.bug(p.x,p.y,1,7,true) }})
+      }
+    }},
+
+  // A place that belongs to you, for enemies that stand still
+  time:{de:'Turmuhr',en:'Tower Clock',cd:60,sound:'freeze',
+    tde:'Eine riesige Uhr auf dem Boden bremst alle darin. Ihr Zeiger verletzt, wen er streift. Um zwölf trifft sie alle doppelt so hart.',ten:'A giant clock on the ground slows everyone on it. Its hand hurts whoever it sweeps over. At twelve it hits everyone twice as hard.',
+    scales:{dmg:grow('Schaden pro Zeiger','Damage per hand',90,{ap:2.4,ad:1.8},{wave:5,ult:true}),count:grow('Zeiger','Hands',1,{cdr:[1,22]},{max:3}),size:grow('Größe','Size',190,{ap:[1,4]},{max:290})},
+    use:(g, pos) => {
+      const o = g.near(pos,260)[0] ?? pos, n = Math.floor(g.by('r','count'))
+      g.pets.push({kind:'bigclock',...g.point(o.x,o.y),r:g.by('r','size'),a:-TAU/4,n,left:4,
+        tick:(g, p, dt) => {
+          const step = TAU/4*dt
+          for (const o of g.near(p,p.r)) {
+            g.chill(o,.4,.3)
+            const a = angle(p,o)
+            for (let i = 0; i<n; i++) if (((a-p.a-i/n*TAU)%TAU+TAU)%TAU<step) { g.spell(o,g.by('r','dmg'),'r'); g.stun(o,.4) }
+          }
+          p.a += step
+        },
+        end:(g, p) => { g.say('boss'); g.blast(p.x,p.y,p.r,2*g.by('r','dmg'),'r','#ffd98a'); g.flair('twelve',p,{r:p.r}); for (const o of g.near(p,p.r)) g.stun(o,.8) }})
+    }}
+}
+
+Object.assign($out,{runeAt,seconds})
+})
+define('phase-shift/heroes.js',($need, $out) => {
+// The six figures you can play. Each has its own Q, its own strength, its own ultimate ability and
+// other values to start with. What opens a figure and what its trial is, is in unlocks.js.
+//
+// c: its colour in the menu
+// s: values that differ from the normal start · up: what every level adds, as in League · cd: seconds until Q is ready again
+// q(g, {a, part, pos, round, main}): a is the direction, part how much of the damage it does. round keeps who
+//   this one Q has met and defeated, also when it strikes several times. main: it is the Q itself, not an
+//   echo of it. Everything else in there comes from the upgrades in talents.js
+// shoots: its Q can fly back to you. Every other Q strikes a second time instead.
+// scales: what the numbers of Q and of the ultimate ability grow with, always in more than one way.
+//   g.by('q','dmg') reads one of them, scales.js explains how they are written
+//   ult: this number gets bigger with the steps of the ultimate ability and with the trial
+//   crit in q: all abilities of this figure can land critical hits, and this is how hard they are
+// on: works like the effect of an item, b is g.self and keeps the counters
+// ult: its name, what it does, seconds until it is ready again · other: the second one, see ults.js
+let TAU,ahead,angle,dist; $need('phase-shift/math.js',m => { TAU = m.TAU; ahead = m.ahead; angle = m.angle; dist = m.dist })
+let grow; $need('phase-shift/scales.js',m => { grow = m.grow })
+let seconds; $need('phase-shift/ults.js',m => { seconds = m.seconds })
+
+const pale = '#5af4e1'
+// The trial of a figure makes its ultimate ability stronger. Something counts once when a Q has reached n enemies.
+const reach = (g, set, o, n) => { if (!o.silent && !set.has(o)) { set.add(o); if (set.size===n) g.trial() } }
+
+// Something flies ahead. What upgrades have added to it is in shot.
+function fly(g, {a,part,shot = {}}, {touch, over, turned, r = 10, ...more}) {
+  const {x = g.hero.x, y = g.hero.y, side = 0, wide = 1, touch:touches = [], over:ends = [], ...rest} = shot, p = ahead({x,y},a+TAU/4,side)
+  g.shoot(a,{part,x:p.x,y:p.y,...more,...rest,r:r*wide,turned,touch:(o, b) => { touch?.(o,b); for (const f of touches) f(o,b) },over:b => { over?.(b); for (const f of ends) f(b) }})
+}
+// The orb of the Rune Weaver bursts at a place, first is the one it has hit.
+function burst(g, first, n, strong, {size = 1, burst:more = []}) {
+  const r = (strong ? 104 : 80)*size, all = new Set([first,...g.near(first,r)])
+  g.blast(first.x,first.y,r,g.qDamage()*n,'q','#cf9bff')
+  if (strong) for (const x of all) if (x.dead && !x.silent) g.trial()
+  for (const f of more) f(first,r,n,strong,all)
+}
+// A cut through everyone between two places. Answers how many it has hit.
+function slash(g, from, to, part, round, wide = 30, c = '#eafffb') {
+  g.fx.push({kind:'streak',x:from.x,y:from.y,tx:to.x,ty:to.y,c,end:.24,left:.24,wide:wide/30})
+  const all = g.along(from,to,wide)
+  for (const o of all) { g.spell(o,g.qDamage()*part,'q'); if (o.dead) reach(g,round.dead,o,2) }
+  return all.length
+}
+
+const heroes = [
+  {id:'hunter',c:'#5af4e1',de:'Phasenjäger',en:'Phase Hunter',s:{cr:20},up:{hp:107,ar:4.4,ad:3,as:2.5,rg:.12},cd:1.65,shoots:true,
+    qde:'Ein Strahl fliegt durch alle Gegner.',qen:'A beam flies through all enemies.',
+    pde:'Alles, was du wirfst, kann kritisch treffen, auch Q und Ult.',pen:'Everything you throw can land a critical hit, even your Q and your ultimate.',
+    scales:{ // arrows for Attack Damage and Attack Speed, one wide beam for Ability Power
+      q:{dmg:grow('Schaden','Damage',27,{ad:.75,ap:.9},{wave:1.9}),wide:grow('Breite','Width',10,{ap:[1,25]},{max:30}),crit:grow('Crit Damage','Crit Damage',50,{cd:.5},{unit:'%'})},
+      r:{dmg:grow('Schaden pro Strahl','Damage per beam',10,{ad:.4,ap:.45},{wave:.75,ult:true}),count:grow('Strahlen','Beams',25,{as:[1,6]},{max:60})}},
+    q:(g, o) => fly(g,o,{r:g.by('q','wide'),back:g.v.back,touch:x => reach(g,o.round.met,x,3)}),on:{},
+    ult:{de:'Phasensturm',en:'Phase Storm',cd:45,sound:'ult',
+      tde:'Vier Sekunden lang schießt du ohne Pause Strahlen auf die nächsten Gegner.',ten:'For four seconds you fire beams at the closest enemies without a break.',
+      use:g => {
+        const pause = 4/Math.floor(g.by('r','count'))
+        let wait = 0
+        g.pets.push({kind:'fury',c:pale,x:0,y:0,left:4,gap:pause,n:0,tick:(g, p, dt) => {
+          p.x = g.hero.x; p.y = g.hero.y
+          if ((wait -= dt)>0) return
+          wait += pause
+          const o = g.pick(g.near(g.hero,760).slice(0,4)), a = o ? angle(g.hero,o) : g.random()*6.28
+          Object.assign(p,{a,shot:g.time,n:p.n+1}) // for pose.js
+          g.shoot(a+(g.random()-.5)*.08,{n:g.by('r','dmg'),key:'r',r:.8*g.by('q','wide')})
+        },end:g => g.flair('lull',g.hero,{c:'mint'})})
+      }}},
+
+  {id:'bulwark',c:'#aebcf5',de:'Bollwerk',en:'Bulwark',s:{hp:730,ar:12,ad:56,range:125,ms:-3},up:{hp:122,ar:5,ad:2.6,as:1.5,rg:.2},cd:2.8,
+    qde:'Ein Stampfer trifft alles um dich und gibt bei einem Treffer 2 Sekunden Schild. Stapelt sich nicht.',qen:'Stomp nearby enemies. Hitting one grants a non-stacking shield for 2 seconds.',
+    pde:'Je weniger Health du hast, desto weniger Schaden nimmst du.',pen:'The less Health you have, the less damage you take.',
+    scales:{ // Health hits, Armor brings more quakes, Ability Power makes a shield mage
+      q:{dmg:grow('Schaden','Damage',48,{hp:.05,ar:.5,ap:.4},{wave:1.5}),guard:grow('Schild','Shield',0,{hp:.04,ap:.25}),size:grow('Radius','Radius',150,{ap:[1,8]},{max:220})},
+      r:{dmg:grow('Schaden pro Beben','Damage per quake',50,{hp:.07,ar:1},{wave:2.2,ult:true}),count:grow('Beben','Quakes',3,{ar:[1,80]},{max:7})}},
+    q:(g, {part,main,again,size = 1,at = g.hero}) => {
+      const hit = g.blast(at.x,at.y,(g.by('q','size')+g.hero.r)*size,g.qDamage()*part,'q',pale)
+      if (hit && main && !again) g.guard(g.by('q','guard')*part,2,false,true)
+      g.say('thump')
+    },
+    on:{hurt:(g, n) => n*(.8+.2*g.hero.hp/g.hero.max)*(g.pets.some(p => p.kind==='fort') ? .5 : 1),
+      wave:(g, b) => { b.low = false },tick:(g, b) => { if (g.hero.hp<g.hero.max*.5) b.low = true },clear:(g, b) => { if (b.low) g.trial(); b.low = false }},
+    ult:{de:'Bergsturz',en:'Landslide',cd:55,sound:'ult',
+      tde:'Mindestens drei Beben betäuben alles um dich. Sechs Sekunden lang nimmst du nur halben Schaden.',ten:'At least three quakes stun everything around you. For six seconds you take only half the damage.',
+      use:g => {
+        g.guard(.25*g.might()*g.hero.max,6)
+        g.pets.push({kind:'fort',c:'#ffd68a',x:0,y:0,left:6,n:Math.floor(g.by('r','count')),tick:(g, p) => { p.x = g.hero.x; p.y = g.hero.y }})
+        for (let i = 0; i<Math.floor(g.by('r','count')); i++) g.plans.push({left:.05+i*.6,run:() => { const r = 170+Math.min(i,3)*65; g.say('thump'); g.blast(g.hero.x,g.hero.y,r,g.by('r','dmg'),'r','#ffd68a'); g.flair('quake',g.hero,{r,n:i}); for (const o of g.near(g.hero,r)) g.stun(o,1.1) }})
+      }}},
+
+  {id:'weaver',c:'#cf9bff',de:'Runenweberin',en:'Rune Weaver',s:{hp:570,ad:45,ap:30,range:290},up:{hp:102,ar:4.4,ad:2.2,ap:3,as:1.5,rg:.12},cd:2,
+    qde:'Eine Kugel, die beim ersten Gegner platzt.',qen:'An orb that bursts at the first enemy.',
+    pde:'Jedes vierte Q ist doppelt so stark und gibt dir einen Schild.',pen:'Every fourth Q is twice as strong and gives you a shield.',
+    scales:{ // Ability Power for the bang, Crit Chance for two orbs, Health for a huge seal
+      q:{dmg:grow('Schaden','Damage',36,{ap:1,ad:.5},{wave:1.8}),guard:grow('Schild','Shield',20,{hp:.04,ap:.4}),twin:grow('Chance auf eine zweite Kugel','Chance of a second orb',0,{cr:[1,1]},{max:100,unit:'%'})},
+      r:{dmg:grow('Schaden am Ende','Damage at the end',120,{ap:3.6,hp:.15},{wave:5.4,ult:true}),size:grow('Größe','Size',165,{hp:.025},{max:300})}},
+    q:(g, o) => {
+      const third = g.has('weaver-third'), strong = o.round.strong ??= g.self.n>=(third ? 3 : 4), n = o.part*(strong ? third ? 3 : 2 : 1)
+      if (strong && !o.again) g.guard(g.by('q','guard')*o.part,4)
+      fly(g,{...o,part:.35*n},{single:true,r:strong ? 15 : 11,c:'#cf9bff',touch:x => burst(g,x,n,strong,o)})
+      if (!o.again && g.chance(g.by('q','twin')/100)) g.plans.push({left:.14,run:() => g.q({...o.raw,part:.8*o.raw.part,again:true,main:false})})
+    },on:{cast:(g, b, key) => { if (key==='q') b.n = b.n>=(g.has('weaver-third') ? 3 : 4) ? 1 : (b.n || 1)+1 }},
+    ult:{de:'Großes Siegel',en:'Grand Seal',cd:50,sound:'ult',
+      tde:'Ein Siegel auf dem Boden bremst und verletzt alle darin. Nach drei Sekunden bricht es auf.',ten:'A seal on the ground slows and hurts everyone inside. After three seconds it breaks open.',
+      use:(g, pos) => {
+        const o = g.near(pos,260)[0] ?? pos, at = g.point(o.x,o.y)
+        let wait = 0
+        g.pets.push({kind:'seal',c:'#cf9bff',...at,r:g.by('r','size'),left:3,tick:(g, p, dt) => {
+          if ((wait -= dt)>0) return
+          wait = .5
+          for (const x of g.near(p,p.r)) { g.chill(x,.45,.8); g.spell(x,.18*g.by('r','dmg'),'r') }
+        },end:(g, p) => { g.say('boom'); g.blast(p.x,p.y,p.r*1.25,g.by('r','dmg'),'r','#e6ccff'); g.flair('bloom',p,{r:p.r*1.25}) }})
+      }}},
+
+  {id:'dancer',c:'#ff8fa6',de:'Klingentänzerin',en:'Blade Dancer',s:{hp:660,ar:8,ad:70,as:25,ls:3,range:110,ms:8},up:{hp:114,ar:5,ad:3.2,as:2.5,rg:.16},cd:2.3,
+    qde:'Du saust durch Gegner hindurch, bist dabei unverwundbar und heilst dich mit jedem, den du triffst.',qen:'You dash through enemies, cannot be hurt meanwhile and heal with everyone you hit.',
+    pde:'Jeder Kill bringt Q eine Sekunde früher zurück.',pen:'Every kill brings Q back one second sooner.',
+    scales:{ // the faster you walk the harder the dash, the faster you attack the more cuts
+      q:{dmg:grow('Schaden','Damage',5,{ad:.75,ms:[4,1]},{wave:1.9}),heal:grow('Heilung pro Gegner','Healing per enemy',5,{hp:.01}),far:grow('Weite','Distance',167,{ms:[1,1]},{max:240})},
+      r:{dmg:grow('Schaden pro Schnitt','Damage per cut',22,{ad:.9,ap:.9},{wave:2,ult:true}),count:grow('Schnitte','Cuts',10,{as:[1,12]},{max:30})}},
+    q:(g, {a,part,round,main,far:more = 1,wide}) => {
+      const h = g.hero, far = g.by('q','far')*more
+      g.heal(Math.min(5,slash(g,h,g.ahead(h,a,far,h.r),part,round,wide))*g.by('q','heal')*part,true)
+      if (!main) return
+      h.dash = {a,speed:far*5,left:.2}
+      h.safe = Math.max(h.safe,.32)
+      g.goal = null
+    },on:{kill:g => { g.hero.cd.q -= 1 }},
+    ult:{de:'Zwölf Schnitte',en:'Twelve Cuts',cd:50,sound:'ult',
+      tde:'Du springst mindestens zwölfmal von Gegner zu Gegner. So lange kann dich nichts treffen.',ten:'You leap from enemy to enemy at least twelve times. Nothing can hit you meanwhile.',
+      use:g => {
+        if (!g.near(g.hero,620).length) return false
+        const count = Math.floor(g.by('r','count')), pause = 1.56/count
+        let wait = 0, n = 0
+        g.pets.push({kind:'cuts',x:0,y:0,left:1.7,gap:pause,n:0,tick:(g, p, dt) => {
+          g.hero.safe = Math.max(g.hero.safe,.35)
+          if ((wait -= dt)>0) return
+          wait += pause
+          const list = g.near(g.hero,620), o = list[n%Math.min(3,list.length || 1)]
+          if (!o || n++>=count) { p.left = 0; return }
+          const from = {x:g.hero.x,y:g.hero.y}, q = ahead(o,g.random()*6.28,o.r+g.hero.r+6)
+          Object.assign(g.hero,g.free(q.x,q.y,g.hero.r))
+          Object.assign(p,{a:angle(g.hero,o),shot:g.time,n}) // for pose.js
+          g.fx.push({kind:'streak',...from,tx:g.hero.x,ty:g.hero.y,run:true,c:'#eafffb',end:.24,left:.24})
+          g.flair('cut',o,{r:o.r,x0:from.x,y0:from.y,tx:g.hero.x,ty:g.hero.y,side:n%2 ? 1 : -1,way:true})
+          g.say('hit')
+          g.spell(o,g.by('r','dmg'),'r')
+        },end:(g, p) => g.flair('finale',g.hero,{a:p.a ?? 0})})
+      }}},
+
+  {id:'swarm',c:'#b4e08c',de:'Schwarmrufer',en:'Swarm Caller',s:{ad:48,ap:15,hp:560},up:{hp:104,ar:4.2,ad:2.2,ap:3,as:1.5,rg:.12},cd:3,
+    qde:'Mindestens drei Käfer schlüpfen und kämpfen für dich.',qen:'At least three beetles hatch and fight for you.',
+    pde:'Aus jedem vierten Kill schlüpft noch ein Käfer.',pen:'Every fourth kill hatches another beetle.',
+    scales:{ // Ability Power for more beetles, Attack Speed for faster ones, Health for a mighty queen
+      q:{dmg:grow('Schaden pro Biss','Damage per bite',16,{ap:.35,ad:.27}),rate:grow('Bisse pro Sekunde','Bites per second',2.5,{as:[1,60]},{max:6,fine:true}),count:grow('Käfer','Beetles',3,{ap:[1,120]},{max:7})},
+      r:{dmg:grow('Biss der Königin','Bite of the queen',55,{hp:.05,ap:.7},{wave:1.6,ult:true}),count:grow('Käfer der Königin','Beetles of the queen',13,{cdr:[1,6]},{max:22})}},
+    q:(g, {a,part,many = 1,more = 0}) => { const n = Math.max(1,Math.round((Math.floor(g.by('q','count'))+more)*many*part)); for (let i = 0; i<n; i++) { const p = ahead(g.hero,a+(i-(n-1)/2)*.6,34); g.bug(p.x,p.y,1,6,true) } },
+    on:{kill:(g, o, b) => { b.n = ((b.n || 0)+1)%4; if (!b.n) g.bug(o.x,o.y,1,6,true) }},
+    ult:{de:'Die Königin',en:'The Queen',cd:60,sound:'ult',
+      tde:'Eine riesige Käferkönigin kämpft zwölf Sekunden lang für dich und brütet ständig Käfer aus.',ten:'A giant beetle queen fights for you for twelve seconds and keeps hatching beetles.',
+      use:(g, pos, a) => {
+        const pause = 12/Math.floor(g.by('r','count'))
+        let bite = 0, egg = .5
+        const at = g.free(g.hero.x+Math.cos(a)*50,g.hero.y+Math.sin(a)*50,20)
+        g.flair('rise',at)
+        g.pets.push({kind:'queen',...at,a,left:12,end:(g, p) => g.flair('sink',p),tick:(g, p, dt) => {
+          bite -= dt
+          if ((egg -= dt)<=0) { egg += pause; g.bug(p.x,p.y,1.2*g.might(),6,true) }
+          const o = g.near(p,1200)[0]
+          if (!o) return
+          p.a = angle(p,o)
+          const s = Math.min(Math.max(0,dist(p,o)-o.r-16),190*dt)
+          p.x += Math.cos(p.a)*s; p.y += Math.sin(p.a)*s
+          if (bite<=0 && dist(p,o)<o.r+34) { bite = .55; g.say('thump'); g.blast(o.x,o.y,70,g.by('r','dmg'),'item','#cdb3ff'); g.flair('chomp',o,{r:70,a:p.a}) }
+        }})
+      }}},
+
+  {id:'time',c:'#ffd98a',de:'Zeitwanderer',en:'Time Walker',s:{hp:570,ha:15,ap:10},up:{hp:104,ar:4.2,ad:2.4,ap:2.5,as:1.5,rg:.12},cd:2.1,
+    qde:'Ein Strahl. Wo er endet, vergeht die Zeit nur halb so schnell.',qen:'A beam. Where it ends, time passes half as fast.',
+    pde:'Flash ist 30 % früher wieder bereit.',pen:'Flash is ready again 30% sooner.',
+    scales:{ // Cooldown Reduction for the beam and a long loop, Crit Chance for a hard one, Ability Power for wide bubbles
+      q:{dmg:grow('Schaden','Damage',14,{ad:.4,ap:.8,cdr:[3,1]},{wave:1.5}),size:grow('Zeitblase','Time bubble',90,{ap:[1,5]},{max:190})},
+      r:{time:grow('Dauer','Duration',3.1,{cdr:[.1,3]},{max:6,unit:'s'}),lift:grow('Mehr Schaden','More damage',45,{cr:[1,2]},{unit:'%',ult:true})}},
+    q:(g, o) => { const end = b => { if (o.main) g.bubble(b,o.size) }; fly(g,o,{c:'#d9b8ff',left:.36,turned:end,over:b => { if (!b.home) end(b) }}) },
+    on:{kill:(g, o) => { if (o.slowLeft>0 || g.pets.some(p => p.kind==='stop' || p.kind==='slow' && dist(p,o)<p.r)) g.trial() },
+      stat:v => { v.flash *= .7 },mul:g => g.pets.some(p => p.loop) ? 1+g.by('r','lift')/100 : 1,tick:(g, b, dt) => { if (g.pets.some(p => p.loop)) for (const k of ['aa','q','d',...g.tools()]) g.hero.cd[k] -= 2*dt }},
+    ult:{de:'Zeitschleife',en:'Time Loop',cd:70,sound:'freeze',
+      tde:'Mindestens dreieinhalb Sekunden lang steht alles still, nur du nicht. Alles ist sofort bereit, lädt dreimal so schnell und trifft mindestens 50 % härter.',ten:'For at least three and a half seconds everything stands still except you. All is ready at once, recharges three times as fast and hits at least 50% harder.',
+      use:g => { const left = g.by('r','time'); g.pets.push({kind:'stop',loop:true,x:0,y:0,left,life:left,end:g => g.flair('resume',g.hero)}); for (const k of ['aa','q','d',...g.tools()]) g.hero.cd[k] = 0; g.spark(g.hero.x,g.hero.y,'#d9b8ff',420,.6) }}}
+]
+for (const h of heroes) h.other = seconds[h.id]
+const heroOf = Object.fromEntries(heroes.map(h => [h.id,h]))
+
+Object.assign($out,{slash,heroes,heroOf})
+})
+define('phase-shift/talents.js',($need, $out) => {
+// How your Q grows: at the levels in talentAt you choose one of three upgrades. The first one changes
+// the form of the Q, the second one what it does to enemies, the third one is a big one.
+//
+// row(who, step, id, name, text in both languages, {what it does})
+//   who: a figure from heroes.js, or '' for everyone
+//   cast(g, o, next, b): changes a Q. next(o) lets it happen, as often and with whatever o you like.
+//     o: {a, part, pos, round, main, shot}. main is only true for the Q itself, not for its echoes. b keeps the counters
+//   on: works like the effect of an item. land: the Q or the bite of a beetle has hit an enemy
+//   hatch(g, p) changes a beetle, bubble(g, p) a time bubble
+//   show: what else happens in the little preview, aa: attacks, flash
+let TAU,ahead,angle,clamp,dist; $need('phase-shift/math.js',m => { TAU = m.TAU; ahead = m.ahead; angle = m.angle; clamp = m.clamp; dist = m.dist })
+let slash; $need('phase-shift/heroes.js',m => { slash = m.slash })
+
+const talentAt = [3,9,14]
+const stepName = [['Form','Form'],['Wirkung','Effect'],['Meisterschaft','Mastery']]
+// What an upgrade adds on its own. It grows with your values and with the waves.
+const force = g => 20+.5*g.v.ad+.7*g.v.ap+1.4*g.wave
+const isQ = (g, kind) => kind==='q' || !!g.biting
+const part = (o, k, more) => ({...o,part:o.part*k,...more})
+// Adds something to what flies: functions are collected, wide is multiplied, everything else is replaced
+function plus(o, more) {
+  const shot = {...o.shot}
+  for (const k in more) shot[k] = typeof more[k]==='function' ? [...(shot[k] ?? []),more[k]] : k==='wide' ? (shot.wide ?? 1)*more.wide : more[k]
+  return {...o,shot}
+}
+const burst = (o, fn) => ({...o,burst:[...(o.burst ?? []),fn]})
+const here = g => ({x:g.hero.x,y:g.hero.y})
+// Where this Q starts. One that comes back later starts where you stood at the time.
+const start = (g, o) => ({x:o.shot?.x ?? g.hero.x,y:o.shot?.y ?? g.hero.y})
+const later = (g, left, run) => g.plans.push({left,run})
+// Enemies on foot are pulled to a place, bosses are too heavy
+const pull = (g, at, r, far, speed = 620) => { for (const o of g.near(at,r)) if (!o.boss && !(o.air>0)) { const a = angle(o,at), d = Math.min(far,Math.max(0,dist(o,at)-o.r-14)); if (d>4) o.dash = {x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d,speed,left:.3} } }
+// Something that builds up with every enemy your Q hits and is gone after a while
+const stack = (most, time, stat) => ({land:(g, o, b) => { b.n = Math.min(most,(b.n || 0)+1); b.t = g.time+time; g.dirty = true },
+  tick:(g, b) => { if (b.n && !(g.time<b.t)) { b.n = 0; g.dirty = true } },stat:(v, b) => stat(v,b.n || 0)})
+
+const list = []
+const row = (who, step, id, de, en, tde, ten, what) => list.push({id:(who ? who+'-' : '')+id,who,step,de,en,text:{de:tde,en:ten},on:{},...what})
+
+// --- For everyone ------------------------------------------------------------------------------------
+
+row('',2,'frost','Frosthauch','Breath of Frost','Q bremst Gegner 1,5 Sekunden lang um 40 %.','Q slows enemies by 40% for 1.5 seconds.',
+  {on:{land:(g, o) => g.chill(o,.4,1.5)}})
+row('',2,'mark','Zielmarke','Target Mark','Q markiert Gegner. Dein nächster Angriff auf sie löst die Marke aus und macht viel mehr Schaden.','Q marks enemies. Your next attack on them sets off the mark and deals a lot more damage.',
+  {show:'aa',on:{land:(g, o) => { o.marked = g.time+5 },hit:(g, o) => { if (!(o.marked>g.time)) return; o.marked = 0; g.spark(o.x,o.y,'#ffdc94',o.r*2.4); g.harm(o,1.15*force(g),'item') }}})
+row('',2,'chain','Kettenlicht','Chain Light','Vom ersten getroffenen Gegner springt ein Blitz auf zwei weitere.','Lightning jumps from the first enemy you hit to two others.',
+  {on:{land:(g, o, b) => { if (b.t>g.time) return; b.t = g.time+.7; g.chain(o,.5*force(g),2,210,'item',.8,g.near(o,210,o)[0]) }}})
+row('',2,'grip','Schneller Griff','Quick Grip','Jeder getroffene Gegner bringt Q 0,15 Sekunden früher zurück, höchstens 0,9 Sekunden pro Q.','Every enemy you hit brings Q back 0.15 seconds sooner, up to 0.9 seconds for each Q.',
+  {on:{land:(g, o, b) => { if (!(g.time<b.t)) { b.t = g.time+.9*g.pause('q'); b.n = 0 } if (b.n++<6) later(g,0,() => { g.hero.cd.q -= .15 }) }}})
+row('',2,'fever','Jagdfieber','Hunting Fever','Jeder getroffene Gegner gibt dir 4 Sekunden lang 8 % Attack Speed, höchstens 80 %.','Every enemy you hit gives you 8% Attack Speed for 4 seconds, up to 80%.',
+  {show:'aa',on:stack(10,4,(v, n) => { v.as += 8*n })})
+row('',2,'glow','Glut','Embers','Getroffene Gegner brennen 3 Sekunden lang und verlieren einen Teil ihrer Health.','Enemies you hit burn for 3 seconds and lose a share of their Health.',
+  {on:{land:(g, o) => g.burn(o,.012,3)}})
+row('',2,'thread','Lebensfaden','Thread of Life','Jeder getroffene Gegner heilt dich ein wenig.','Every enemy you hit heals you a little.',
+  {on:{land:(g, o, b) => { const n = Math.min(b.left ?? 3,1); b.left = (b.left ?? 3)-n; g.heal(.008*n*g.hero.max,true) },tick:(g, b, dt) => { b.left = Math.min(3,(b.left ?? 3)+2*dt) }}})
+row('',2,'brittle','Mürbe','Brittle','Getroffene Gegner nehmen 4 Sekunden lang 14 % mehr Schaden von allem.','Enemies you hit take 14% more damage from everything for 4 seconds.',
+  {on:{land:(g, o) => { o.brittle = g.time+4 },mul:(g, o) => o.brittle>g.time ? 1.14 : 1}})
+row('',2,'vein','Goldader','Gold Vein','Gegner, die kurz nach einem Q fallen, bringen 30 % mehr Punkte.','Enemies that fall shortly after a Q bring 30% more points.',
+  {on:{kill:(g, o) => { if (g.time-(o.landed ?? -9)<1.5) g.gain(.3*40*Math.min(9,o.units || 1)*g.tempo()) }}})
+row('',2,'ward','Schutzfaden','Thread of Safety','Trifft dein Q, bekommst du 2 Sekunden lang einen kleinen Schild.','When your Q hits you get a small shield for 2 seconds.',
+  {on:{land:(g, o, b) => { if (b.t>g.time) return; b.t = g.time+1.2; g.guard(.05*g.hero.max,2) }}})
+
+row('',3,'echo','Nachhall','Reverberation','Jedes zweite Q kommt gleich noch einmal, mit 75 % des Schadens.','Every second Q comes again right away, with 75% of the damage.',
+  {cast:(g, o, next, b) => { next(o); if (o.main && !(b.n = ((b.n || 0)+1)%2)) later(g,.3,() => next(part(o,.75,{main:false}))) }})
+row('',3,'charge','Zweite Ladung','Second Charge','Nach jedem zweiten Q ist das nächste fast sofort bereit.','After every second Q the next one is ready almost at once.',
+  {on:{cast:(g, b, key) => { if (key==='q' && (b.on = !b.on)) g.hero.cd.q *= .3 }}})
+row('',3,'end','Schlussstrich','Final Line','Q besiegt Gegner unter 12 % Health sofort. Nur Bosse nicht.','Q defeats enemies below 12% Health at once. Only bosses withstand it.',
+  {on:{land:(g, o) => { if (!o.boss && o.hp>0 && o.hp<.12*o.max) { g.spark(o.x,o.y,'#ffffff',o.r*2.6); g.harm(o,(o.hp+o.shield)*30,'item') } }}})
+row('',3,'hunt','Großwildjagd','Big Game Hunt','Q trifft Bosse und Elite-Gegner 40 % härter.','Q hits bosses and elite enemies 40% harder.',
+  {on:{mul:(g, o, b, kind) => isQ(g,kind) && (o.boss || o.elite) ? 1.4 : 1}})
+row('',3,'flow','Fließender Schritt','Flowing Step','Nach jedem Flash ist Q sofort bereit, und dieses Q trifft 60 % härter.','After every Flash Q is ready at once, and that Q hits 60% harder.',
+  {show:'flash',on:{flash:(g, b) => { g.hero.cd.q = 0; b.on = true }},cast:(g, o, next, b) => { const k = b.on && o.main ? 1.6 : 1; if (o.main) b.on = false; next(part(o,k)) }})
+row('',3,'harvest','Seelenernte','Soul Harvest','Jeder Kill kurz nach einem Q macht Q für den ganzen Lauf 0,3 % stärker, höchstens 60 %.','Every kill shortly after a Q makes Q 0.3% stronger for the whole run, up to 60%.',
+  {on:{kill:(g, o, b) => { if (g.time-(o.landed ?? -9)<1.5) b.n = Math.min(200,(b.n || 0)+1) },mul:(g, o, b, kind) => isQ(g,kind) ? 1+.003*(b.n || 0) : 1}})
+
+// --- Phase Hunter: a beam through everyone -------------------------------------------------------------
+
+const hunter = (...a) => row('hunter',...a)
+hunter(1,'twin','Zwillingsstrahl','Twin Beam','Zwei Strahlen fliegen nebeneinander. Jeder macht 65 % des Schadens.','Two beams fly side by side. Each deals 65% of the damage.',
+  {cast:(g, o, next) => { for (const s of [-1,1]) next(part(plus(o,{side:15*s}),.65)) }})
+hunter(1,'splinter','Splitterstrahl','Splinter Beam','Beim ersten Treffer spalten sich zwei Splitter ab und fliegen zur Seite.','At its first hit two splinters break off and fly to the sides.',
+  {cast:(g, o, next) => next(plus(o,{touch:(x, b) => { if (b.split) return; b.split = true; for (const s of [-.75,.75]) g.shoot(b.a+s,{part:.55*b.part,x:x.x,y:x.y,r:b.r*.75,met:new Set([x]),left:.36}) }}))})
+hunter(1,'bounce','Querschläger','Ricochet','Der Strahl fliegt weiter und prallt zweimal vom Rand ab.','The beam flies farther and bounces off the edge twice.',
+  {cast:(g, o, next) => next(plus(o,{bounce:2,left:1.25}))})
+hunter(1,'lens','Fernlinse','Far Lens','Je weiter der Strahl schon geflogen ist, desto härter trifft er, bis zu doppelt so hart.','The farther the beam has flown the harder it hits, up to twice as hard.',
+  {cast:(g, o, next) => next(plus(o,{far:1}))})
+hunter(1,'tide','Breitwelle','Broad Wave','Statt eines Strahls rollt eine breite Welle los. Sie ist langsamer und bremst Gegner um 30 %.','A broad wave rolls out instead of a beam. It is slower and slows enemies by 30%.',
+  {cast:(g, o, next) => next(plus(o,{wide:3,speed:540,left:1.5,look:'wave',touch:x => g.chill(x,.3,1.2)}))})
+hunter(2,'trail','Brandspur','Burning Trail','Der Weg des Strahls brennt zwei Sekunden lang nach.','The path of the beam keeps burning for two seconds.',
+  {cast:(g, o, next) => { next(o); const p = start(g,o), q = g.ahead(p,o.a,760); let wait = .2
+    g.pets.push({kind:'trail',c:'#ffb36b',...p,tx:q.x,ty:q.y,r:15,left:2.2,tick:(g, p, dt) => { if ((wait -= dt)>0) return; wait = .4; for (const x of g.along(p,{x:p.tx,y:p.ty},p.r)) g.harm(x,.14*force(g)*o.part,'item') }}) }})
+hunter(2,'pierce','Durchschlag','Punch Through','Mit jedem Gegner, durch den der Strahl fliegt, wird er 35 % stärker.','With every enemy the beam flies through it gets 35% stronger.',
+  {cast:(g, o, next) => next(plus(o,{touch:(x, b) => { b.full ??= b.part; b.part = Math.min(b.part*1.35,b.full*3) }}))})
+hunter(2,'follow','Nachschuss','Follow-up Shot','Trifft dein Q, ist dein nächster Angriff sicher ein Crit und trifft doppelt so hart.','When your Q hits, your next attack is a certain crit and hits twice as hard.',
+  {show:'aa',on:{land:(g, o, b) => { g.hero.sure = b.on = true },strong:(g, o, b) => { const k = b.on ? 2 : 1; b.on = false; return k }}})
+hunter(3,'cross','Kreuzfeuer','Crossfire','Q schießt auch nach hinten und zu beiden Seiten, mit 55 % des Schadens.','Q also fires backwards and to both sides, with 55% of the damage.',
+  {cast:(g, o, next) => { next(o); for (const k of [.25,.5,.75]) next(part(o,.55,{a:o.a+k*TAU,main:false})) }})
+hunter(3,'nova','Supernova','Supernova','Am ersten Gegner, den er trifft, explodiert der Strahl und fliegt dann weiter.','At the first enemy it hits the beam explodes and then flies on.',
+  {cast:(g, o, next) => next(plus(o,{touch:(x, b) => { if (b.blown) return; b.blown = true; g.say('boom'); g.blast(x.x,x.y,125,.36*g.qDamage()*b.part,'q','#a9fff0') }}))})
+hunter(3,'storm','Kleiner Sturm','Little Storm','Trifft ein Q zwei Gegner, jagen drei weitere Strahlen auf die nächsten Gegner los.','When one Q hits two enemies, three more beams rush at the closest enemies.',
+  {cast:(g, o, next) => next(plus(o,{touch:() => { if ((o.round.hits = (o.round.hits || 0)+1)!==2) return
+    g.near(g.hero,760).slice(0,3).forEach((x, i) => later(g,.08+i*.09,() => g.shoot(angle(g.hero,x),{part:.6*o.part,r:.8*g.by('q','wide')}))) }}))})
+
+// --- Bulwark: a stomp around you --------------------------------------------------------------------------
+
+const bulwark = (...a) => row('bulwark',...a)
+bulwark(1,'wave','Erdwelle','Earth Wave','Der Stampfer schickt eine Welle nach vorn, die durch alle Gegner rollt.','The stomp sends a wave forward that rolls through all enemies.',
+  {cast:(g, o, next) => { next(o); g.shoot(o.a,{part:1.05*o.part,r:34,speed:560,left:.85,c:'#aebcf5',look:'wave'}) }})
+bulwark(1,'leap','Sprungstampfer','Leaping Stomp','Du springst erst in Richtung der Maus und stampfst dann. In der Luft trifft dich nichts.','You leap towards the mouse first and stomp then. Nothing hits you in the air.',
+  {cast:(g, o, next) => { if (!o.main) return next(o); const h = g.hero, far = clamp(dist(h,o.pos),30,190); h.dash = {a:o.a,speed:far/.2,left:.2}; h.safe = Math.max(h.safe,.26); g.goal = null; later(g,.2,() => next(part(o,1.3))) }})
+bulwark(1,'quake','Nachbeben','Aftershock','Eine halbe Sekunde später bebt derselbe Ort noch einmal, etwas größer.','Half a second later the same place quakes once more, a little larger.',
+  {cast:(g, o, next) => { next(o); const at = o.at ?? here(g); later(g,.5,() => next(part(o,.55,{at,size:1.2*(o.size ?? 1),again:true}))) }})
+bulwark(1,'tow','Sog','Undertow','Kurz vor dem Stampfer zieht es alle Gegner in der Nähe zu dir.','Just before the stomp all enemies nearby are pulled to you.',
+  {cast:(g, o, next) => { pull(g,g.hero,1.8*g.by('q','size'),150); g.spark(g.hero.x,g.hero.y,'#aebcf5',1.8*g.by('q','size'),.24,'mark'); later(g,.2,() => next(o)) }})
+bulwark(1,'shards','Steinkranz','Ring of Stones','Neun Felsbrocken fliegen in alle Richtungen davon.','Nine lumps of rock fly off in all directions.',
+  {cast:(g, o, next) => { next(o); for (let i = 0; i<9; i++) g.shoot(o.a+i/9*TAU,{part:.55*o.part,r:8,speed:720,left:.5,c:'#b9b2d8'}) }})
+bulwark(2,'daze','Erschütterung','Concussion','Getroffene Gegner sind kurz betäubt. Bosse werden nur langsamer.','Enemies you hit are stunned for a moment. Bosses only get slower.',
+  {on:{land:(g, o) => { if (o.dazed>g.time) return; o.dazed = g.time+2.5; g.stun(o,.75) }}})
+bulwark(2,'spikes','Stachelschild','Spiked Shield','Wirst du getroffen, solange dein Schild hält, schlägt es auf alle in der Nähe zurück.','When you are hit while your shield holds, it strikes back at everyone nearby.',
+  {on:{hurt:(g, n, b) => { if (g.hero.guard>0 && !(b.t>g.time)) { b.t = g.time+.4; later(g,0,() => g.blast(g.hero.x,g.hero.y,150,1.1*force(g),'item','#d9ecff')) } return n }}})
+bulwark(2,'iron','Eisenhaut','Iron Skin','Jeder getroffene Gegner gibt dir 5 Sekunden lang 5 Armor, höchstens 60.','Every enemy you hit gives you 5 Armor for 5 seconds, up to 60.',
+  {on:stack(12,5,(v, n) => { v.ar += 5*n })})
+bulwark(3,'shatter','Schildbruch','Shield Burst','Endet dein Schild oder bricht er, platzt er und verletzt alle um dich.','When your shield ends or breaks it bursts and hurts everyone around you.',
+  {on:{tick:(g, b) => { const h = g.hero; if (h.guard>0) { b.most = Math.max(b.most || 0,h.guard); return } if (!b.most) return; const n = 1.1*force(g)+.5*b.most; b.most = 0; g.say('boom'); g.blast(h.x,h.y,175,n,'item','#d9ecff') }}})
+bulwark(3,'colossus','Koloss','Colossus','Q trifft 80 % härter und viel weiter, braucht aber 25 % länger.','Q hits 80% harder and much farther, but takes 25% longer.',
+  {cast:(g, o, next) => next(part(o,1.8,{size:1.35*(o.size ?? 1)})),on:{cast:(g, b, key) => { if (key==='q') g.hero.cd.q *= 1.25 }}})
+bulwark(3,'stampede','Stampede','Stampede','Nach jedem Q stampfst du 3 Sekunden lang bei jedem Schritt weiter.','After every Q you keep stomping with every step for 3 seconds.',
+  {show:'walk',on:{cast:(g, b, key) => { if (key==='q') { b.left = 3; b.way = 60 } },tick:(g, b, dt) => { b.left = Math.max(0,(b.left || 0)-dt) },
+    walk:(g, b, gone) => { if (b.left>0 && (b.way += gone)>85) { b.way = 0; g.kit.q(g,{a:0,part:.3,size:.72,again:true,round:{}}) } }}})
+
+// --- Rune Weaver: an orb that bursts --------------------------------------------------------------------------
+
+const weaver = (...a) => row('weaver',...a), rune = '#cf9bff'
+weaver(1,'triple','Dreifachrune','Triple Rune','Drei Kugeln fliegen auseinander. Jede macht 60 % des Schadens.','Three orbs fly apart. Each deals 60% of the damage.',
+  {cast:(g, o, next) => { for (const k of [0,-.27,.27]) next(part(o,.6,{a:o.a+k,again:o.again || !!k})) }})
+weaver(1,'ghost','Geisterkugel','Ghost Orb','Die Kugel fliegt durch alle Gegner hindurch und platzt an jedem mit 75 % des Schadens.','The orb flies through all enemies and bursts at each with 75% of the damage.',
+  {cast:(g, o, next) => next(part(plus(o,{single:false}),.75))})
+weaver(1,'trap','Runenfalle','Rune Trap','Wo die Kugel platzt, bleibt eine Rune liegen. Sie platzt, sobald ein Gegner darauf tritt.','Where the orb bursts a rune stays behind. It bursts as soon as an enemy steps on it.',
+  {cast:(g, o, next) => next(burst(o,(at, r, n) => { if (g.pets.filter(p => p.kind==='rune').length>7) return
+    let arm = .55
+    g.pets.push({kind:'rune',c:rune,x:at.x,y:at.y,r:.7*r,left:5,tick:(g, p, dt) => { if ((arm -= dt)<=0 && g.near(p,.45*p.r).length) p.left = 0 },end:(g, p) => g.blast(p.x,p.y,1.15*r,.75*n*g.qDamage(),'q',rune)}) }))})
+weaver(1,'seeker','Suchkugel','Seeking Orb','Die Kugel fliegt weiter und lenkt von selbst zum nächsten Gegner. Sie trifft 35 % härter.','The orb flies farther and steers to the closest enemy on its own. It hits 35% harder.',
+  {cast:(g, o, next) => next(part(plus(o,{seek:7,left:1.5,speed:720}),1.35))})
+weaver(1,'heavy','Schwere Kugel','Heavy Orb','Die Kugel ist langsam, platzt aber riesig und zieht alle zur Mitte.','The orb is slow, but it bursts in a huge circle and pulls everyone to the middle.',
+  {cast:(g, o, next) => next(burst({...plus(o,{speed:600,left:1.4,wide:1.5}),size:1.55*(o.size ?? 1)},(at, r) => pull(g,at,1.2*r,90)))})
+weaver(2,'flow','Runenfluss','Rune Flow','Trifft eine Kugel mindestens drei Gegner, ist Q 40 % früher wieder bereit.','When an orb hits at least three enemies, Q is ready again 40% sooner.',
+  {cast:(g, o, next) => next(burst(o,(at, r, n, strong, all) => { if (all.size>2 && !o.round.flown) { o.round.flown = true; g.hero.cd.q *= .6 } }))})
+weaver(2,'hex','Fluchmal','Hex','Getroffene Gegner explodieren, wenn sie in den nächsten 3 Sekunden fallen.','Enemies you hit explode when they fall within the next 3 seconds.',
+  {on:{land:(g, o) => { o.hex = g.time+3 },kill:(g, o) => { if (o.hex>g.time || o.landed===g.time) later(g,.06,() => g.blast(o.x,o.y,84,.9*force(g),'item',rune)) }}})
+weaver(2,'word','Machtwort','Word of Power','Jeder getroffene Gegner gibt dir bis zum Ende der Welle 2 Ability Power, höchstens 80.','Every enemy you hit gives you 2 Ability Power until the wave ends, up to 80.',
+  {on:{land:(g, o, b) => { if ((b.n || 0)<40) { b.n = (b.n || 0)+1; g.dirty = true } },wave:(g, b) => { b.n = 0; g.dirty = true },stat:(v, b) => { v.ap += 2*(b.n || 0) }}})
+weaver(3,'third','Dritter Schlag','Third Stroke','Schon jedes dritte Q ist stark, und dann dreimal so stark statt doppelt.','Every third Q is already a strong one, and three times as strong instead of twice.',{})
+weaver(3,'rain','Runenregen','Rune Rain','Deine starken Kugeln lassen sechs Runen vom Himmel regnen.','Your strong orbs make six runes rain from the sky.',
+  {cast:(g, o, next) => next(burst(o,(at, r, n, strong) => { if (strong) for (let i = 0; i<6; i++) { const p = i ? g.point(at.x+Math.cos(i*1.26)*95,at.y+Math.sin(i*1.26)*95) : {x:at.x,y:at.y}; later(g,.18+i*.1,() => { g.spark(p.x,p.y,rune,58,.3,'star'); g.blast(p.x,p.y,62,.32*n*g.qDamage(),'q',rune) }) } }))})
+weaver(3,'fission','Zellteilung','Fission','Beim Platzen fliegen fünf kleine Kugeln weiter.','When it bursts five small orbs fly on.',
+  {cast:(g, o, next) => next(burst(o,(at, r, n, strong, all) => { for (let i = 0; i<5; i++) g.shoot(o.a+i/5*TAU,{part:.45*n,single:true,x:at.x,y:at.y,r:6,c:rune,speed:720,left:.4,met:new Set(at.id ? [at] : [])}) }))})
+
+// --- Blade Dancer: a dash through everyone ------------------------------------------------------------------------
+
+const dancer = (...a) => row('dancer',...a)
+const goal = (g, o) => g.ahead(g.hero,o.a,g.by('q','far')*(o.far ?? (g.has('dancer-long') ? 1.4 : 1)),g.hero.r)
+dancer(1,'double','Doppelsprung','Double Dash','Nach einem Q kannst du gleich noch einmal springen. Jeder Sprung macht 85 % des Schadens.','After a Q you can dash once more right away. Each dash deals 85% of the damage.',
+  {show:'again',cast:(g, o, next) => next(part(o,.85)),on:{cast:(g, b, key) => { if (key!=='q') return; const h = g.hero
+    if (b.left>0) { h.cd.q = Math.max(.2,b.rest-1.2+b.left); b.left = 0 } else { b.rest = h.cd.q; b.left = 1.2; h.cd.q = .24 } },
+    tick:(g, b, dt) => { if (b.left>0 && (b.left -= dt)<=0) g.hero.cd.q = Math.max(g.hero.cd.q,b.rest-1.2) }}})
+dancer(1,'whirl','Wirbelschritt','Whirling Step','Am Ende drehst du dich und triffst alles um dich herum.','At the end you spin and hit everything around you.',
+  {cast:(g, o, next) => { next(o); if (o.main) later(g,.21,() => { g.say('q'); g.blast(g.hero.x,g.hero.y,96,.6*o.part*g.qDamage(),'q','#ffc2cf') }) }})
+dancer(1,'fan','Klingenfächer','Fan of Blades','Beim Absprung fliegen fünf Klingen nach vorn.','As you take off five blades fly ahead.',
+  {cast:(g, o, next) => { for (let i = -2; i<3; i++) g.shoot(o.a+i*.2,{part:.28*o.part,r:6,speed:860,left:.5,c:'#ffc2cf'}); next(o) }})
+dancer(1,'shadow','Schattenklinge','Shadow Blade','Ein Schatten wiederholt deinen Schnitt kurz darauf mit 75 % des Schadens.','A shadow repeats your cut a moment later with 75% of the damage.',
+  {cast:(g, o, next) => { const from = here(g), to = goal(g,o); next(o); later(g,.5,() => { g.say('hit'); slash(g,from,to,.75*o.part,o.round,o.wide,'#c9a2ff') }) }})
+dancer(1,'long','Weiter Schnitt','Long Cut','Du springst 40 % weiter, und der Schnitt ist viel breiter.','You dash 40% farther, and the cut is much wider.',
+  {cast:(g, o, next) => next(part(o,1.15,{far:1.4,wide:56}))})
+dancer(2,'bleed','Blutung','Bleeding','Getroffene Gegner bluten zwei Sekunden lang nach.','Enemies you cut keep bleeding for two seconds.',
+  {on:{land:(g, o) => { if (o.bled>g.time) return; o.bled = g.time+2; for (let i = 1; i<6; i++) g.plans.push({o,left:.4*i,run:() => g.harm(o,.18*force(g),'item')}) }}})
+dancer(2,'rhythm','Im Takt','In Rhythm','Nach jedem Q sind deine nächsten zwei Angriffe schneller und treffen 60 % härter.','After every Q your next two attacks are faster and hit 60% harder.',
+  {show:'aa',on:{cast:(g, b, key) => { if (key==='q') { b.n = 2; g.hero.cd.aa = 0 } },shot:(g, o, b) => { if (b.n>0) { b.n--; b.hot = (b.hot || 0)+1; g.hero.cd.aa *= .4 } },strong:(g, o, b) => b.hot>0 ? (b.hot--,1.6) : 1}})
+dancer(2,'wind','Rückenwind','Tailwind','Jeder getroffene Gegner macht dich 4 Sekunden lang 5 % schneller, höchstens 40 %. Das macht auch Q stärker.','Every enemy you cut makes you 5% faster for 4 seconds, up to 40%. That makes Q stronger as well.',
+  {on:stack(8,4,(v, n) => { v.ms += 5*n })})
+dancer(3,'reset','Kein Halten','No Stopping','Besiegt dein Q einen Gegner, ist es sofort wieder bereit.','When your Q defeats an enemy it is ready again at once.',
+  {on:{kill:(g, o, b) => { if (g.time-(o.landed ?? -9)>.45 || b.t>g.time) return; b.t = g.time+.5; later(g,.02,() => { g.hero.cd.q = Math.min(g.hero.cd.q,.2) }) }}})
+dancer(3,'mirror','Spiegeltanz','Mirror Dance','Am Ziel ziehen zwei Spiegelbilder ein Kreuz aus Schnitten.','Where you land two reflections cut a cross.',
+  {cast:(g, o, next) => { const end = goal(g,o); next(o); later(g,.21,() => { const to = o.main ? here(g) : end; for (const s of [-1,1]) slash(g,ahead(to,o.a+s*.8,-120),ahead(to,o.a+s*.8,120),.5*o.part,o.round,30,'#ffd0da') }) }})
+dancer(3,'death','Hauch des Todes','Breath of Death','Je weniger Health ein Gegner hat, desto härter trifft Q, bis zu doppelt so hart.','The less Health an enemy has the harder Q hits, up to twice as hard.',
+  {on:{mul:(g, o, b, kind) => isQ(g,kind) ? 2-Math.max(0,o.hp)/o.max : 1}})
+
+// --- Swarm Caller: beetles --------------------------------------------------------------------------------------------
+
+const swarm = (...a) => row('swarm',...a)
+swarm(1,'stag','Hirschkäfer','Stag Beetles','Halb so viele Käfer, aber sie sind groß und beißen mehr als doppelt so hart.','Half as many beetles, but they are large and bite more than twice as hard.',
+  {cast:(g, o, next) => next({...o,many:.5}),hatch:(g, p) => { p.k *= 2.3; p.big = 1.7 }})
+swarm(1,'brood','Große Brut','Large Brood','Drei Käfer mehr. Jeder beißt etwas schwächer.','Three more beetles. Each bites a little weaker.',
+  {cast:(g, o, next) => next({...o,more:3}),hatch:(g, p) => { p.k *= .8; p.big = .85 }})
+swarm(1,'fireflies','Glühwürmchen','Fireflies','Deine Käfer schießen aus der Ferne, statt zu beißen.','Your beetles shoot from afar instead of biting.',
+  {hatch:(g, p) => { p.shoots = true; p.k *= 1.15; p.c = '#e9ff9a' }})
+swarm(1,'leapers','Sprungkäfer','Leaping Beetles','Deine Käfer springen Gegner an. Der erste Biss ist viel stärker und trifft auch alle daneben.','Your beetles leap at enemies. The first bite is much stronger and also hits everyone beside them.',
+  {hatch:(g, p) => { p.leaps = true }})
+swarm(1,'shell','Panzerkäfer','Armoured Beetles','Jeder Käfer fängt einen Schuss ab und beißt 20 % härter.','Every beetle catches one shot and bites 20% harder.',
+  {hatch:(g, p) => { p.shell = true; p.k *= 1.2 }})
+swarm(2,'acid','Säure','Acid','Jeder Biss frisst sich durch die Armor von Gegnern, bis die Hälfte weg ist.','Every bite eats through the Armor of enemies until half of it is gone.',
+  {on:{land:(g, o) => { o.rust = Math.max(o.rust || 0,Math.min(.5,(o.rust || 0)+.09)) }}})
+swarm(2,'eggs','Eiablage','Egg Laying','Aus der Hälfte der Gegner, die ein Käfer besiegt, schlüpft ein neuer.','Half of the enemies a beetle defeats hatch a new one.',
+  {on:{kill:(g, o) => { if (g.biting && g.chance(.5)) g.bug(o.x,o.y,1,6,true) }}})
+swarm(2,'tough','Zähe Käfer','Tough Beetles','Deine Käfer leben 2,5 Sekunden länger.','Your beetles live 2.5 seconds longer.',
+  {hatch:(g, p) => { p.left += 2.5 }})
+swarm(3,'pop','Platzkäfer','Bursting Beetles','Am Ende seines Lebens platzt jeder Käfer.','At the end of its life every beetle bursts.',
+  {hatch:(g, p) => { p.end = (g, p) => g.blast(p.x,p.y,66,1.1*force(g)*Math.min(2,p.k),'item','#b4e08c') }})
+swarm(3,'frenzy','Raserei','Frenzy','Mit jedem lebenden Käfer beißen alle 5 % härter.','With every living beetle all of them bite 5% harder.',
+  {on:{mul:g => g.biting ? 1+.05*g.pets.filter(p => p.kind==='bug').length : 1}})
+swarm(3,'princess','Kleine Königin','Little Queen','Mit jedem Q schlüpft auch eine kleine Königin, die dreimal so hart beißt. Höchstens zwei leben zugleich.','Every Q also hatches a little queen that bites three times as hard. At most two live at once.',
+  {cast:(g, o, next) => { next(o); if (!o.main || g.pets.filter(p => p.queen).length>1) return; const at = ahead(g.hero,o.a,40), p = g.bug(at.x,at.y,3,9,true); if (p) { p.queen = true; p.big = 2.3 } }})
+
+// --- Time Walker: a beam with a time bubble at its end ------------------------------------------------------------------------
+
+const time = (...a) => row('time',...a), hour = '#d9b8ff'
+time(1,'road','Zeitstraße','Time Road','Der Strahl lässt auf seinem Weg zwei kleinere Zeitblasen zurück und trifft 20 % härter.','The beam leaves two smaller time bubbles along its way and hits 20% harder.',
+  {cast:(g, o, next) => { const from = start(g,o); next(part(plus(o,{over:b => { if (o.main) for (const k of [.36,.68]) g.bubble({x:from.x+(b.x-from.x)*k,y:from.y+(b.y-from.y)*k},.62) }}),1.2)) }})
+time(1,'rewind','Rückspulen','Rewind','Am Ende dreht der Strahl um und trifft auf dem Rückweg noch einmal.','At its end the beam turns around and hits again on its way back.',
+  {cast:(g, o, next) => next(plus(o,{back:.8,turnAt:.02}))})
+time(1,'still','Stillstand','Standstill','Wo die Zeitblase entsteht, stehen alle Gegner kurz still. Bosse werden nur langsamer.','Where the time bubble appears all enemies stand still for a moment. Bosses only get slower.',
+  {bubble:(g, p) => { for (const o of g.near(p,p.r)) g.stun(o,1) }})
+time(1,'aim','Zeitsprung','Time Skip','Der Strahl endet genau dort, wo deine Maus ist. Er trifft 40 % härter, und die Zeitblase ist 35 % größer.','The beam ends exactly where your mouse is. It hits 40% harder, and the time bubble is 35% larger.',
+  {cast:(g, o, next) => next(part(plus(o,{left:clamp(dist(start(g,o),o.pos)/1030,.07,.75)}),1.4,{size:1.35*(o.size ?? 1)}))})
+time(1,'scissors','Zeitschere','Time Scissors','Zwei Strahlen kreuzen sich dort, wo du hinzielst, jeder mit eigener Zeitblase. Jeder macht 80 % des Schadens.','Two beams cross where you aim, each with a time bubble of its own. Each deals 80% of the damage.',
+  {cast:(g, o, next) => { const far = clamp(dist(start(g,o),o.pos),90,210); for (const s of [-1,1]) next(part(plus(o,{side:-s*far*Math.sin(.24)}),.8,{a:o.a+s*.24,size:.85*(o.size ?? 1)})) }})
+time(2,'decay','Zerfall','Decay','Zeitblasen verletzen alle, die darin stehen.','Time bubbles hurt everyone who stands in them.',
+  {bubble:(g, p) => { let wait = .2; p.tick = (g, p, dt) => { if ((wait -= dt)>0) return; wait = .4; for (const o of g.near(p,p.r)) g.harm(o,.28*force(g),'item') } }})
+time(2,'thief','Zeitdieb','Time Thief','Jeder getroffene Gegner bringt Flash und deine Items 0,3 Sekunden früher zurück.','Every enemy you hit brings Flash and your items back 0.3 seconds sooner.',
+  {on:{land:g => { for (const k of ['d',...g.tools()]) g.hero.cd[k] -= .3 }}})
+time(2,'age','Alterung','Ageing','Gegner in Zeitblasen nehmen 22 % mehr Schaden.','Enemies in time bubbles take 22% more damage.',
+  {on:{mul:(g, o) => g.pets.some(p => p.kind==='slow' && dist(p,o)<p.r) ? 1.22 : 1}})
+time(3,'own','Eigenzeit','Time of Your Own','In deinen Zeitblasen läufst du 30 % schneller und greifst 50 % schneller an.','Inside your time bubbles you walk 30% faster and attack 50% faster.',
+  {on:{tick:(g, b) => { const on = g.pets.some(p => p.kind==='slow' && dist(p,g.hero)<p.r+g.hero.r); if (on!==!!b.on) { b.on = on; g.dirty = true } },stat:(v, b) => { if (b.on) { v.ms += 30; v.as += 50 } }}})
+time(3,'collapse','Kollaps','Collapse','Am Ende fällt jede Zeitblase in sich zusammen, zieht alle zur Mitte und trifft sie hart.','At its end every time bubble collapses, pulls everyone to the middle and hits them hard.',
+  {bubble:(g, p) => { p.end = (g, p) => { pull(g,p,p.r,60); g.say('boom'); g.blast(p.x,p.y,1.1*p.r,1.4*g.qDamage(),'q',hour) } }})
+time(3,'deja','Déjà-vu','Déjà Vu','Eineinhalb Sekunden später passiert dein Q an derselben Stelle noch einmal, mit 80 % des Schadens.','One and a half seconds later your Q happens again at the same place, with 80% of the damage.',
+  {cast:(g, o, next) => { const at = here(g); next(o); if (o.main) later(g,1.5,() => next(part(plus(o,at),.8))) }})
+
+const talents = list
+const talentOf = Object.fromEntries(list.map(i => [i.id,i]))
+
+// --- Choosing ---------------------------------------------------------------------------------------------------------------
+
+// Three to choose from, if your level allows a new one. At least one belongs to your figure alone.
+function offer(g) {
+  const step = g.talents.length
+  if (step>=talentAt.length || g.hero.level<talentAt[step]) return false
+  if (g.offer) return true
+  const open = list.filter(i => i.step===step+1 && (!i.who || i.who===g.kit.id)), out = []
+  const draw = from => { const i = g.pick(from.filter(i => !out.includes(i))); out.push(i) }
+  draw(open.filter(i => i.who))
+  while (out.length<3) draw(open)
+  g.offer = out.map(i => i.id).sort(() => g.random()-.5)
+  return true
+}
+
+Object.assign($out,{talentAt,stepName,pull,talents,talentOf,offer})
+})
+define('phase-shift/stars.js',($need, $out) => {
+// A boss star gives one item a new power. More stars strengthen the same event,
+// never its frequency. This keeps fast builds readable even in very long runs.
+let pace; $need('phase-shift/awake.js',m => { pace = m.pace })
+let pull; $need('phase-shift/talents.js',m => { pull = m.pull })
+
+const trigger = (g, b, delay) => {
+  if (b.next>g.time) return false
+  b.next = g.time+delay
+  g.pulse(b,'hit')
+  return true
+}
+const stars = [
+  {de:'Sonnenkern',en:'Sun Core',bonus:['Setzt Ziele 2 Sekunden in Brand.','Burns targets for 2 seconds.'],describe:(n,t) => t(
+    `Jeder vierte Angriff explodiert am Ziel für ${60*n} % deines Sekundenschadens.`,
+    `Every fourth attack explodes at the target for ${60*n}% of your damage per second.`),
+    on:{hit:(g, o, b, n, at) => {
+      b.hits = ((b.hits || 0)+1)%4
+      if (b.hits) return
+      g.pulse(b,'hit')
+      if (b.rank>=3) for (const x of g.near(at,110)) g.burn(x,.02,2)
+      g.blast(at.x,at.y,110,.6*b.rank*pace(g),'item','#ffca72')
+    }}},
+  {de:'Mondsplitter',en:'Moon Shard',bonus:['Zieht Gegner ins Echo.','Pulls enemies into the echo.'],describe:(n,t) => t(
+    `Q oder Käfer erzeugen alle 2 Sekunden ein Echo für ${85*n} % deines Sekundenschadens.`,
+    `Q or beetles echo every 2 seconds for ${85*n}% of your damage per second.`),
+    on:{land:(g, o, b) => {
+      if (!trigger(g,b,2)) return
+      const {x,y} = o
+      if (b.rank>=3) pull(g,{x,y},220,95)
+      g.spark(x,y,'#b495fc',140,.4,'mark')
+      g.plans.push({left:.4,run:() => g.blast(x,y,140,.85*b.rank*pace(g),'item','#b495fc')})
+    }}},
+  {de:'Erdstern',en:'Earth Star',bonus:['Betäubt kurz und bremst Bosse.','Stuns briefly and slows bosses.'],describe:(n,t) => t(
+    `Treffer gegen dich lösen alle 2 Sekunden ein Beben für ${18*n} % deines maximalen Lebens aus.`,
+    `When hit, shake the ground around you for ${18*n}% of your maximum health as damage. Every 2 seconds.`),
+    on:{wounded:(g, b) => {
+      if (g.hero.hp<=0 || !trigger(g,b,2)) return
+      if (b.rank>=3) for (const x of g.near(g.hero,220)) g.stun(x,.65)
+      g.blast(g.hero.x,g.hero.y,220,.18*b.rank*g.hero.max,'item','#89efc9')
+    }}}
+]
+
+// Stars are loaned to items. Losing an item gives its stars back automatically.
+const constellations = b => [...b.stars ?? [],...b.mate?.stars ?? []]
+const available = g => g.starlight-g.bag.reduce((sum,b) => sum+constellations(b).reduce((n,x) => n+x.rank,0),0)
+
+Object.assign($out,{stars,constellations,available})
+})
 define('phase-shift/shop.js',($need, $out) => {
-// The shop after every fifth wave and the choice after every 20th, without their looks.
+// The shop after every fifth wave and the choice of prismatic items.
 // A place in the bag is {id, key, ...counters of the item}.
 let formOf,offers; $need('phase-shift/awake.js',m => { formOf = m.formOf; offers = m.offers })
 let combos,inside; $need('phase-shift/combos.js',m => { combos = m.combos; inside = m.inside })
 let common; $need('phase-shift/craft.js',m => { common = m.common })
 let byId,items,worthOf; $need('phase-shift/items.js',m => { byId = m.byId; items = m.items; worthOf = m.worthOf })
+let available,constellations,stars; $need('phase-shift/stars.js',m => { available = m.available; constellations = m.constellations; stars = m.stars })
 let shuffle; $need('phase-shift/math.js',m => { shuffle = m.shuffle })
 
 const slots = 7
@@ -5068,6 +5891,18 @@ function upgrade(g, at, free = false) {
   g.refresh()
   return true
 }
+// A star strengthens the chosen path forever, even on an already fused or awake item.
+function infuse(g, at, path) {
+  const b = g.bag[at]
+  if (!g.endless || !g.shop || g.state!=='shop' || g.shop.shard || available(g)<1 || !b ||
+      simple.includes(byId[b.id].k) || !Number.isInteger(path) || !stars[path]) return false
+  save(g)
+  const old = constellations(b).find(x => x.path===path)
+  if (old) old.rank++
+  else (b.stars ??= []).push({path,rank:1})
+  g.refresh()
+  return true
+}
 // Once in a run one of those at the highest step can wake up. What it can do then is in awake.js.
 const wakePrice = 60
 const canWake = (g, at) => !g.woken && !!g.bag[at] && !simple.includes(byId[g.bag[at].id].k) && g.bag[at].up>=top
@@ -5095,13 +5930,23 @@ function again(g, at) {
 // --- The furnace ----------------------------------------------------------------------------------------
 
 // Once in a run two items become one. It can do what both could, needs one place, and cores make both better.
-const meltAt = 30
+const meltAt = 15
 const canMelt = b => !!b && !b.mate && !byId[b.id].holds && !byId[b.id].lends && !simple.includes(byId[b.id].k)
 // What would come out
 const alloy = (a, b) => {
   const up = Math.min(top+1,Math.max(a.up || 0,b.up || 0)+1), {live,...mate} = b
   const did = a.did && b.did && {hit:a.did.hit+b.did.hit,held:a.did.held+b.did.held,from:a.did.from.map((n, i) => Math.min(n,b.did.from[i]))}
-  return {...a,...live && {live},...did && {did},up,mate:{...mate,up}}
+  const joined = {...a,...live && {live},...did && {did},up,mate:{...mate,up}}
+  if (mate.stars) {
+    joined.stars = (a.stars ?? []).map(x => ({...x}))
+    for (const star of mate.stars) {
+      const own = joined.stars.find(x => x.path===star.path)
+      if (own) own.rank += star.rank
+      else joined.stars.push({...star})
+    }
+    delete joined.mate.stars
+  }
+  return joined
 }
 function melt(g, one, two) {
   const a = g.bag[one], b = g.bag[two]
@@ -5135,7 +5980,7 @@ function openPrize(g) {
   }
   const own = g.perk?.brings, list = shuffle(items.filter(i => i.k==='prisma' && !i.secret && !has(g,i.id) && !g.locked.has('item:'+i.id) && fits(g,i)),g.random).map(i => i.id)
   if (own) delete g.perk.brings
-  g.prize = own && !has(g,own) ? [list[0],own,list[1]] : list.slice(0,3) // what the boss has carried lies in the middle
+  g.prize = own && !has(g,own) ? [list[0],own,list[1]].filter(Boolean) : list.slice(0,3) // what the boss has carried lies in the middle
 }
 // With a full bag one item has to go. You get its price for it.
 function take(g, id, away = -1) {
@@ -5153,7 +5998,7 @@ function skip(g) {
   openShop(g)
 }
 
-Object.assign($out,{slots,places,complete,has,toolKeys,freeKey,sortKeys,cost,stamped,bagWith,trying,fits,full,block,rollPrice,sellPrice,shardPrice,openShop,put,buy,sell,undo,roll,drink,drunk,choose,canSwap,swap,top,upgradePrice,canUpgrade,upgrade,wakePrice,canWake,wake,again,meltAt,canMelt,alloy,melt,pass,leave,openPrize,take,skip})
+Object.assign($out,{slots,places,complete,has,toolKeys,freeKey,sortKeys,cost,stamped,bagWith,trying,fits,full,block,rollPrice,sellPrice,shardPrice,openShop,put,buy,sell,undo,roll,drink,drunk,choose,canSwap,swap,top,upgradePrice,canUpgrade,upgrade,infuse,wakePrice,canWake,wake,again,meltAt,canMelt,alloy,melt,pass,leave,openPrize,take,skip})
 })
 define('phase-shift/rooms.js',($need, $out) => {
 // The stops on the map: camp, chest, merchant, blacksmith and everything that can wait behind a
@@ -5302,130 +6147,6 @@ function leaveRoom(g) {
 }
 
 Object.assign($out,{present,stops,events,roomOf,openRoom,options,pick,leaveRoom})
-})
-define('phase-shift/signs.js',($need, $out) => {
-// Signs of the rooms and of the menu, 24 x 24. The 3D version also makes the ones on the map out of clay.
-const signs = {
-  sword:'M20 2l2 2-1 5-9 9-3-3 9-9zM5 13l6 6-2 1-2-2-3 4-2-2 4-3-2-2z',
-  star:'M12 1.5l3 7 7.5.6-5.7 5 1.8 7.4L12 17.4 5.4 21.5l1.8-7.4-5.7-5 7.5-.6z',
-  skull:'M12 2c6 0 9.5 4 9.5 9 0 3.5-1.8 5.5-4 6.7V22h-11v-4.3c-2.2-1.2-4-3.2-4-6.7 0-5 3.5-9 9.5-9zM8 9.5a2.3 2.3 0 100 4.6 2.3 2.3 0 000-4.6zm8 0a2.3 2.3 0 100 4.6 2.3 2.3 0 000-4.6z',
-  core:'M12 1.5l8 10.5-8 10.5L4 12zM12 7l-3.5 5 3.5 5z',
-  coin:'M12 2a10 10 0 110 20 10 10 0 010-20zm0 4a6 6 0 100 12 6 6 0 000-12zm-1.5 2.5h3v7h-3z',
-  leaf:'M21 3c0 11-5 16-12 16-1.5 0-2.8-.4-3.8-1L3 21l-1-1.5 3-3.5C3 8 9 3 21 3z',
-  drop:'M12 1.5c5 6 7.5 9.7 7.5 13a7.5 7.5 0 01-15 0c0-3.3 2.5-7 7.5-13z',
-  shop:'M3 4h18l1.5 6c0 1.7-1.3 3-3 3v8h-15v-8c-1.7 0-3-1.3-3-3zm4 9v5h5v-5z',
-  gift:'M10 2l2 2.5L14 2l3 1-1.5 3H21v5H3V6h5.5L7 3zM4.5 13h6v8.5h-6zm9 0h6v8.5h-6z',
-  bolt:'M14 1L4 14h6l-2 9L20 9h-7z',
-  moon:'M14 2a10 10 0 108 14A9 9 0 0114 2z',
-  shield:'M12 1.5l9 3.5v7c0 5-4 8.5-9 10.5-5-2-9-5.5-9-10.5V5z',
-  boot:'M7 2h7v9l7 4v5H4v-6z',
-  dice:'M5 2.5h14a2.5 2.5 0 012.5 2.5v14a2.5 2.5 0 01-2.5 2.5H5A2.5 2.5 0 012.5 19V5A2.5 2.5 0 015 2.5zM8 6a2 2 0 100 4 2 2 0 000-4zm8 8a2 2 0 100 4 2 2 0 000-4z',
-  clock:'M12 2a10 10 0 110 20 10 10 0 010-20zm-1.3 4v7l5 3 1.3-2-3.7-2.3V6z',
-  fire:'M12 1.5c1 5 7 6.5 7 13a7 7 0 01-14 0c0-3 1.5-5 3-6 0 2 .8 3 2 3.5C9.5 8 10 4 12 1.5z',
-  book:'M4 2.5h13.5A2.5 2.5 0 0120 5v16.5H6.5A2.5 2.5 0 014 19zm3 3v3h10v-3zm-.2 12.3v1.2H17.5v-1.2z',
-  person:'M12 2a4.7 4.7 0 110 9.4A4.7 4.7 0 0112 2zM3 21.5c0-5.2 3.7-8.5 9-8.5s9 3.3 9 8.5z',
-  screen:'M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z',
-  cup:'M6 2.5h12V5h3.5c0 4.5-1.8 7-4.7 7.5-.8 1.6-1.9 2.6-3.3 3v3H17v3H7v-3h3.5v-3c-1.4-.4-2.5-1.4-3.3-3C4.3 12 2.5 9.5 2.5 5H6zM4.8 7c.2 1.4.7 2.4 1.5 3-.2-.9-.3-1.9-.3-3zM18 7c0 1.1-.1 2.1-.3 3 .8-.6 1.3-1.6 1.5-3z',
-  target:'M12 1.5a10.5 10.5 0 110 21 10.5 10.5 0 010-21zm0 3.5a7 7 0 100 14 7 7 0 000-14zm0 3.4a3.6 3.6 0 110 7.2 3.6 3.6 0 010-7.2z',
-  again:'M12 3a9 9 0 018.5 6H22l-3.5 5L14.8 9h2.4A6 6 0 006 11.5H3A9 9 0 0112 3zM5.5 10l3.7 5H6.8A6 6 0 0018 12.5h3A9 9 0 013.5 15H2z',
-  hanger:'M12 3a3 3 0 012.9 3.8c-.3 1-1 1.6-1.7 2.1v.9l8 5.5c1.9 1.4 1 4.2-1.4 4.2H4.2c-2.4 0-3.3-2.8-1.4-4.2l8-5.5V8.4c.9-.5 1.9-1 2.1-1.9A.9.9 0 0011.1 6H9a3 3 0 013-3zM12 11.8l-7 5h14z',
-  gear:'M10 2h4l.6 2.7 1.9 1.1 2.6-.9 2 3.5-2 1.8v2.2l2 1.8-2 3.5-2.6-.9-1.9 1.1L14 22h-4l-.6-2.7-1.9-1.1-2.6.9-2-3.5 2-1.8v-2.2l-2-1.8 2-3.5 2.6.9 1.9-1.1zM12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
-  close:'M5.5 3.5L12 10l6.5-6.5 2 2L14 12l6.5 6.5-2 2L12 14l-6.5 6.5-2-2L10 12 3.5 5.5z',
-  sound:'M3 9h4l6-5v16l-6-5H3zM16 8.5c1.3.8 2 2 2 3.5s-.7 2.7-2 3.5zM16 4.5c3.2 1 5 3.9 5 7.5s-1.8 6.5-5 7.5v-2.2c2-.9 3-2.9 3-5.3s-1-4.4-3-5.3z',
-  play:'M6 3l15 9-15 9z',
-  undo:'M9 3v4h5a6.5 6.5 0 010 13H6v-3h8a3.5 3.5 0 000-7H9v4L2.5 8.5z',
-  down:'M4 8.5h16L12 17z',
-  shard:'M12 1.5l6 6-2.5 15h-7L6 7.5zM12 5L9.5 8l2.5 11L14.5 8z',
-  ask:'M7 8.5C7 4.5 9.5 2.5 12.3 2.5 15.5 2.5 18 4.5 18 7.6c0 3-2 4.2-3.2 5.2-.8.7-1 1.2-1 2.7h-3.6c0-2.7.5-3.8 2-5.1 1.2-1 2-1.5 2-2.7 0-1-.7-1.7-1.9-1.7-1.3 0-2 .9-2 2.5zM10.2 17.7h3.6v3.8h-3.6z'
-}
-
-Object.assign($out,{signs})
-})
-define('phase-shift/view.js',($need, $out) => {
-// Small helpers for all pages of the game: map, rooms, shop and the file.
-let signs; $need('phase-shift/signs.js',m => { signs = m.signs })
-let formOf; $need('phase-shift/awake.js',m => { formOf = m.formOf })
-let byId,gifts,pow,val,waits; $need('phase-shift/items.js',m => { byId = m.byId; gifts = m.gifts; pow = m.pow; val = m.val; waits = m.waits })
-let cooldown; $need('phase-shift/math.js',m => { cooldown = m.cooldown })
-
-const picture = id => new URL('items/'+id+'.webp','').href
-const image = (id, name = '') => `<img src="${picture(id)}" width="224" height="224" alt="${name}" decoding="sync" draggable="false">`
-
-// Name of a value, as in League and the same in both languages, and what stands behind its number
-const names = {
-  ad:['Attack Damage','Attack Damage'],as:['Attack Speed','Attack Speed','%'],cr:['Crit Chance','Crit Chance','%'],ls:['Life Steal','Life Steal','%'],
-  ap:['Ability Power','Ability Power'],ha:['Cooldown Reduction','Cooldown Reduction','%'],hp:['Health','Health'],ar:['Armor','Armor'],
-  rg:['Health Regen','Health Regen'],ms:['Move Speed','Move Speed','%'],dmg:['Damage','Damage','%'],all:['alle Stats','all stats','%'],pot:['Punkte im Topf','points in the pot']
-}
-function speaker(t, number) {
-  const percent = t('\u00a0%','%')
-  const say = text => text.replaceAll(' %','\u00a0%').replaceAll('-mal','\u2011mal')
-  const fine = n => n.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:2})
-  // next: what comes after the next upgrade
-  const step = (now, next) => next===undefined || next===now ? now : `${now}\u00a0→\u00a0${next}`
-  const plus = (values, next) => Object.entries(values).filter(([,n]) => n).map(([k,n]) => { const show = n => number(k==='ha' ? cooldown(n) : n); return `+${step(show(n),next && show(next[k]))}${names[k][2] ? percent : ''}\u00a0${t(names[k][0],names[k][1])}` }).join(', ')
-  // the same with every value in a piece of its own, so that a narrow card breaks between them
-  const pieces = (values, next) => plus(values,next).split(', ').map((s, at, all) => `<span>${s}${at<all.length-1 ? ',' : ''}</span>`).join(' ')
-  // What an item does, with the numbers it has now. b: the item in your bag · more: also show the next upgrade
-  function about(i, b = {id:i.id}, more = false) {
-    const up = b.up || 0, better = {...b,up:up+1}
-    const mark = of => { const text = step(fine(of(b)),more ? fine(of(better)) : undefined); return up || more ? `<b>${text}</b>` : text }
-    const text = t(i.text.de,i.text.en).split('|').slice(0,up || more ? 2 : 1).join('').replace(/\{(\d)\}/g,(_, k) => mark(b => val(b,+k))), [good,price] = text.split('^')
-    const wait = i.key ? mark(b => waits(i,b)) : ''
-    return (i.key ? `<em>${t(`Aktiv, alle ${wait} Sekunden`,`Active, every ${wait} seconds`)}</em> ` : '')+say(good)+(price ? ` <span class="phase-curse" ${b.free ? 'data-free' : ''}>${say(price)}</span>` : '')+(i.power && (up || more) ? ` <em>${t('Stärke','Strength')} ${mark(b => Math.round(100*pow(b)))}${percent}</em>` : '')
-  }
-  const name = id => t(byId[id].de,byId[id].en)
-  // The same for something in your bag. Two items that were melted together have both names, values and texts.
-  const title = b => name(b.id)+(b.mate ? ` & ${name(b.mate.id)}` : '')
-  const tale = (b, more) => [...[b,b.mate].filter(Boolean).map(b => about(byId[b.id],b,more)),b.live ? wakes(b.live.form) : ''].filter(Boolean).join('<br>')
-  // What it can do since it has woken up
-  const wakes = id => `<span class="phase-wakes"><b>${t(formOf[id].de,formOf[id].en)}:</b> ${say(t(formOf[id].text.de,formOf[id].text.en))}</span>`
-  return {t,number,percent,say,plus,pieces,name,about,title,tale}
-}
-
-// Values of an item with its upgrades
-function worth(i, up) {
-  const out = Object.fromEntries(Object.entries(i.s).map(([k,n]) => [k,n*(1+.1*up)]))
-  if (up) for (const [k,n] of Object.entries(gifts[i.k] ?? {})) out[k] = (out[k] || 0)+n*up*(k==='dmg' ? 100 : 1)
-  return out
-}
-
-// What something in your bag adds, with both halves if it was melted
-function yields(b, up = b.up || 0) {
-  const out = worth(byId[b.id],up)
-  if (b.mate) for (const [k,n] of Object.entries(worth(byId[b.mate.id],up))) out[k] = (out[k] || 0)+n
-  return out
-}
-// Its picture. Two items share one, from corner to corner.
-const shot = b => image(b.id)+(b.mate ? image(b.mate.id).replace('<img ','<img class="phase-half" ')+'<i class="phase-seam"></i>' : '')+(b.live ? '<em class="phase-awake"></em>' : '')
-
-// Signs of the rooms and of the menu, 24 x 24
-const sign = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="currentColor" fill-rule="evenodd"/></svg>`
-const symbol = name => sign(signs[name] ?? signs.ask)
-
-// 1 if the number in the second text is higher than in the first, otherwise -1
-function rises(now, then) {
-  const n = s => Number(s.replace(/[^\d,.\u2212-]/g,'').replace('\u2212','-').replace(/[.,](?=\d{3}(?!\d))/g,'').replace(',','.'))
-  return Math.sign(n(then)-n(now)) || 1
-}
-// Your values. The ones that differ from what your figure starts with are marked. all: also those the shop has no room for.
-// next: the values with another bag. Then only the change is marked, green if it is better for you.
-function sheet(g, t, number, all = false, next = null) {
-  const one = n => n.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:1}), percent = n => number(n)+t('\u00a0%','%'), more = n => (n>0 ? '+' : n<0 ? '\u2212' : '')+percent(Math.abs(n))
-  const seconds = n => one(n)+'\u00a0s', rate = v => Math.min(7,2.4*(1+v.as/100)), cool = v => 100/(100+v.ha), {kit} = g
-  const rows = [[1,'Health',v => number(v.hp)],[1,'Armor',v => number(v.ar)],[1,'Health Regen',v => one(v.rg)+'/s'],[0,'Heal & Shield Power',v => percent(100*v.healing)],
-    [1,'Attack Damage',v => number(v.ad)],[1,'Attack Speed',v => one(rate(v))+'/s'],[0,'Attack Range',v => number(v.range)],[1,'Crit Chance',v => percent(v.cr)],[0,'Crit Damage',v => percent(v.cd)],[1,'Life Steal',v => percent(v.ls)],
-    [0,'Lethality',v => percent(100*v.pen)],[1,'Ability Power',v => number(v.ap)],[1,'Cooldown Reduction',v => percent(cooldown(v.ha))],[1,'Move Speed',v => percent(100+v.ms)],[0,'Bonus Damage',v => more(Math.round(100*(v.dmg-1)))],
-    [0,'Size',v => percent(100*v.size),0],[0,'Bonus Points',v => more(Math.round(100*(v.pts-1)))],[0,'Q Cooldown',v => seconds(kit.cd*cool(v)),-1],[0,'Flash Cooldown',v => seconds(6*v.flash*(1+cool(v))/2),-1]]
-  if (next) return rows.map(([short,name,show,good = 1]) => {
-    const now = show(g.v), then = show(next)
-    if (now===then) return all || !short ? '' : `<div><dt>${name}</dt><dd>${now}</dd></div>`
-    return `<div data-${['worse','other','better'][1+good*rises(now,then)]}><dt>${name}</dt><dd>${now}\u00a0→\u00a0${then}</dd></div>`
-  }).join('')
-  return rows.filter(([short]) => all || short).map(([,name,show]) => `<div ${show(g.v)===show(g.plain) ? '' : 'data-on'}><dt>${name}</dt><dd>${show(g.v)}</dd></div>`).join('')
-}
-
-Object.assign($out,{picture,image,names,speaker,worth,yields,shot,symbol,rises,sheet})
 })
 define('phase-shift/bolts.js',($need, $out) => {
 // Lightning around the items of every combo you carry. Each combo has its own colour, and the
@@ -6087,6 +6808,13 @@ zero|Wellen kommen zu jedem, der läuft. Es kommt zu dem, der bleibt.|Waves come
 
 Object.assign($out,{clues,about,riddles})
 })
+define('phase-shift/campaign.js',($need, $out) => {
+// The board keeps its 20 rows, even in saves from the longer campaign.
+const lastWave = 60
+const prismWave = wave => wave>0 && wave%(wave>lastWave ? 20 : 10)===0
+
+Object.assign($out,{lastWave,prismWave})
+})
 define('phase-shift/ways.js',($need, $out) => {
 // The rooms of the map. A fight is one wave with its own conditions, the others are stops on the way.
 //
@@ -6158,13 +6886,13 @@ define('phase-shift/map.js',($need, $out) => {
 // row holds the bosses, each at the end of its own branch.
 //
 // g.board: {act, at, been, nodes}. A room is {row, lane, kind, twist, boss, to}, to are the next ones.
+let last,prismWave; $need('phase-shift/campaign.js',m => { last = m.lastWave; prismWave = m.prismWave })
 let openRoom; $need('phase-shift/rooms.js',m => { openRoom = m.openRoom })
 let newTwist; $need('phase-shift/twists.js',m => { newTwist = m.newTwist })
 let wayOf,ways; $need('phase-shift/ways.js',m => { wayOf = m.wayOf; ways = m.ways })
 let worthOf; $need('phase-shift/items.js',m => { worthOf = m.worthOf })
 
 const lanes = 5, rows = 20
-const last = 100
 
 function drawMap(g, act) {
   const nodes = [], {random} = g, find = (row, lane) => nodes.findIndex(n => n.row===row && n.lane===lane)
@@ -6211,7 +6939,7 @@ function drawMap(g, act) {
     const wave = (act-1)*rows+n.row, step = n.row%5, from = nodes.filter(x => x.to.includes(i))
     const beside = new Set(from.flatMap(x => x.to.map(k => nodes[k].kind)))
     const stop = step>2 && !from.some(x => wayOf[x.kind]?.room) && random()<(step===3 ? .4 : .5)
-    const open = ways.filter(w => !w.room===!stop && !beside.has(w.id) && !g.locked.has('way:'+w.id) && (w.from ?? 1)<=wave && !(w.id==='prism' && n.row>14) && !(w.id==='smith' && wave<8))
+    const open = ways.filter(w => !w.room===!stop && !beside.has(w.id) && !g.locked.has('way:'+w.id) && (w.from ?? 1)<=wave && !(w.id==='prism' && prismWave(Math.ceil(wave/5)*5)) && !(w.id==='smith' && wave<8))
     let x = random()*open.reduce((s, w) => s+(w.w ?? 1),0)
     n.kind = (open.find(w => (x -= w.w ?? 1)<=0) ?? open[0]).id
     if (n.kind==='wild') { const t = newTwist(g,Math.max(4,wave)); if (t) n.twist = t.id; else n.kind = 'fight' }
@@ -6219,11 +6947,11 @@ function drawMap(g, act) {
   g.board = {act,at:-1,been:[],nodes}
 }
 
-// Someone nobody has invited can wait at the end of the second, third or fourth map, once in a run.
+// Someone nobody has invited can wait at the end of the second map, once in a run.
 // g.called: 0 not yet, 1 it waits, 2 you have met it. What calls it is in cleared() in game.js.
 const uninvited = (g, n) => g.called===1 && n.row===rows && g.board.act>1 && g.board.act<last/rows
 // Who waits in the room of a boss
-const bossOf = (g, n) => uninvited(g,n) ? 'zero' : n.nemesis && g.nemesis ? g.nemesis.id : n.boss
+const bossOf = (g, n) => (g.board.act-1)*rows+n.row===last ? 'shadow' : uninvited(g,n) ? 'zero' : n.nemesis && g.nemesis ? g.nemesis.id : n.boss
 
 // The part of the map you can see: from the bosses you have just passed to the next ones, and not further
 function sight(board) {
@@ -6300,7 +7028,7 @@ function board(w, h, tall) {
 Object.assign($out,{board})
 })
 define('phase-shift/places.js',($need, $out) => {
-// The five places of a run, one for each map: a calm colour for the ground and stones of its own.
+// The five places of a run, worlds change at boss gates: a calm colour for the ground and stones of its own.
 // glow: the middle of the field · edge: around it · grid: the fine lines · map: the ground of the map
 let ink; $need('phase-shift/ink.js',m => { ink = m.ink })
 let TAU; $need('phase-shift/math.js',m => { TAU = m.TAU })
@@ -6368,7 +7096,8 @@ const places = [
   {id:'ember',de:'Glutschlucht',en:'Ember Gorge',glow:'#462c3b',edge:'#2a1a28',grid:'#ffb59a0d',map:'#35212e',stone:stones.basalt},
   {id:'reef',de:'Sternenriff',en:'Star Reef',glow:'#372a60',edge:'#191336',grid:'#dcc4ff0d',map:'#211a3e',stone:stones.shard}
 ]
-const placeOf = wave => places[Math.min(places.length,Math.max(1,Math.ceil(wave/20)))-1]
+const worldStarts = [1,11,21,36,51]
+const placeOf = wave => places[wave>60 ? Math.floor((wave-61)/10)%places.length : worldStarts.filter(w => w<=Math.max(1,wave)).length-1]
 
 // Draws a stone k: {x, y, r, turn}. turn decides which side is bright and how high it is.
 function drawStone(c, k, place) {
@@ -6392,10 +7121,11 @@ function drawStone(c, k, place) {
   draw(fill => { c.fillStyle = fill; c.fill(); c.stroke() })
 }
 
-Object.assign($out,{places,placeOf,drawStone})
+Object.assign($out,{places,worldStarts,placeOf,drawStone})
 })
 define('phase-shift/map-view.js',($need, $out) => {
 // The map you choose your way on. What is on it comes from map.js.
+let lastWave,prismWave; $need('phase-shift/campaign.js',m => { lastWave = m.lastWave; prismWave = m.prismWave })
 let board; $need('phase-shift/board.js',m => { board = m.board })
 let figure; $need('phase-shift/figures.js',m => { figure = m.figure })
 let kinds; $need('phase-shift/foes.js',m => { kinds = m.kinds })
@@ -6433,13 +7163,14 @@ function chart(root, g, {t, number, sound, done}) {
   const of = n => strange(n) ? {icon:'ask',name:t('Unbekannt','Unknown')} : n.boss ? {icon:'skull',name:(hunted(n) ? t('Erzfeind: ','Nemesis: ') : 'Boss: ')+t(kinds[bossOf(g,n)].de,kinds[bossOf(g,n)].en)} : {icon:wayOf[n.kind].icon,name:t(wayOf[n.kind].de,wayOf[n.kind].en)}
   function facts(n) {
     if (strange(n)) return {list:[],text:t('Dieser Ort war vorher nicht da.','This place was not here before.')}
-    if (hunted(n)) return {list:[],text:t('Stärker als beim letzten Mal. ','Stronger than last time. ')+(n.row===rows ? t('Der Sieg bringt 30 Kerne.','Victory brings 30 cores.') : t('Der Sieg bringt 12 Kerne und eins von drei prismatischen Items.','Victory brings 12 cores and one of three prismatic items.'))}
+    if (hunted(n)) return {list:[],text:t('Stärker als beim letzten Mal. ','Stronger than last time. ')+(prismWave((all.act-1)*rows+n.row) ? t('Der Sieg bringt 30 Kerne.','Victory brings 30 cores.') : t('Der Sieg bringt 12 Kerne und eins von drei prismatischen Items.','Victory brings 12 cores and one of three prismatic items.'))}
     const w = wayOf[n.kind], twist = twistOf[n.twist]
-    return {twist,list:[...w ? changes(w.m,t) : [],...twist ? changes(twist.m,t) : []],text:twist ? t(twist.text.de,twist.text.en) : w ? t(w.text.de,w.text.en) : t('Danach kommt der Shop.','The shop comes next.')}
+    return {twist,list:[...w ? changes(w.m,t) : [],...twist ? changes(twist.m,t) : []],text:twist ? t(twist.text.de,twist.text.en) : w ? t(w.text.de,w.text.en) : wave===lastWave ? t('Finale · Danach kannst du endlos weiterspielen.','Finale · Unlock endless play.') : t('Danach kommt der Shop.','The shop comes next.')}
   }
-  const place = placeOf(all.act*rows)
+  const wave = (all.act-1)*rows+view.to, place = placeOf(wave)
+  root.dataset.place = place.id
   root.innerHTML = `<div class="phase-scene phase-chart" style="--glow:${place.glow};--edge:${place.edge}">
-    <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t(place.de,place.en)}<small>${t('Karte','Map')} ${all.act} ${t('von','of')} 5</small></h2><div class="phase-have"><span><b>${number(g.hero.hp)}</b> ${t('von','of')} ${number(g.hero.max)} Health</span><b>${number(g.purse)} ${t('Punkte','points')}</b><b class="phase-cores">${number(g.cores)} ${t('Kerne','cores')}</b></div></header>
+    <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t(place.de,place.en)}<small>${g.endless ? t('Endlos','Endless') : t('Karte','Map')+' '+all.act+' '+t('von','of')+' '+lastWave/rows} · ${t('Welle','Wave')} ${wave-4}–${wave}</small></h2><div class="phase-have"><span><b>${number(g.hero.hp)}</b> ${t('von','of')} ${number(g.hero.max)} Health</span><b>${number(g.purse)} ${t('Punkte','points')}</b><b class="phase-cores">${number(g.cores)} ${t('Kerne','cores')}</b></div></header>
     <div class="phase-road"><div class="phase-plan"></div><div class="phase-dark"></div></div>
     <footer class="phase-lower"><section class="phase-answer" role="status"></section><button data-do="enter" class="phase-go" hidden>${t('Betreten','Enter')}</button></footer></div>`
   const find = s => root.querySelector(s), road = find('.phase-road'), plan = find('.phase-plan'), words = find('.phase-answer'), go = find('.phase-go')
@@ -6621,8 +7352,8 @@ define('phase-shift/moons.js',($need, $out) => {
 let ink; $need('phase-shift/ink.js',m => { ink = m.ink })
 
 const moons = [
-  {id:'new',de:'Neumond',en:'New Moon',life:.5,hit:.4,crowd:.67,par:1.35},
-  {id:'half',de:'Halbmond',en:'Half Moon',life:.72,hit:.63,crowd:.83,par:1.15},
+  {id:'new',de:'Neumond',en:'New Moon',life:.55,hit:.52,crowd:.67,par:1.35},
+  {id:'half',de:'Halbmond',en:'Half Moon',life:.75,hit:.71,crowd:.83,par:1.15},
   {id:'full',de:'Vollmond',en:'Full Moon',life:1,hit:1,crowd:1,par:1}
 ]
 const moonOf = Object.fromEntries(moons.map(m => [m.id,m]))
@@ -6635,647 +7366,6 @@ const moonSign = id => `<svg class="phase-moon" viewBox="0 0 24 24" aria-hidden=
   ${id==='half' ? `<path d="${half}" fill="#ffe7ae"/><g fill="#e6bd6f"><circle cx="15.5" cy="8.3" r="1.6"/><circle cx="16" cy="14.4" r="1.9"/></g>` : ''}</svg>`
 
 Object.assign($out,{moons,moonOf,moonSign})
-})
-define('phase-shift/ult-icons.js',($need, $out) => {
-// The small picture of every ultimate ability. second: the other one of the same figure
-const ultPicture = (id, second) => new URL(`ults/${id}${second ? '-2' : ''}.webp`,'').href
-const ultIcon = (id, second) => `<img class="phase-ult" src="${ultPicture(id,second)}" width="224" height="224" alt="" decoding="sync" draggable="false">`
-
-Object.assign($out,{ultPicture,ultIcon})
-})
-define('phase-shift/levels.js',($need, $out) => {
-// Levels as in League: every defeated enemy brings you closer to the next one, and with every level
-// your figure itself gets stronger. So you stay alive without buying Health or Armor.
-// How much a level adds is written in heroes.js under up.
-const highest = 18
-
-// Waves that have to be done for a level. The first ones come fast, the last one around wave 87.
-const near = 1.1, far = .235
-const need = level => near*(level-1)+far*(level-1)**2
-const levelAt = waves => { let n = 1; while (n<highest && waves>=need(n+1)-1e-9) n++; return n }
-// The same without steps, for enemies that grow a little with every wave
-const between = waves => Math.min(highest,1+(Math.sqrt(near*near+4*far*waves)-near)/(2*far))
-// How far it is to the next level, from 0 to 1
-const share = waves => { const n = levelAt(waves); return n===highest ? 1 : (waves-need(n))/(need(n+1)-need(n)) }
-
-// League adds a little more with every level than with the one before
-const gained = (each, level) => each*(level-1)*(.7025+.0175*(level-1))
-// The ultimate ability comes at level 6 and gets stronger at 11 and 16. A figure whose trial you have
-// done has a stronger one for good. might: how hard it hits, haste: how much of the waiting time is left
-const ultAt = [6,11,16], mastery = 20
-const ultRank = level => ultAt.filter(n => level>=n).length
-const step = (list, rank) => list[Math.max(0,rank-1)]
-const might = (rank, mastered) => step([1,1.25,1.5],rank)*(mastered ? 1+mastery/100 : 1)
-const haste = rank => step([1,.9,.8],rank)
-
-// The life of a figure without a single item, with what its Armor holds back
-const bare = (s, up, level) => (s.hp+gained(up.hp,level))*(1+((s.ar || 0)+gained(up.ar,level))/100)
-
-Object.assign($out,{highest,need,levelAt,between,share,gained,ultAt,ultRank,might,haste,bare,mastery})
-})
-define('phase-shift/talents.js',($need, $out) => {
-// How your Q grows: at the levels in talentAt you choose one of three upgrades. The first one changes
-// the form of the Q, the second one what it does to enemies, the third one is a big one.
-//
-// row(who, step, id, name, text in both languages, {what it does})
-//   who: a figure from heroes.js, or '' for everyone
-//   cast(g, o, next, b): changes a Q. next(o) lets it happen, as often and with whatever o you like.
-//     o: {a, part, pos, round, main, shot}. main is only true for the Q itself, not for its echoes. b keeps the counters
-//   on: works like the effect of an item. land: the Q or the bite of a beetle has hit an enemy
-//   hatch(g, p) changes a beetle, bubble(g, p) a time bubble
-//   show: what else happens in the little preview, aa: attacks, flash
-let TAU,ahead,angle,clamp,dist; $need('phase-shift/math.js',m => { TAU = m.TAU; ahead = m.ahead; angle = m.angle; clamp = m.clamp; dist = m.dist })
-let slash; $need('phase-shift/heroes.js',m => { slash = m.slash })
-
-const talentAt = [3,9,14]
-const stepName = [['Form','Form'],['Wirkung','Effect'],['Meisterschaft','Mastery']]
-// What an upgrade adds on its own. It grows with your values and with the waves.
-const force = g => 20+.5*g.v.ad+.7*g.v.ap+1.4*g.wave
-const isQ = (g, kind) => kind==='q' || !!g.biting
-const part = (o, k, more) => ({...o,part:o.part*k,...more})
-// Adds something to what flies: functions are collected, wide is multiplied, everything else is replaced
-function plus(o, more) {
-  const shot = {...o.shot}
-  for (const k in more) shot[k] = typeof more[k]==='function' ? [...(shot[k] ?? []),more[k]] : k==='wide' ? (shot.wide ?? 1)*more.wide : more[k]
-  return {...o,shot}
-}
-const burst = (o, fn) => ({...o,burst:[...(o.burst ?? []),fn]})
-const here = g => ({x:g.hero.x,y:g.hero.y})
-// Where this Q starts. One that comes back later starts where you stood at the time.
-const start = (g, o) => ({x:o.shot?.x ?? g.hero.x,y:o.shot?.y ?? g.hero.y})
-const later = (g, left, run) => g.plans.push({left,run})
-// Enemies on foot are pulled to a place, bosses are too heavy
-const pull = (g, at, r, far, speed = 620) => { for (const o of g.near(at,r)) if (!o.boss && !(o.air>0)) { const a = angle(o,at), d = Math.min(far,Math.max(0,dist(o,at)-o.r-14)); if (d>4) o.dash = {x:o.x+Math.cos(a)*d,y:o.y+Math.sin(a)*d,speed,left:.3} } }
-// Something that builds up with every enemy your Q hits and is gone after a while
-const stack = (most, time, stat) => ({land:(g, o, b) => { b.n = Math.min(most,(b.n || 0)+1); b.t = g.time+time; g.dirty = true },
-  tick:(g, b) => { if (b.n && !(g.time<b.t)) { b.n = 0; g.dirty = true } },stat:(v, b) => stat(v,b.n || 0)})
-
-const list = []
-const row = (who, step, id, de, en, tde, ten, what) => list.push({id:(who ? who+'-' : '')+id,who,step,de,en,text:{de:tde,en:ten},on:{},...what})
-
-// --- For everyone ------------------------------------------------------------------------------------
-
-row('',2,'frost','Frosthauch','Breath of Frost','Q bremst Gegner 1,5 Sekunden lang um 40 %.','Q slows enemies by 40% for 1.5 seconds.',
-  {on:{land:(g, o) => g.chill(o,.4,1.5)}})
-row('',2,'mark','Zielmarke','Target Mark','Q markiert Gegner. Dein nächster Angriff auf sie löst die Marke aus und macht viel mehr Schaden.','Q marks enemies. Your next attack on them sets off the mark and deals a lot more damage.',
-  {show:'aa',on:{land:(g, o) => { o.marked = g.time+5 },hit:(g, o) => { if (!(o.marked>g.time)) return; o.marked = 0; g.spark(o.x,o.y,'#ffdc94',o.r*2.4); g.harm(o,1.15*force(g),'item') }}})
-row('',2,'chain','Kettenlicht','Chain Light','Vom ersten getroffenen Gegner springt ein Blitz auf zwei weitere.','Lightning jumps from the first enemy you hit to two others.',
-  {on:{land:(g, o, b) => { if (b.t>g.time) return; b.t = g.time+.7; g.chain(o,.5*force(g),2,210,'item',.8,g.near(o,210,o)[0]) }}})
-row('',2,'grip','Schneller Griff','Quick Grip','Jeder getroffene Gegner bringt Q 0,15 Sekunden früher zurück, höchstens 0,9 Sekunden pro Q.','Every enemy you hit brings Q back 0.15 seconds sooner, up to 0.9 seconds for each Q.',
-  {on:{land:(g, o, b) => { if (!(g.time<b.t)) { b.t = g.time+.9*g.pause('q'); b.n = 0 } if (b.n++<6) later(g,0,() => { g.hero.cd.q -= .15 }) }}})
-row('',2,'fever','Jagdfieber','Hunting Fever','Jeder getroffene Gegner gibt dir 4 Sekunden lang 8 % Attack Speed, höchstens 80 %.','Every enemy you hit gives you 8% Attack Speed for 4 seconds, up to 80%.',
-  {show:'aa',on:stack(10,4,(v, n) => { v.as += 8*n })})
-row('',2,'glow','Glut','Embers','Getroffene Gegner brennen 3 Sekunden lang und verlieren einen Teil ihrer Health.','Enemies you hit burn for 3 seconds and lose a share of their Health.',
-  {on:{land:(g, o) => g.burn(o,.012,3)}})
-row('',2,'thread','Lebensfaden','Thread of Life','Jeder getroffene Gegner heilt dich ein wenig.','Every enemy you hit heals you a little.',
-  {on:{land:(g, o, b) => { const n = Math.min(b.left ?? 3,1); b.left = (b.left ?? 3)-n; g.heal(.008*n*g.hero.max,true) },tick:(g, b, dt) => { b.left = Math.min(3,(b.left ?? 3)+2*dt) }}})
-row('',2,'brittle','Mürbe','Brittle','Getroffene Gegner nehmen 4 Sekunden lang 14 % mehr Schaden von allem.','Enemies you hit take 14% more damage from everything for 4 seconds.',
-  {on:{land:(g, o) => { o.brittle = g.time+4 },mul:(g, o) => o.brittle>g.time ? 1.14 : 1}})
-row('',2,'vein','Goldader','Gold Vein','Gegner, die kurz nach einem Q fallen, bringen 30 % mehr Punkte.','Enemies that fall shortly after a Q bring 30% more points.',
-  {on:{kill:(g, o) => { if (g.time-(o.landed ?? -9)<1.5) g.gain(.3*40*Math.min(9,o.units || 1)*g.tempo()) }}})
-row('',2,'ward','Schutzfaden','Thread of Safety','Trifft dein Q, bekommst du 2 Sekunden lang einen kleinen Schild.','When your Q hits you get a small shield for 2 seconds.',
-  {on:{land:(g, o, b) => { if (b.t>g.time) return; b.t = g.time+1.2; g.guard(.05*g.hero.max,2) }}})
-
-row('',3,'echo','Nachhall','Reverberation','Jedes zweite Q kommt gleich noch einmal, mit 75 % des Schadens.','Every second Q comes again right away, with 75% of the damage.',
-  {cast:(g, o, next, b) => { next(o); if (o.main && !(b.n = ((b.n || 0)+1)%2)) later(g,.3,() => next(part(o,.75,{main:false}))) }})
-row('',3,'charge','Zweite Ladung','Second Charge','Nach jedem zweiten Q ist das nächste fast sofort bereit.','After every second Q the next one is ready almost at once.',
-  {on:{cast:(g, b, key) => { if (key==='q' && (b.on = !b.on)) g.hero.cd.q *= .3 }}})
-row('',3,'end','Schlussstrich','Final Line','Q besiegt Gegner unter 12 % Health sofort. Nur Bosse nicht.','Q defeats enemies below 12% Health at once. Only bosses withstand it.',
-  {on:{land:(g, o) => { if (!o.boss && o.hp>0 && o.hp<.12*o.max) { g.spark(o.x,o.y,'#ffffff',o.r*2.6); g.harm(o,(o.hp+o.shield)*30,'item') } }}})
-row('',3,'hunt','Großwildjagd','Big Game Hunt','Q trifft Bosse und Elite-Gegner 40 % härter.','Q hits bosses and elite enemies 40% harder.',
-  {on:{mul:(g, o, b, kind) => isQ(g,kind) && (o.boss || o.elite) ? 1.4 : 1}})
-row('',3,'flow','Fließender Schritt','Flowing Step','Nach jedem Flash ist Q sofort bereit, und dieses Q trifft 60 % härter.','After every Flash Q is ready at once, and that Q hits 60% harder.',
-  {show:'flash',on:{flash:(g, b) => { g.hero.cd.q = 0; b.on = true }},cast:(g, o, next, b) => { const k = b.on && o.main ? 1.6 : 1; if (o.main) b.on = false; next(part(o,k)) }})
-row('',3,'harvest','Seelenernte','Soul Harvest','Jeder Kill kurz nach einem Q macht Q für den ganzen Lauf 0,3 % stärker, höchstens 60 %.','Every kill shortly after a Q makes Q 0.3% stronger for the whole run, up to 60%.',
-  {on:{kill:(g, o, b) => { if (g.time-(o.landed ?? -9)<1.5) b.n = Math.min(200,(b.n || 0)+1) },mul:(g, o, b, kind) => isQ(g,kind) ? 1+.003*(b.n || 0) : 1}})
-
-// --- Phase Hunter: a beam through everyone -------------------------------------------------------------
-
-const hunter = (...a) => row('hunter',...a)
-hunter(1,'twin','Zwillingsstrahl','Twin Beam','Zwei Strahlen fliegen nebeneinander. Jeder macht 65 % des Schadens.','Two beams fly side by side. Each deals 65% of the damage.',
-  {cast:(g, o, next) => { for (const s of [-1,1]) next(part(plus(o,{side:15*s}),.65)) }})
-hunter(1,'splinter','Splitterstrahl','Splinter Beam','Beim ersten Treffer spalten sich zwei Splitter ab und fliegen zur Seite.','At its first hit two splinters break off and fly to the sides.',
-  {cast:(g, o, next) => next(plus(o,{touch:(x, b) => { if (b.split) return; b.split = true; for (const s of [-.75,.75]) g.shoot(b.a+s,{part:.55*b.part,x:x.x,y:x.y,r:b.r*.75,met:new Set([x]),left:.36}) }}))})
-hunter(1,'bounce','Querschläger','Ricochet','Der Strahl fliegt weiter und prallt zweimal vom Rand ab.','The beam flies farther and bounces off the edge twice.',
-  {cast:(g, o, next) => next(plus(o,{bounce:2,left:1.25}))})
-hunter(1,'lens','Fernlinse','Far Lens','Je weiter der Strahl schon geflogen ist, desto härter trifft er, bis zu doppelt so hart.','The farther the beam has flown the harder it hits, up to twice as hard.',
-  {cast:(g, o, next) => next(plus(o,{far:1}))})
-hunter(1,'tide','Breitwelle','Broad Wave','Statt eines Strahls rollt eine breite Welle los. Sie ist langsamer und bremst Gegner um 30 %.','A broad wave rolls out instead of a beam. It is slower and slows enemies by 30%.',
-  {cast:(g, o, next) => next(plus(o,{wide:3,speed:540,left:1.5,look:'wave',touch:x => g.chill(x,.3,1.2)}))})
-hunter(2,'trail','Brandspur','Burning Trail','Der Weg des Strahls brennt zwei Sekunden lang nach.','The path of the beam keeps burning for two seconds.',
-  {cast:(g, o, next) => { next(o); const p = start(g,o), q = g.ahead(p,o.a,760); let wait = .2
-    g.pets.push({kind:'trail',c:'#ffb36b',...p,tx:q.x,ty:q.y,r:15,left:2.2,tick:(g, p, dt) => { if ((wait -= dt)>0) return; wait = .4; for (const x of g.along(p,{x:p.tx,y:p.ty},p.r)) g.harm(x,.14*force(g)*o.part,'item') }}) }})
-hunter(2,'pierce','Durchschlag','Punch Through','Mit jedem Gegner, durch den der Strahl fliegt, wird er 35 % stärker.','With every enemy the beam flies through it gets 35% stronger.',
-  {cast:(g, o, next) => next(plus(o,{touch:(x, b) => { b.full ??= b.part; b.part = Math.min(b.part*1.35,b.full*3) }}))})
-hunter(2,'follow','Nachschuss','Follow-up Shot','Trifft dein Q, ist dein nächster Angriff sicher ein Crit und trifft doppelt so hart.','When your Q hits, your next attack is a certain crit and hits twice as hard.',
-  {show:'aa',on:{land:(g, o, b) => { g.hero.sure = b.on = true },strong:(g, o, b) => { const k = b.on ? 2 : 1; b.on = false; return k }}})
-hunter(3,'cross','Kreuzfeuer','Crossfire','Q schießt auch nach hinten und zu beiden Seiten, mit 55 % des Schadens.','Q also fires backwards and to both sides, with 55% of the damage.',
-  {cast:(g, o, next) => { next(o); for (const k of [.25,.5,.75]) next(part(o,.55,{a:o.a+k*TAU,main:false})) }})
-hunter(3,'nova','Supernova','Supernova','Am ersten Gegner, den er trifft, explodiert der Strahl und fliegt dann weiter.','At the first enemy it hits the beam explodes and then flies on.',
-  {cast:(g, o, next) => next(plus(o,{touch:(x, b) => { if (b.blown) return; b.blown = true; g.say('boom'); g.blast(x.x,x.y,125,.36*g.qDamage()*b.part,'q','#a9fff0') }}))})
-hunter(3,'storm','Kleiner Sturm','Little Storm','Trifft ein Q zwei Gegner, jagen drei weitere Strahlen auf die nächsten Gegner los.','When one Q hits two enemies, three more beams rush at the closest enemies.',
-  {cast:(g, o, next) => next(plus(o,{touch:() => { if ((o.round.hits = (o.round.hits || 0)+1)!==2) return
-    g.near(g.hero,760).slice(0,3).forEach((x, i) => later(g,.08+i*.09,() => g.shoot(angle(g.hero,x),{part:.6*o.part,r:.8*g.by('q','wide')}))) }}))})
-
-// --- Bulwark: a stomp around you --------------------------------------------------------------------------
-
-const bulwark = (...a) => row('bulwark',...a)
-bulwark(1,'wave','Erdwelle','Earth Wave','Der Stampfer schickt eine Welle nach vorn, die durch alle Gegner rollt.','The stomp sends a wave forward that rolls through all enemies.',
-  {cast:(g, o, next) => { next(o); g.shoot(o.a,{part:1.05*o.part,r:34,speed:560,left:.85,c:'#aebcf5',look:'wave'}) }})
-bulwark(1,'leap','Sprungstampfer','Leaping Stomp','Du springst erst in Richtung der Maus und stampfst dann. In der Luft trifft dich nichts.','You leap towards the mouse first and stomp then. Nothing hits you in the air.',
-  {cast:(g, o, next) => { if (!o.main) return next(o); const h = g.hero, far = clamp(dist(h,o.pos),30,190); h.dash = {a:o.a,speed:far/.2,left:.2}; h.safe = Math.max(h.safe,.26); g.goal = null; later(g,.2,() => next(part(o,1.3))) }})
-bulwark(1,'quake','Nachbeben','Aftershock','Eine halbe Sekunde später bebt derselbe Ort noch einmal, etwas größer.','Half a second later the same place quakes once more, a little larger.',
-  {cast:(g, o, next) => { next(o); const at = o.at ?? here(g); later(g,.5,() => next(part(o,.55,{at,size:1.2*(o.size ?? 1),again:true}))) }})
-bulwark(1,'tow','Sog','Undertow','Kurz vor dem Stampfer zieht es alle Gegner in der Nähe zu dir.','Just before the stomp all enemies nearby are pulled to you.',
-  {cast:(g, o, next) => { pull(g,g.hero,1.8*g.by('q','size'),150); g.spark(g.hero.x,g.hero.y,'#aebcf5',1.8*g.by('q','size'),.24,'mark'); later(g,.2,() => next(o)) }})
-bulwark(1,'shards','Steinkranz','Ring of Stones','Neun Felsbrocken fliegen in alle Richtungen davon.','Nine lumps of rock fly off in all directions.',
-  {cast:(g, o, next) => { next(o); for (let i = 0; i<9; i++) g.shoot(o.a+i/9*TAU,{part:.55*o.part,r:8,speed:720,left:.5,c:'#b9b2d8'}) }})
-bulwark(2,'daze','Erschütterung','Concussion','Getroffene Gegner sind kurz betäubt. Bosse werden nur langsamer.','Enemies you hit are stunned for a moment. Bosses only get slower.',
-  {on:{land:(g, o) => { if (o.dazed>g.time) return; o.dazed = g.time+2.5; g.stun(o,.75) }}})
-bulwark(2,'spikes','Stachelschild','Spiked Shield','Wirst du getroffen, solange dein Schild hält, schlägt es auf alle in der Nähe zurück.','When you are hit while your shield holds, it strikes back at everyone nearby.',
-  {on:{hurt:(g, n, b) => { if (g.hero.guard>0 && !(b.t>g.time)) { b.t = g.time+.4; later(g,0,() => g.blast(g.hero.x,g.hero.y,150,1.1*force(g),'item','#d9ecff')) } return n }}})
-bulwark(2,'iron','Eisenhaut','Iron Skin','Jeder getroffene Gegner gibt dir 5 Sekunden lang 5 Armor, höchstens 60.','Every enemy you hit gives you 5 Armor for 5 seconds, up to 60.',
-  {on:stack(12,5,(v, n) => { v.ar += 5*n })})
-bulwark(3,'shatter','Schildbruch','Shield Burst','Endet dein Schild oder bricht er, platzt er und verletzt alle um dich.','When your shield ends or breaks it bursts and hurts everyone around you.',
-  {on:{tick:(g, b) => { const h = g.hero; if (h.guard>0) { b.most = Math.max(b.most || 0,h.guard); return } if (!b.most) return; const n = 1.1*force(g)+.5*b.most; b.most = 0; g.say('boom'); g.blast(h.x,h.y,175,n,'item','#d9ecff') }}})
-bulwark(3,'colossus','Koloss','Colossus','Q trifft 80 % härter und viel weiter, braucht aber 25 % länger.','Q hits 80% harder and much farther, but takes 25% longer.',
-  {cast:(g, o, next) => next(part(o,1.8,{size:1.35*(o.size ?? 1)})),on:{cast:(g, b, key) => { if (key==='q') g.hero.cd.q *= 1.25 }}})
-bulwark(3,'stampede','Stampede','Stampede','Nach jedem Q stampfst du 3 Sekunden lang bei jedem Schritt weiter.','After every Q you keep stomping with every step for 3 seconds.',
-  {show:'walk',on:{cast:(g, b, key) => { if (key==='q') { b.left = 3; b.way = 60 } },tick:(g, b, dt) => { b.left = Math.max(0,(b.left || 0)-dt) },
-    walk:(g, b, gone) => { if (b.left>0 && (b.way += gone)>85) { b.way = 0; g.kit.q(g,{a:0,part:.3,size:.72,again:true,round:{}}) } }}})
-
-// --- Rune Weaver: an orb that bursts --------------------------------------------------------------------------
-
-const weaver = (...a) => row('weaver',...a), rune = '#cf9bff'
-weaver(1,'triple','Dreifachrune','Triple Rune','Drei Kugeln fliegen auseinander. Jede macht 60 % des Schadens.','Three orbs fly apart. Each deals 60% of the damage.',
-  {cast:(g, o, next) => { for (const k of [0,-.27,.27]) next(part(o,.6,{a:o.a+k,again:o.again || !!k})) }})
-weaver(1,'ghost','Geisterkugel','Ghost Orb','Die Kugel fliegt durch alle Gegner hindurch und platzt an jedem mit 75 % des Schadens.','The orb flies through all enemies and bursts at each with 75% of the damage.',
-  {cast:(g, o, next) => next(part(plus(o,{single:false}),.75))})
-weaver(1,'trap','Runenfalle','Rune Trap','Wo die Kugel platzt, bleibt eine Rune liegen. Sie platzt, sobald ein Gegner darauf tritt.','Where the orb bursts a rune stays behind. It bursts as soon as an enemy steps on it.',
-  {cast:(g, o, next) => next(burst(o,(at, r, n) => { if (g.pets.filter(p => p.kind==='rune').length>7) return
-    let arm = .55
-    g.pets.push({kind:'rune',c:rune,x:at.x,y:at.y,r:.7*r,left:5,tick:(g, p, dt) => { if ((arm -= dt)<=0 && g.near(p,.45*p.r).length) p.left = 0 },end:(g, p) => g.blast(p.x,p.y,1.15*r,.75*n*g.qDamage(),'q',rune)}) }))})
-weaver(1,'seeker','Suchkugel','Seeking Orb','Die Kugel fliegt weiter und lenkt von selbst zum nächsten Gegner. Sie trifft 35 % härter.','The orb flies farther and steers to the closest enemy on its own. It hits 35% harder.',
-  {cast:(g, o, next) => next(part(plus(o,{seek:7,left:1.5,speed:720}),1.35))})
-weaver(1,'heavy','Schwere Kugel','Heavy Orb','Die Kugel ist langsam, platzt aber riesig und zieht alle zur Mitte.','The orb is slow, but it bursts in a huge circle and pulls everyone to the middle.',
-  {cast:(g, o, next) => next(burst({...plus(o,{speed:600,left:1.4,wide:1.5}),size:1.55*(o.size ?? 1)},(at, r) => pull(g,at,1.2*r,90)))})
-weaver(2,'flow','Runenfluss','Rune Flow','Trifft eine Kugel mindestens drei Gegner, ist Q 40 % früher wieder bereit.','When an orb hits at least three enemies, Q is ready again 40% sooner.',
-  {cast:(g, o, next) => next(burst(o,(at, r, n, strong, all) => { if (all.size>2 && !o.round.flown) { o.round.flown = true; g.hero.cd.q *= .6 } }))})
-weaver(2,'hex','Fluchmal','Hex','Getroffene Gegner explodieren, wenn sie in den nächsten 3 Sekunden fallen.','Enemies you hit explode when they fall within the next 3 seconds.',
-  {on:{land:(g, o) => { o.hex = g.time+3 },kill:(g, o) => { if (o.hex>g.time || o.landed===g.time) later(g,.06,() => g.blast(o.x,o.y,84,.9*force(g),'item',rune)) }}})
-weaver(2,'word','Machtwort','Word of Power','Jeder getroffene Gegner gibt dir bis zum Ende der Welle 2 Ability Power, höchstens 80.','Every enemy you hit gives you 2 Ability Power until the wave ends, up to 80.',
-  {on:{land:(g, o, b) => { if ((b.n || 0)<40) { b.n = (b.n || 0)+1; g.dirty = true } },wave:(g, b) => { b.n = 0; g.dirty = true },stat:(v, b) => { v.ap += 2*(b.n || 0) }}})
-weaver(3,'third','Dritter Schlag','Third Stroke','Schon jedes dritte Q ist stark, und dann dreimal so stark statt doppelt.','Every third Q is already a strong one, and three times as strong instead of twice.',{})
-weaver(3,'rain','Runenregen','Rune Rain','Deine starken Kugeln lassen sechs Runen vom Himmel regnen.','Your strong orbs make six runes rain from the sky.',
-  {cast:(g, o, next) => next(burst(o,(at, r, n, strong) => { if (strong) for (let i = 0; i<6; i++) { const p = i ? g.point(at.x+Math.cos(i*1.26)*95,at.y+Math.sin(i*1.26)*95) : {x:at.x,y:at.y}; later(g,.18+i*.1,() => { g.spark(p.x,p.y,rune,58,.3,'star'); g.blast(p.x,p.y,62,.32*n*g.qDamage(),'q',rune) }) } }))})
-weaver(3,'fission','Zellteilung','Fission','Beim Platzen fliegen fünf kleine Kugeln weiter.','When it bursts five small orbs fly on.',
-  {cast:(g, o, next) => next(burst(o,(at, r, n, strong, all) => { for (let i = 0; i<5; i++) g.shoot(o.a+i/5*TAU,{part:.45*n,single:true,x:at.x,y:at.y,r:6,c:rune,speed:720,left:.4,met:new Set(at.id ? [at] : [])}) }))})
-
-// --- Blade Dancer: a dash through everyone ------------------------------------------------------------------------
-
-const dancer = (...a) => row('dancer',...a)
-const goal = (g, o) => g.ahead(g.hero,o.a,g.by('q','far')*(o.far ?? (g.has('dancer-long') ? 1.4 : 1)),g.hero.r)
-dancer(1,'double','Doppelsprung','Double Dash','Nach einem Q kannst du gleich noch einmal springen. Jeder Sprung macht 85 % des Schadens.','After a Q you can dash once more right away. Each dash deals 85% of the damage.',
-  {show:'again',cast:(g, o, next) => next(part(o,.85)),on:{cast:(g, b, key) => { if (key!=='q') return; const h = g.hero
-    if (b.left>0) { h.cd.q = Math.max(.2,b.rest-1.2+b.left); b.left = 0 } else { b.rest = h.cd.q; b.left = 1.2; h.cd.q = .24 } },
-    tick:(g, b, dt) => { if (b.left>0 && (b.left -= dt)<=0) g.hero.cd.q = Math.max(g.hero.cd.q,b.rest-1.2) }}})
-dancer(1,'whirl','Wirbelschritt','Whirling Step','Am Ende drehst du dich und triffst alles um dich herum.','At the end you spin and hit everything around you.',
-  {cast:(g, o, next) => { next(o); if (o.main) later(g,.21,() => { g.say('q'); g.blast(g.hero.x,g.hero.y,96,.6*o.part*g.qDamage(),'q','#ffc2cf') }) }})
-dancer(1,'fan','Klingenfächer','Fan of Blades','Beim Absprung fliegen fünf Klingen nach vorn.','As you take off five blades fly ahead.',
-  {cast:(g, o, next) => { for (let i = -2; i<3; i++) g.shoot(o.a+i*.2,{part:.28*o.part,r:6,speed:860,left:.5,c:'#ffc2cf'}); next(o) }})
-dancer(1,'shadow','Schattenklinge','Shadow Blade','Ein Schatten wiederholt deinen Schnitt kurz darauf mit 75 % des Schadens.','A shadow repeats your cut a moment later with 75% of the damage.',
-  {cast:(g, o, next) => { const from = here(g), to = goal(g,o); next(o); later(g,.5,() => { g.say('hit'); slash(g,from,to,.75*o.part,o.round,o.wide,'#c9a2ff') }) }})
-dancer(1,'long','Weiter Schnitt','Long Cut','Du springst 40 % weiter, und der Schnitt ist viel breiter.','You dash 40% farther, and the cut is much wider.',
-  {cast:(g, o, next) => next(part(o,1.15,{far:1.4,wide:56}))})
-dancer(2,'bleed','Blutung','Bleeding','Getroffene Gegner bluten zwei Sekunden lang nach.','Enemies you cut keep bleeding for two seconds.',
-  {on:{land:(g, o) => { if (o.bled>g.time) return; o.bled = g.time+2; for (let i = 1; i<6; i++) g.plans.push({o,left:.4*i,run:() => g.harm(o,.18*force(g),'item')}) }}})
-dancer(2,'rhythm','Im Takt','In Rhythm','Nach jedem Q sind deine nächsten zwei Angriffe schneller und treffen 60 % härter.','After every Q your next two attacks are faster and hit 60% harder.',
-  {show:'aa',on:{cast:(g, b, key) => { if (key==='q') { b.n = 2; g.hero.cd.aa = 0 } },shot:(g, o, b) => { if (b.n>0) { b.n--; b.hot = (b.hot || 0)+1; g.hero.cd.aa *= .4 } },strong:(g, o, b) => b.hot>0 ? (b.hot--,1.6) : 1}})
-dancer(2,'wind','Rückenwind','Tailwind','Jeder getroffene Gegner macht dich 4 Sekunden lang 5 % schneller, höchstens 40 %. Das macht auch Q stärker.','Every enemy you cut makes you 5% faster for 4 seconds, up to 40%. That makes Q stronger as well.',
-  {on:stack(8,4,(v, n) => { v.ms += 5*n })})
-dancer(3,'reset','Kein Halten','No Stopping','Besiegt dein Q einen Gegner, ist es sofort wieder bereit.','When your Q defeats an enemy it is ready again at once.',
-  {on:{kill:(g, o, b) => { if (g.time-(o.landed ?? -9)>.45 || b.t>g.time) return; b.t = g.time+.5; later(g,.02,() => { g.hero.cd.q = Math.min(g.hero.cd.q,.2) }) }}})
-dancer(3,'mirror','Spiegeltanz','Mirror Dance','Am Ziel ziehen zwei Spiegelbilder ein Kreuz aus Schnitten.','Where you land two reflections cut a cross.',
-  {cast:(g, o, next) => { const end = goal(g,o); next(o); later(g,.21,() => { const to = o.main ? here(g) : end; for (const s of [-1,1]) slash(g,ahead(to,o.a+s*.8,-120),ahead(to,o.a+s*.8,120),.5*o.part,o.round,30,'#ffd0da') }) }})
-dancer(3,'death','Hauch des Todes','Breath of Death','Je weniger Health ein Gegner hat, desto härter trifft Q, bis zu doppelt so hart.','The less Health an enemy has the harder Q hits, up to twice as hard.',
-  {on:{mul:(g, o, b, kind) => isQ(g,kind) ? 2-Math.max(0,o.hp)/o.max : 1}})
-
-// --- Swarm Caller: beetles --------------------------------------------------------------------------------------------
-
-const swarm = (...a) => row('swarm',...a)
-swarm(1,'stag','Hirschkäfer','Stag Beetles','Halb so viele Käfer, aber sie sind groß und beißen mehr als doppelt so hart.','Half as many beetles, but they are large and bite more than twice as hard.',
-  {cast:(g, o, next) => next({...o,many:.5}),hatch:(g, p) => { p.k *= 2.3; p.big = 1.7 }})
-swarm(1,'brood','Große Brut','Large Brood','Drei Käfer mehr. Jeder beißt etwas schwächer.','Three more beetles. Each bites a little weaker.',
-  {cast:(g, o, next) => next({...o,more:3}),hatch:(g, p) => { p.k *= .8; p.big = .85 }})
-swarm(1,'fireflies','Glühwürmchen','Fireflies','Deine Käfer schießen aus der Ferne, statt zu beißen.','Your beetles shoot from afar instead of biting.',
-  {hatch:(g, p) => { p.shoots = true; p.k *= 1.15; p.c = '#e9ff9a' }})
-swarm(1,'leapers','Sprungkäfer','Leaping Beetles','Deine Käfer springen Gegner an. Der erste Biss ist viel stärker und trifft auch alle daneben.','Your beetles leap at enemies. The first bite is much stronger and also hits everyone beside them.',
-  {hatch:(g, p) => { p.leaps = true }})
-swarm(1,'shell','Panzerkäfer','Armoured Beetles','Jeder Käfer fängt einen Schuss ab und beißt 20 % härter.','Every beetle catches one shot and bites 20% harder.',
-  {hatch:(g, p) => { p.shell = true; p.k *= 1.2 }})
-swarm(2,'acid','Säure','Acid','Jeder Biss frisst sich durch die Armor von Gegnern, bis die Hälfte weg ist.','Every bite eats through the Armor of enemies until half of it is gone.',
-  {on:{land:(g, o) => { o.rust = Math.max(o.rust || 0,Math.min(.5,(o.rust || 0)+.09)) }}})
-swarm(2,'eggs','Eiablage','Egg Laying','Aus der Hälfte der Gegner, die ein Käfer besiegt, schlüpft ein neuer.','Half of the enemies a beetle defeats hatch a new one.',
-  {on:{kill:(g, o) => { if (g.biting && g.chance(.5)) g.bug(o.x,o.y,1,6,true) }}})
-swarm(2,'tough','Zähe Käfer','Tough Beetles','Deine Käfer leben 2,5 Sekunden länger.','Your beetles live 2.5 seconds longer.',
-  {hatch:(g, p) => { p.left += 2.5 }})
-swarm(3,'pop','Platzkäfer','Bursting Beetles','Am Ende seines Lebens platzt jeder Käfer.','At the end of its life every beetle bursts.',
-  {hatch:(g, p) => { p.end = (g, p) => g.blast(p.x,p.y,66,1.1*force(g)*Math.min(2,p.k),'item','#b4e08c') }})
-swarm(3,'frenzy','Raserei','Frenzy','Mit jedem lebenden Käfer beißen alle 5 % härter.','With every living beetle all of them bite 5% harder.',
-  {on:{mul:g => g.biting ? 1+.05*g.pets.filter(p => p.kind==='bug').length : 1}})
-swarm(3,'princess','Kleine Königin','Little Queen','Mit jedem Q schlüpft auch eine kleine Königin, die dreimal so hart beißt. Höchstens zwei leben zugleich.','Every Q also hatches a little queen that bites three times as hard. At most two live at once.',
-  {cast:(g, o, next) => { next(o); if (!o.main || g.pets.filter(p => p.queen).length>1) return; const at = ahead(g.hero,o.a,40), p = g.bug(at.x,at.y,3,9,true); if (p) { p.queen = true; p.big = 2.3 } }})
-
-// --- Time Walker: a beam with a time bubble at its end ------------------------------------------------------------------------
-
-const time = (...a) => row('time',...a), hour = '#d9b8ff'
-time(1,'road','Zeitstraße','Time Road','Der Strahl lässt auf seinem Weg zwei kleinere Zeitblasen zurück und trifft 20 % härter.','The beam leaves two smaller time bubbles along its way and hits 20% harder.',
-  {cast:(g, o, next) => { const from = start(g,o); next(part(plus(o,{over:b => { if (o.main) for (const k of [.36,.68]) g.bubble({x:from.x+(b.x-from.x)*k,y:from.y+(b.y-from.y)*k},.62) }}),1.2)) }})
-time(1,'rewind','Rückspulen','Rewind','Am Ende dreht der Strahl um und trifft auf dem Rückweg noch einmal.','At its end the beam turns around and hits again on its way back.',
-  {cast:(g, o, next) => next(plus(o,{back:.8,turnAt:.02}))})
-time(1,'still','Stillstand','Standstill','Wo die Zeitblase entsteht, stehen alle Gegner kurz still. Bosse werden nur langsamer.','Where the time bubble appears all enemies stand still for a moment. Bosses only get slower.',
-  {bubble:(g, p) => { for (const o of g.near(p,p.r)) g.stun(o,1) }})
-time(1,'aim','Zeitsprung','Time Skip','Der Strahl endet genau dort, wo deine Maus ist. Er trifft 40 % härter, und die Zeitblase ist 35 % größer.','The beam ends exactly where your mouse is. It hits 40% harder, and the time bubble is 35% larger.',
-  {cast:(g, o, next) => next(part(plus(o,{left:clamp(dist(start(g,o),o.pos)/1030,.07,.75)}),1.4,{size:1.35*(o.size ?? 1)}))})
-time(1,'scissors','Zeitschere','Time Scissors','Zwei Strahlen kreuzen sich dort, wo du hinzielst, jeder mit eigener Zeitblase. Jeder macht 80 % des Schadens.','Two beams cross where you aim, each with a time bubble of its own. Each deals 80% of the damage.',
-  {cast:(g, o, next) => { const far = clamp(dist(start(g,o),o.pos),90,210); for (const s of [-1,1]) next(part(plus(o,{side:-s*far*Math.sin(.24)}),.8,{a:o.a+s*.24,size:.85*(o.size ?? 1)})) }})
-time(2,'decay','Zerfall','Decay','Zeitblasen verletzen alle, die darin stehen.','Time bubbles hurt everyone who stands in them.',
-  {bubble:(g, p) => { let wait = .2; p.tick = (g, p, dt) => { if ((wait -= dt)>0) return; wait = .4; for (const o of g.near(p,p.r)) g.harm(o,.28*force(g),'item') } }})
-time(2,'thief','Zeitdieb','Time Thief','Jeder getroffene Gegner bringt Flash und deine Items 0,3 Sekunden früher zurück.','Every enemy you hit brings Flash and your items back 0.3 seconds sooner.',
-  {on:{land:g => { for (const k of ['d',...g.tools()]) g.hero.cd[k] -= .3 }}})
-time(2,'age','Alterung','Ageing','Gegner in Zeitblasen nehmen 22 % mehr Schaden.','Enemies in time bubbles take 22% more damage.',
-  {on:{mul:(g, o) => g.pets.some(p => p.kind==='slow' && dist(p,o)<p.r) ? 1.22 : 1}})
-time(3,'own','Eigenzeit','Time of Your Own','In deinen Zeitblasen läufst du 30 % schneller und greifst 50 % schneller an.','Inside your time bubbles you walk 30% faster and attack 50% faster.',
-  {on:{tick:(g, b) => { const on = g.pets.some(p => p.kind==='slow' && dist(p,g.hero)<p.r+g.hero.r); if (on!==!!b.on) { b.on = on; g.dirty = true } },stat:(v, b) => { if (b.on) { v.ms += 30; v.as += 50 } }}})
-time(3,'collapse','Kollaps','Collapse','Am Ende fällt jede Zeitblase in sich zusammen, zieht alle zur Mitte und trifft sie hart.','At its end every time bubble collapses, pulls everyone to the middle and hits them hard.',
-  {bubble:(g, p) => { p.end = (g, p) => { pull(g,p,p.r,60); g.say('boom'); g.blast(p.x,p.y,1.1*p.r,1.4*g.qDamage(),'q',hour) } }})
-time(3,'deja','Déjà-vu','Déjà Vu','Eineinhalb Sekunden später passiert dein Q an derselben Stelle noch einmal, mit 80 % des Schadens.','One and a half seconds later your Q happens again at the same place, with 80% of the damage.',
-  {cast:(g, o, next) => { const at = here(g); next(o); if (o.main) later(g,1.5,() => next(part(plus(o,at),.8))) }})
-
-const talents = list
-const talentOf = Object.fromEntries(list.map(i => [i.id,i]))
-
-// --- Choosing ---------------------------------------------------------------------------------------------------------------
-
-// Three to choose from, if your level allows a new one. At least one belongs to your figure alone.
-function offer(g) {
-  const step = g.talents.length
-  if (step>=talentAt.length || g.hero.level<talentAt[step]) return false
-  if (g.offer) return true
-  const open = list.filter(i => i.step===step+1 && (!i.who || i.who===g.kit.id)), out = []
-  const draw = from => { const i = g.pick(from.filter(i => !out.includes(i))); out.push(i) }
-  draw(open.filter(i => i.who))
-  while (out.length<3) draw(open)
-  g.offer = out.map(i => i.id).sort(() => g.random()-.5)
-  return true
-}
-
-Object.assign($out,{talentAt,stepName,talents,talentOf,offer})
-})
-define('phase-shift/scales.js',($need, $out) => {
-// What the Q and the ultimate ability of a figure grow with. The game counts with it and the shop shows it.
-let ultIcon; $need('phase-shift/ult-icons.js',m => { ultIcon = m.ultIcon })
-let mastery,ultAt; $need('phase-shift/levels.js',m => { mastery = m.mastery; ultAt = m.ultAt })
-let talentOf; $need('phase-shift/talents.js',m => { talentOf = m.talentOf })
-let names,rises; $need('phase-shift/view.js',m => { names = m.names; rises = m.rises })
-
-// grow(name in German, in English, number to start with, by, more)
-// by: value: .75 means 75 % of it are added · value: [1,25] means one more for every 25 of it
-// wave: added with every wave · max: it never gets higher · unit: what stands behind the number · ult: see heroes.js
-const grow = (de, en, n, by, more) => ({de,en,n,by,wave:0,max:Infinity,...more})
-const own = (v, k) => Math.max(0,k==='cdr' ? 100*v.ha/(100+v.ha) : v[k])
-function grown({n,by,wave,max,ult}, v, waves, might = 1) {
-  let sum = n+wave*waves
-  for (const k in by) sum += Array.isArray(by[k]) ? own(v,k)*by[k][0]/by[k][1] : own(v,k)*by[k]
-  return Math.min(max,sum)*(ult ? might : 1)
-}
-
-const called = k => k==='cdr' ? names.ha[0] : k==='cd' ? 'Crit Damage' : ['as','ms'].includes(k) ? 'Bonus '+names[k][0] : names[k][0]
-// Only the names of the values that make an ability stronger, for a short line
-const growsWith = list => [...new Set(Object.values(list).flatMap(s => Object.keys(s.by)))].map(called).join(', ')
-// The blocks for the shop, before level 6 with both ultimate abilities: what it is now and what it is made of. Green when your items have changed it.
-// next: the values with another bag, then only what would change is marked
-function scaling(g, t, number, next = null) {
-  const one = n => n.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:1}), space = '\u00a0', percent = t(space+'%','%'), {kit} = g, might = g.might()
-  const show = (s, v) => { const n = grown(s,v,g.wave,might); return (s.unit==='s' || s.fine ? one(n) : number(Math.floor(n+1e-6)))+(s.unit==='%' ? percent : s.unit ? space+s.unit : '') }
-  const mark = s => {
-    const now = show(s,g.v), then = next && show(s,next)
-    if (!next) return now===show(s,g.plain) ? '' : 'data-on'
-    return now===then ? '' : rises(now,then)>0 ? 'data-better' : 'data-worse'
-  }
-  const sum = s => [...(s.n || s.wave ? [one(Math.round((s.n+s.wave*g.wave)*10)/10)] : []),...Object.entries(s.by).map(([k,b]) => `<b>${Array.isArray(b)
-    ? `${one(b[0])} ${t('je','per')} ${b[1]===1 ? '1' : one(b[1])}${['as','cr','ms','cdr','ls'].includes(k) ? percent : ''}` : one(b*100)+percent} ${called(k)}</b>`)].join(' + ')
-  const parts = s => s.ult && might!==1 ? `(${sum(s)}) × ${might.toLocaleString(t('de-DE','en-GB'),{maximumFractionDigits:2})}` : sum(s)
-  const block = (key, name, list) => `<div><h3><kbd>${key.toUpperCase()}</kbd>${name}</h3><dl>${Object.values(list).map(s =>
-    `<div ${mark(s)}><dt>${t(s.de,s.en)}</dt><dd>${show(s,g.v)}${next && show(s,next)!==show(s,g.v) ? `${space}→${space}${show(s,next)}` : ''}</dd><dd>${parts(s)}${grown(s,g.v,g.wave)>=s.max ? ` · ${t('Maximum','maximum')}` : ''}</dd></div>`).join('')}</dl></div>`
-  return block('q',g.talents.length ? ` <small data-list>${g.talents.map(b => t(talentOf[b.id].de,talentOf[b.id].en).replaceAll(' ',space)).join(space+'· ')}</small>` : 'Skillshot',kit.scales.q)+(g.second===null ? [kit.ult,{...kit.other}] : [kit.ult]).map((u, i) => block('r',ultIcon(kit.id,i || g.second)+t(u.de,u.en)+` <small>${[g.ult ? `${t('Stufe','Rank')} ${g.ult}` : `${t('ab','from')} Level ${ultAt[0]}`,g.mastered && `+${mastery}${percent}`].filter(Boolean).join(' · ')}</small>`,i ? u.scales : kit.scales.r)).join('')
-}
-
-Object.assign($out,{grow,grown,growsWith,scaling})
-})
-define('phase-shift/ults.js',($need, $out) => {
-// The second ultimate ability of every figure. At level 6 you choose between the one in heroes.js and this one.
-//
-// They are written like the first ones: name, text, cd, scales (g.by('r','dmg') reads them) and use(g, pos, a).
-// on: works like the effect of an item while you have chosen it
-let TAU,ahead,angle; $need('phase-shift/math.js',m => { TAU = m.TAU; ahead = m.ahead; angle = m.angle })
-let grow; $need('phase-shift/scales.js',m => { grow = m.grow })
-
-const running = (g, kind) => g.pets.find(p => p.kind===kind && p.left>0)
-const stay = (g, p) => { p.x = g.hero.x; p.y = g.hero.y }
-// Where one of the runes floats around you
-const runeAt = (g, p, i) => ahead(g.hero,i/p.n*TAU-p.left*.9,52)
-
-const seconds = {
-  // One shot that decides instead of many: Attack Damage and Crit
-  hunter:{de:'Meisterschuss',en:'Master Shot',cd:40,sound:'charge',
-    tde:'Du zielst kurz, dann fliegt ein riesiger Pfeil durch das ganze Feld. Er trifft immer kritisch.',ten:'You aim for a moment, then a giant arrow flies across the whole field. It always lands a critical hit.',
-    scales:{dmg:grow('Schaden','Damage',360,{ad:11,ap:10},{wave:20,ult:true}),crit:grow('Crit Damage','Crit Damage',0,{cd:1},{unit:'%'}),wide:grow('Breite','Width',24,{cr:[1,3]},{max:52})},
-    use:(g, pos, a) => {
-      const o = g.near(pos,130)[0]
-      g.pets.push({kind:'scope',c:'#5af4e1',x:g.hero.x,y:g.hero.y,a,left:.7,
-        tick:(g, p) => { stay(g,p); if (o?.hp>0) p.a = angle(p,o) },
-        end:(g, p) => { g.shoot(p.a,{n:g.by('r','dmg'),key:'r',sure:true,r:g.by('r','wide'),speed:1500,left:1.5,look:'arrow'}); g.flair('loose',g.hero,{a:p.a,far:1100,wide:g.by('r','wide')}); g.say('snipe'); g.say('laser') }})
-    }},
-
-  // For everyone who likes to stand in the middle of it all
-  bulwark:{de:'Vergeltung',en:'Payback',cd:60,sound:'block',
-    tde:'Kurz prallt jeder Treffer an dir ab. Dann schlägst du zurück, mit jedem davon 15 % härter.',ten:'For a moment every hit bounces off you. Then you strike back, 15% harder for each of them.',
-    scales:{dmg:grow('Schaden','Damage',130,{hp:.18,ar:2.5},{wave:6,ult:true}),time:grow('Dauer','Duration',2.6,{ar:[.1,12]},{max:4.5,unit:'s'})},
-    use:g => {
-      const left = g.by('r','time')
-      g.pets.push({kind:'oath',x:0,y:0,n:0,left,life:left,tick:stay,end:(g, p) => {
-        g.say('boom')
-        g.blast(p.x,p.y,250,g.by('r','dmg')*(1+.15*p.n),'r','#ffd68a')
-        g.flair('payback',p,{r:250,n:p.n})
-        for (const o of g.near(p,250)) g.stun(o,.9)
-      }})
-    },
-    on:{hurt:(g, n) => { const p = running(g,'oath'); if (!p) return n; p.n = Math.min(12,p.n+1); p.rung = g.time; g.flair('clang',g.hero,{a:p.n*2.4,end:.3,left:.3}); return 0 }}},
-
-  // Lives from casting Q as often as you can
-  weaver:{de:'Runenchor',en:'Rune Choir',cd:50,sound:'ult',
-    tde:'Sechs Sekunden lang schweben Runen um dich. Bei jedem Q wirft jede eine eigene Kugel, und Q ist doppelt so schnell bereit.',ten:'For six seconds runes float around you. With every Q each of them throws an orb of its own, and Q is ready twice as fast.',
-    scales:{dmg:grow('Schaden pro Kugel','Damage per orb',22,{ap:.42,ad:.3},{wave:1.2,ult:true}),count:grow('Runen','Runes',2,{ap:[1,110]},{max:5})},
-    use:g => { g.hero.cd.q = 0; g.pets.push({kind:'choir',x:0,y:0,n:Math.floor(g.by('r','count')),left:6,tick:(g, p, dt) => { stay(g,p); g.hero.cd.q -= dt }}) },
-    on:{cast:(g, b, key) => {
-      const p = key==='q' && running(g,'choir')
-      if (p) g.flair('gather',g.hero,{c:'violet',end:.5,left:.5})
-      for (let i = 0; p && i<p.n; i++) g.plans.push({left:.05+.07*i,run:() => {
-        const at = runeAt(g,p,i), list = g.near(at,620), o = list[i%(list.length || 1)]
-        if (o) g.shoot(angle(at,o),{...at,n:.2*g.by('r','dmg'),key:'r',single:true,r:8,c:'#cf9bff',touch:o => { g.blast(o.x,o.y,66,.8*g.by('r','dmg'),'r','#cf9bff'); g.flair('pop',o,{r:66,c:'violet',end:.6,left:.6}) }})
-      }})
-    }}},
-
-  // The more you do in these four seconds, the harder the end
-  dancer:{de:'Letzter Vorhang',en:'Final Curtain',cd:50,sound:'phase',
-    tde:'Vier Sekunden lang bist du schneller, und jeder Treffer hinterlässt einen Schnitt. Dann brechen alle Schnitte auf und heilen dich.',ten:'For four seconds you are faster and every hit leaves a cut. Then all cuts burst open and heal you.',
-    scales:{dmg:grow('Schaden am Ende','Damage at the end',70,{ad:1.8,ap:1.8},{wave:4,ult:true}),share:grow('Anteil deiner Treffer','Share of your hits',60,{as:[1,5]},{max:100,unit:'%'})},
-    use:g => {
-      for (const o of g.foes) o.cut = 0
-      g.hero.fast = g.time+4
-      g.pets.push({kind:'curtain',x:0,y:0,left:4,tick:stay,end:(g, p) => {
-        const list = g.foes.filter(o => o.cut>0 && g.ready(o)), all = list.map(o => o.cut)
-        list.forEach((o, i) => {
-          const d = o.r+22
-          for (const s of [-1,1]) g.fx.push({kind:'streak',x:o.x-d,y:o.y-d*s,tx:o.x+d,ty:o.y+d*s,c:'#ffd3dc',end:.34,left:.34})
-          g.flair('open',o,{r:o.r*1.6,heal:i<5})
-          g.spell(o,g.by('r','dmg')+all[i]*g.by('r','share')/100,'r')
-          o.cut = 0
-        })
-        g.flair('bow',g.hero,{a:0})
-        if (!list.length) return
-        g.heal(.03*g.hero.max*Math.min(5,list.length),true)
-        g.say('crit')
-      }})
-    },
-    on:{dealt:(g, o, b, kind, full) => { if (running(g,'curtain')) o.cut = (o.cut || 0)+full }}},
-
-  // Many beetles from many enemies at once
-  swarm:{de:'Brutzeit',en:'Hatching Time',cd:55,sound:'phase',
-    tde:'Du legst Eier auf die Gegner. Kurz danach platzen sie, und aus jedem schlüpft ein Käfer.',ten:'You lay eggs on the enemies. A moment later they burst, and a beetle hatches from each.',
-    scales:{dmg:grow('Schaden pro Ei','Damage per egg',90,{ap:.75,ad:.9},{wave:3.5,ult:true}),count:grow('Eier','Eggs',8,{ap:[1,90]},{max:12})},
-    use:g => {
-      const list = g.near(g.hero,760)
-      if (!list.length) return false
-      for (let i = 0; i<Math.floor(g.by('r','count')); i++) {
-        const o = list[i%list.length], at = ahead({x:0,y:0},i*2.4,o.r*.75)
-        g.pets.push({kind:'egg',x:o.x+at.x,y:o.y+at.y,left:1.1+.07*i,born:g.time,
-          tick:(g, p) => { if (o.hp>0) { p.x = o.x+at.x; p.y = o.y+at.y } else p.left = Math.min(p.left,.12) },
-          end:(g, p) => { g.say('pop'); g.blast(p.x,p.y,60,g.by('r','dmg'),'item','#b4e08c'); g.flair('splat',p,{r:60}); g.bug(p.x,p.y,1,7,true) }})
-      }
-    }},
-
-  // A place that belongs to you, for enemies that stand still
-  time:{de:'Turmuhr',en:'Tower Clock',cd:60,sound:'freeze',
-    tde:'Eine riesige Uhr auf dem Boden bremst alle darin. Ihr Zeiger verletzt, wen er streift. Um zwölf trifft sie alle doppelt so hart.',ten:'A giant clock on the ground slows everyone on it. Its hand hurts whoever it sweeps over. At twelve it hits everyone twice as hard.',
-    scales:{dmg:grow('Schaden pro Zeiger','Damage per hand',90,{ap:2.4,ad:1.8},{wave:5,ult:true}),count:grow('Zeiger','Hands',1,{cdr:[1,22]},{max:3}),size:grow('Größe','Size',190,{ap:[1,4]},{max:290})},
-    use:(g, pos) => {
-      const o = g.near(pos,260)[0] ?? pos, n = Math.floor(g.by('r','count'))
-      g.pets.push({kind:'bigclock',...g.point(o.x,o.y),r:g.by('r','size'),a:-TAU/4,n,left:4,
-        tick:(g, p, dt) => {
-          const step = TAU/4*dt
-          for (const o of g.near(p,p.r)) {
-            g.chill(o,.4,.3)
-            const a = angle(p,o)
-            for (let i = 0; i<n; i++) if (((a-p.a-i/n*TAU)%TAU+TAU)%TAU<step) { g.spell(o,g.by('r','dmg'),'r'); g.stun(o,.4) }
-          }
-          p.a += step
-        },
-        end:(g, p) => { g.say('boss'); g.blast(p.x,p.y,p.r,2*g.by('r','dmg'),'r','#ffd98a'); g.flair('twelve',p,{r:p.r}); for (const o of g.near(p,p.r)) g.stun(o,.8) }})
-    }}
-}
-
-Object.assign($out,{runeAt,seconds})
-})
-define('phase-shift/heroes.js',($need, $out) => {
-// The six figures you can play. Each has its own Q, its own strength, its own ultimate ability and
-// other values to start with. What opens a figure and what its trial is, is in unlocks.js.
-//
-// c: its colour in the menu
-// s: values that differ from the normal start · up: what every level adds, as in League · cd: seconds until Q is ready again
-// q(g, {a, part, pos, round, main}): a is the direction, part how much of the damage it does. round keeps who
-//   this one Q has met and defeated, also when it strikes several times. main: it is the Q itself, not an
-//   echo of it. Everything else in there comes from the upgrades in talents.js
-// shoots: its Q can fly back to you. Every other Q strikes a second time instead.
-// scales: what the numbers of Q and of the ultimate ability grow with, always in more than one way.
-//   g.by('q','dmg') reads one of them, scales.js explains how they are written
-//   ult: this number gets bigger with the steps of the ultimate ability and with the trial
-//   crit in q: all abilities of this figure can land critical hits, and this is how hard they are
-// on: works like the effect of an item, b is g.self and keeps the counters
-// ult: its name, what it does, seconds until it is ready again · other: the second one, see ults.js
-let TAU,ahead,angle,dist; $need('phase-shift/math.js',m => { TAU = m.TAU; ahead = m.ahead; angle = m.angle; dist = m.dist })
-let grow; $need('phase-shift/scales.js',m => { grow = m.grow })
-let seconds; $need('phase-shift/ults.js',m => { seconds = m.seconds })
-
-const pale = '#5af4e1'
-// The trial of a figure makes its ultimate ability stronger. Something counts once when a Q has reached n enemies.
-const reach = (g, set, o, n) => { if (!o.silent && !set.has(o)) { set.add(o); if (set.size===n) g.trial() } }
-
-// Something flies ahead. What upgrades have added to it is in shot.
-function fly(g, {a,part,shot = {}}, {touch, over, turned, r = 10, ...more}) {
-  const {x = g.hero.x, y = g.hero.y, side = 0, wide = 1, touch:touches = [], over:ends = [], ...rest} = shot, p = ahead({x,y},a+TAU/4,side)
-  g.shoot(a,{part,x:p.x,y:p.y,...more,...rest,r:r*wide,turned,touch:(o, b) => { touch?.(o,b); for (const f of touches) f(o,b) },over:b => { over?.(b); for (const f of ends) f(b) }})
-}
-// The orb of the Rune Weaver bursts at a place, first is the one it has hit.
-function burst(g, first, n, strong, {size = 1, burst:more = []}) {
-  const r = (strong ? 104 : 80)*size, all = new Set([first,...g.near(first,r)])
-  g.blast(first.x,first.y,r,g.qDamage()*n,'q','#cf9bff')
-  if (strong) for (const x of all) if (x.dead && !x.silent) g.trial()
-  for (const f of more) f(first,r,n,strong,all)
-}
-// A cut through everyone between two places. Answers how many it has hit.
-function slash(g, from, to, part, round, wide = 30, c = '#eafffb') {
-  g.fx.push({kind:'streak',x:from.x,y:from.y,tx:to.x,ty:to.y,c,end:.24,left:.24,wide:wide/30})
-  const all = g.along(from,to,wide)
-  for (const o of all) { g.spell(o,g.qDamage()*part,'q'); if (o.dead) reach(g,round.dead,o,2) }
-  return all.length
-}
-
-const heroes = [
-  {id:'hunter',c:'#5af4e1',de:'Phasenjäger',en:'Phase Hunter',s:{cr:20},up:{hp:107,ar:4.4,ad:3,as:2.5,rg:.12},cd:1.65,shoots:true,
-    qde:'Ein Strahl fliegt durch alle Gegner.',qen:'A beam flies through all enemies.',
-    pde:'Alles, was du wirfst, kann kritisch treffen, auch Q und Ult.',pen:'Everything you throw can land a critical hit, even your Q and your ultimate.',
-    scales:{ // arrows for Attack Damage and Attack Speed, one wide beam for Ability Power
-      q:{dmg:grow('Schaden','Damage',27,{ad:.75,ap:.9},{wave:1.9}),wide:grow('Breite','Width',10,{ap:[1,25]},{max:30}),crit:grow('Crit Damage','Crit Damage',50,{cd:.5},{unit:'%'})},
-      r:{dmg:grow('Schaden pro Strahl','Damage per beam',10,{ad:.4,ap:.45},{wave:.75,ult:true}),count:grow('Strahlen','Beams',25,{as:[1,6]},{max:60})}},
-    q:(g, o) => fly(g,o,{r:g.by('q','wide'),back:g.v.back,touch:x => reach(g,o.round.met,x,3)}),on:{},
-    ult:{de:'Phasensturm',en:'Phase Storm',cd:45,sound:'ult',
-      tde:'Vier Sekunden lang schießt du ohne Pause Strahlen auf die nächsten Gegner.',ten:'For four seconds you fire beams at the closest enemies without a break.',
-      use:g => {
-        const pause = 4/Math.floor(g.by('r','count'))
-        let wait = 0
-        g.pets.push({kind:'fury',c:pale,x:0,y:0,left:4,gap:pause,n:0,tick:(g, p, dt) => {
-          p.x = g.hero.x; p.y = g.hero.y
-          if ((wait -= dt)>0) return
-          wait += pause
-          const o = g.pick(g.near(g.hero,760).slice(0,4)), a = o ? angle(g.hero,o) : g.random()*6.28
-          Object.assign(p,{a,shot:g.time,n:p.n+1}) // for pose.js
-          g.shoot(a+(g.random()-.5)*.08,{n:g.by('r','dmg'),key:'r',r:.8*g.by('q','wide')})
-        },end:g => g.flair('lull',g.hero,{c:'mint'})})
-      }}},
-
-  {id:'bulwark',c:'#aebcf5',de:'Bollwerk',en:'Bulwark',s:{hp:730,ar:12,ad:56,range:125,ms:-3},up:{hp:122,ar:5,ad:2.6,as:1.5,rg:.2},cd:2.8,
-    qde:'Ein Stampfer trifft alles um dich und gibt dir einen Schild.',qen:'A stomp hits everything around you and gives you a shield.',
-    pde:'Je weniger Health du hast, desto weniger Schaden nimmst du.',pen:'The less Health you have, the less damage you take.',
-    scales:{ // Health hits, Armor brings more quakes, Ability Power makes a shield mage
-      q:{dmg:grow('Schaden','Damage',48,{hp:.05,ar:.5,ap:.4},{wave:1.5}),guard:grow('Schild','Shield',0,{hp:.04,ap:.25}),size:grow('Radius','Radius',150,{ap:[1,8]},{max:220})},
-      r:{dmg:grow('Schaden pro Beben','Damage per quake',50,{hp:.07,ar:1},{wave:2.2,ult:true}),count:grow('Beben','Quakes',3,{ar:[1,80]},{max:7})}},
-    q:(g, {part,again,size = 1,at = g.hero}) => { g.blast(at.x,at.y,(g.by('q','size')+g.hero.r)*size,g.qDamage()*part,'q',pale); if (!again) g.guard(g.by('q','guard')*part,3); g.say('thump') },
-    on:{hurt:(g, n) => n*(.8+.2*g.hero.hp/g.hero.max)*(g.pets.some(p => p.kind==='fort') ? .5 : 1),
-      wave:(g, b) => { b.low = false },tick:(g, b) => { if (g.hero.hp<g.hero.max*.5) b.low = true },clear:(g, b) => { if (b.low) g.trial(); b.low = false }},
-    ult:{de:'Bergsturz',en:'Landslide',cd:55,sound:'ult',
-      tde:'Mindestens drei Beben betäuben alles um dich. Sechs Sekunden lang nimmst du nur halben Schaden.',ten:'At least three quakes stun everything around you. For six seconds you take only half the damage.',
-      use:g => {
-        g.guard(.25*g.might()*g.hero.max,6)
-        g.pets.push({kind:'fort',c:'#ffd68a',x:0,y:0,left:6,n:Math.floor(g.by('r','count')),tick:(g, p) => { p.x = g.hero.x; p.y = g.hero.y }})
-        for (let i = 0; i<Math.floor(g.by('r','count')); i++) g.plans.push({left:.05+i*.6,run:() => { const r = 170+Math.min(i,3)*65; g.say('thump'); g.blast(g.hero.x,g.hero.y,r,g.by('r','dmg'),'r','#ffd68a'); g.flair('quake',g.hero,{r,n:i}); for (const o of g.near(g.hero,r)) g.stun(o,1.1) }})
-      }}},
-
-  {id:'weaver',c:'#cf9bff',de:'Runenweberin',en:'Rune Weaver',s:{hp:570,ad:45,ap:30,range:290},up:{hp:102,ar:4.4,ad:2.2,ap:3,as:1.5,rg:.12},cd:2,
-    qde:'Eine Kugel, die beim ersten Gegner platzt.',qen:'An orb that bursts at the first enemy.',
-    pde:'Jedes vierte Q ist doppelt so stark und gibt dir einen Schild.',pen:'Every fourth Q is twice as strong and gives you a shield.',
-    scales:{ // Ability Power for the bang, Crit Chance for two orbs, Health for a huge seal
-      q:{dmg:grow('Schaden','Damage',36,{ap:1,ad:.5},{wave:1.8}),guard:grow('Schild','Shield',20,{hp:.04,ap:.4}),twin:grow('Chance auf eine zweite Kugel','Chance of a second orb',0,{cr:[1,1]},{max:100,unit:'%'})},
-      r:{dmg:grow('Schaden am Ende','Damage at the end',120,{ap:3.6,hp:.15},{wave:5.4,ult:true}),size:grow('Größe','Size',165,{hp:.025},{max:300})}},
-    q:(g, o) => {
-      const third = g.has('weaver-third'), strong = o.round.strong ??= g.self.n>=(third ? 3 : 4), n = o.part*(strong ? third ? 3 : 2 : 1)
-      if (strong && !o.again) g.guard(g.by('q','guard')*o.part,4)
-      fly(g,{...o,part:.35*n},{single:true,r:strong ? 15 : 11,c:'#cf9bff',touch:x => burst(g,x,n,strong,o)})
-      if (!o.again && g.chance(g.by('q','twin')/100)) g.plans.push({left:.14,run:() => g.q({...o.raw,part:.8*o.raw.part,again:true,main:false})})
-    },on:{cast:(g, b, key) => { if (key==='q') b.n = b.n>=(g.has('weaver-third') ? 3 : 4) ? 1 : (b.n || 1)+1 }},
-    ult:{de:'Großes Siegel',en:'Grand Seal',cd:50,sound:'ult',
-      tde:'Ein Siegel auf dem Boden bremst und verletzt alle darin. Nach drei Sekunden bricht es auf.',ten:'A seal on the ground slows and hurts everyone inside. After three seconds it breaks open.',
-      use:(g, pos) => {
-        const o = g.near(pos,260)[0] ?? pos, at = g.point(o.x,o.y)
-        let wait = 0
-        g.pets.push({kind:'seal',c:'#cf9bff',...at,r:g.by('r','size'),left:3,tick:(g, p, dt) => {
-          if ((wait -= dt)>0) return
-          wait = .5
-          for (const x of g.near(p,p.r)) { g.chill(x,.45,.8); g.spell(x,.18*g.by('r','dmg'),'r') }
-        },end:(g, p) => { g.say('boom'); g.blast(p.x,p.y,p.r*1.25,g.by('r','dmg'),'r','#e6ccff'); g.flair('bloom',p,{r:p.r*1.25}) }})
-      }}},
-
-  {id:'dancer',c:'#ff8fa6',de:'Klingentänzerin',en:'Blade Dancer',s:{hp:660,ar:8,ad:70,as:25,ls:3,range:110,ms:8},up:{hp:114,ar:5,ad:3.2,as:2.5,rg:.16},cd:2.3,
-    qde:'Du saust durch Gegner hindurch, bist dabei unverwundbar und heilst dich mit jedem, den du triffst.',qen:'You dash through enemies, cannot be hurt meanwhile and heal with everyone you hit.',
-    pde:'Jeder Kill bringt Q eine Sekunde früher zurück.',pen:'Every kill brings Q back one second sooner.',
-    scales:{ // the faster you walk the harder the dash, the faster you attack the more cuts
-      q:{dmg:grow('Schaden','Damage',5,{ad:.75,ms:[4,1]},{wave:1.9}),heal:grow('Heilung pro Gegner','Healing per enemy',5,{hp:.01}),far:grow('Weite','Distance',167,{ms:[1,1]},{max:240})},
-      r:{dmg:grow('Schaden pro Schnitt','Damage per cut',22,{ad:.9,ap:.9},{wave:2,ult:true}),count:grow('Schnitte','Cuts',10,{as:[1,12]},{max:30})}},
-    q:(g, {a,part,round,main,far:more = 1,wide}) => {
-      const h = g.hero, far = g.by('q','far')*more
-      g.heal(Math.min(5,slash(g,h,g.ahead(h,a,far,h.r),part,round,wide))*g.by('q','heal')*part,true)
-      if (!main) return
-      h.dash = {a,speed:far*5,left:.2}
-      h.safe = Math.max(h.safe,.32)
-      g.goal = null
-    },on:{kill:g => { g.hero.cd.q -= 1 }},
-    ult:{de:'Zwölf Schnitte',en:'Twelve Cuts',cd:50,sound:'ult',
-      tde:'Du springst mindestens zwölfmal von Gegner zu Gegner. So lange kann dich nichts treffen.',ten:'You leap from enemy to enemy at least twelve times. Nothing can hit you meanwhile.',
-      use:g => {
-        if (!g.near(g.hero,620).length) return false
-        const count = Math.floor(g.by('r','count')), pause = 1.56/count
-        let wait = 0, n = 0
-        g.pets.push({kind:'cuts',x:0,y:0,left:1.7,gap:pause,n:0,tick:(g, p, dt) => {
-          g.hero.safe = Math.max(g.hero.safe,.35)
-          if ((wait -= dt)>0) return
-          wait += pause
-          const list = g.near(g.hero,620), o = list[n%Math.min(3,list.length || 1)]
-          if (!o || n++>=count) { p.left = 0; return }
-          const from = {x:g.hero.x,y:g.hero.y}, q = ahead(o,g.random()*6.28,o.r+g.hero.r+6)
-          Object.assign(g.hero,g.free(q.x,q.y,g.hero.r))
-          Object.assign(p,{a:angle(g.hero,o),shot:g.time,n}) // for pose.js
-          g.fx.push({kind:'streak',...from,tx:g.hero.x,ty:g.hero.y,run:true,c:'#eafffb',end:.24,left:.24})
-          g.flair('cut',o,{r:o.r,x0:from.x,y0:from.y,tx:g.hero.x,ty:g.hero.y,side:n%2 ? 1 : -1,way:true})
-          g.say('hit')
-          g.spell(o,g.by('r','dmg'),'r')
-        },end:(g, p) => g.flair('finale',g.hero,{a:p.a ?? 0})})
-      }}},
-
-  {id:'swarm',c:'#b4e08c',de:'Schwarmrufer',en:'Swarm Caller',s:{ad:48,ap:15,hp:560},up:{hp:104,ar:4.2,ad:2.2,ap:3,as:1.5,rg:.12},cd:3,
-    qde:'Mindestens drei Käfer schlüpfen und kämpfen für dich.',qen:'At least three beetles hatch and fight for you.',
-    pde:'Aus jedem vierten Kill schlüpft noch ein Käfer.',pen:'Every fourth kill hatches another beetle.',
-    scales:{ // Ability Power for more beetles, Attack Speed for faster ones, Health for a mighty queen
-      q:{dmg:grow('Schaden pro Biss','Damage per bite',16,{ap:.35,ad:.27}),rate:grow('Bisse pro Sekunde','Bites per second',2.5,{as:[1,60]},{max:6,fine:true}),count:grow('Käfer','Beetles',3,{ap:[1,120]},{max:7})},
-      r:{dmg:grow('Biss der Königin','Bite of the queen',55,{hp:.05,ap:.7},{wave:1.6,ult:true}),count:grow('Käfer der Königin','Beetles of the queen',13,{cdr:[1,6]},{max:22})}},
-    q:(g, {a,part,many = 1,more = 0}) => { const n = Math.max(1,Math.round((Math.floor(g.by('q','count'))+more)*many*part)); for (let i = 0; i<n; i++) { const p = ahead(g.hero,a+(i-(n-1)/2)*.6,34); g.bug(p.x,p.y,1,6,true) } },
-    on:{kill:(g, o, b) => { b.n = ((b.n || 0)+1)%4; if (!b.n) g.bug(o.x,o.y,1,6,true) }},
-    ult:{de:'Die Königin',en:'The Queen',cd:60,sound:'ult',
-      tde:'Eine riesige Käferkönigin kämpft zwölf Sekunden lang für dich und brütet ständig Käfer aus.',ten:'A giant beetle queen fights for you for twelve seconds and keeps hatching beetles.',
-      use:(g, pos, a) => {
-        const pause = 12/Math.floor(g.by('r','count'))
-        let bite = 0, egg = .5
-        const at = g.free(g.hero.x+Math.cos(a)*50,g.hero.y+Math.sin(a)*50,20)
-        g.flair('rise',at)
-        g.pets.push({kind:'queen',...at,a,left:12,end:(g, p) => g.flair('sink',p),tick:(g, p, dt) => {
-          bite -= dt
-          if ((egg -= dt)<=0) { egg += pause; g.bug(p.x,p.y,1.2*g.might(),6,true) }
-          const o = g.near(p,1200)[0]
-          if (!o) return
-          p.a = angle(p,o)
-          const s = Math.min(Math.max(0,dist(p,o)-o.r-16),190*dt)
-          p.x += Math.cos(p.a)*s; p.y += Math.sin(p.a)*s
-          if (bite<=0 && dist(p,o)<o.r+34) { bite = .55; g.say('thump'); g.blast(o.x,o.y,70,g.by('r','dmg'),'item','#cdb3ff'); g.flair('chomp',o,{r:70,a:p.a}) }
-        }})
-      }}},
-
-  {id:'time',c:'#ffd98a',de:'Zeitwanderer',en:'Time Walker',s:{hp:570,ha:15,ap:10},up:{hp:104,ar:4.2,ad:2.4,ap:2.5,as:1.5,rg:.12},cd:2.1,
-    qde:'Ein Strahl. Wo er endet, vergeht die Zeit nur halb so schnell.',qen:'A beam. Where it ends, time passes half as fast.',
-    pde:'Flash ist 30 % früher wieder bereit.',pen:'Flash is ready again 30% sooner.',
-    scales:{ // Cooldown Reduction for the beam and a long loop, Crit Chance for a hard one, Ability Power for wide bubbles
-      q:{dmg:grow('Schaden','Damage',14,{ad:.4,ap:.8,cdr:[3,1]},{wave:1.5}),size:grow('Zeitblase','Time bubble',90,{ap:[1,5]},{max:190})},
-      r:{time:grow('Dauer','Duration',3.1,{cdr:[.1,3]},{max:6,unit:'s'}),lift:grow('Mehr Schaden','More damage',45,{cr:[1,2]},{unit:'%',ult:true})}},
-    q:(g, o) => { const end = b => { if (o.main) g.bubble(b,o.size) }; fly(g,o,{c:'#d9b8ff',left:.36,turned:end,over:b => { if (!b.home) end(b) }}) },
-    on:{kill:(g, o) => { if (o.slowLeft>0 || g.pets.some(p => p.kind==='stop' || p.kind==='slow' && dist(p,o)<p.r)) g.trial() },
-      stat:v => { v.flash *= .7 },mul:g => g.pets.some(p => p.loop) ? 1+g.by('r','lift')/100 : 1,tick:(g, b, dt) => { if (g.pets.some(p => p.loop)) for (const k of ['aa','q','d',...g.tools()]) g.hero.cd[k] -= 2*dt }},
-    ult:{de:'Zeitschleife',en:'Time Loop',cd:70,sound:'freeze',
-      tde:'Mindestens dreieinhalb Sekunden lang steht alles still, nur du nicht. Alles ist sofort bereit, lädt dreimal so schnell und trifft mindestens 50 % härter.',ten:'For at least three and a half seconds everything stands still except you. All is ready at once, recharges three times as fast and hits at least 50% harder.',
-      use:g => { const left = g.by('r','time'); g.pets.push({kind:'stop',loop:true,x:0,y:0,left,life:left,end:g => g.flair('resume',g.hero)}); for (const k of ['aa','q','d',...g.tools()]) g.hero.cd[k] = 0; g.spark(g.hero.x,g.hero.y,'#d9b8ff',420,.6) }}}
-]
-for (const h of heroes) h.other = seconds[h.id]
-const heroOf = Object.fromEntries(heroes.map(h => [h.id,h]))
-
-Object.assign($out,{slash,heroes,heroOf})
 })
 define('phase-shift/unlocks.js',($need, $out) => {
 // What has to be earned first: figures, stronger ultimate abilities, items and rooms.
@@ -7323,9 +7413,9 @@ const words = {
   'trial:dancer':n => [`Besiege ${n}-mal mit einem Q mindestens 2 Gegner`,`Defeat at least 2 enemies with one Q ${n} times`],
   'trial:swarm':n => [`Lass deine Käfer ${n} Gegner besiegen`,`Let your beetles defeat ${n} enemies`],
   'trial:time':n => [`Besiege ${n} verlangsamte Gegner`,`Defeat ${n} slowed enemies`],
-  'moon:new':() => ['Schaffe alle 100 Wellen auf Neumond','Clear all 100 waves on the New Moon'],
-  'moon:half':() => ['Schaffe alle 100 Wellen auf Halbmond','Clear all 100 waves on the Half Moon'],
-  wins:n => n==='1' ? ['Schaffe alle 100 Wellen','Clear all 100 waves'] : [`Schaffe ${n}-mal alle 100 Wellen`,`Clear all 100 waves ${n} times`]
+  'moon:new':() => ['Schaffe alle 60 Wellen auf Neumond','Clear all 60 waves on the New Moon'],
+  'moon:half':() => ['Schaffe alle 60 Wellen auf Halbmond','Clear all 60 waves on the Half Moon'],
+  wins:n => n==='1' ? ['Schaffe alle 60 Wellen','Clear all 60 waves'] : [`Schaffe ${n}-mal alle 60 Wellen`,`Clear all 60 waves ${n} times`]
 }
 
 const unlocks = [
@@ -7462,6 +7552,124 @@ function openBook(root, profile, {t, lang, number, done}) {
 
 Object.assign($out,{groups,openBook})
 })
+define('phase-shift/passives.js',($need, $out) => {
+// One extra trait per run. Its counters belong to the run, never to the shared hero.
+const trait = (de, en, text, tip, on) => ({de,en,text,tip,on})
+const fourth = b => !(b.n = ((b.n || 0)+1)%4)
+const ready = (g, b, delay) => {
+  if (b.next>g.time) return false
+  b.next = g.time+delay
+  return true
+}
+const burst = (g, o, r, n) => g.blast(o.x,o.y,r,n,'item',g.kit.c)
+const passives = {
+  hunter:[
+    trait('Querschläger','Ricochet','Kritische Angriffe springen mit 70 % Angriffsschaden auf einen nahen zweiten Gegner über.','Critical attacks bounce to a nearby enemy for 70% of your AD.',{
+      hit:(g, o, b, n, at, crit) => {
+        if (!crit) return
+        const next = g.near(at,260,o)[0]
+        if (next) g.bolt(next,{x:at.x,y:at.y,part:.7,first:false,c:g.kit.c})
+      }}),
+    trait('Jagdzeichen','Hunting Mark','Q markiert seine Ziele für 3 Sekunden. Dein nächster Angriff auf jedes markierte Ziel ist ein sicherer Crit.','Q marks targets for 3 seconds. Your next attack on each marked target is a guaranteed crit.',{
+      land:(g, o) => { o.huntedUntil = g.time+3 },
+      aim:(g, o) => o.huntedUntil>g.time ? 100 : 0,
+      shot:(g, o) => { o.huntedUntil = 0 }})],
+  bulwark:[
+    trait('Rammbock','Battering Ram','Flash löst am Ziel einen Stampfer mit 80 % Q-Schaden aus. Er gibt keinen Schild.','Flash ends in a stomp for 80% of Q damage. It grants no shield.',{
+      flash:g => burst(g,g.hero,g.by('q','size'),g.qDamage()*.8)}),
+    trait('Standhaft','Hold Fast','Fängt dein Schild einen Treffer ab, lädt Q 0,7 Sekunden schneller. Einmal pro Sekunde.','Blocking damage with a shield restores 0.7 seconds of Q cooldown. Once per second.',{
+      blocked:(g, b) => { if (ready(g,b,1)) g.hero.cd.q -= .7 }})],
+  weaver:[
+    trait('Sternenschrift','Star Script','Jeder vierte Angriff zeichnet eine Rune. Sie platzt nach einer halben Sekunde für 65 % Q-Schaden.','Every fourth attack draws a rune. It bursts after half a second for 65% of Q damage.',{
+      hit:(g, o, b, n, at) => {
+        if (!fourth(b)) return
+        g.spark(at.x,at.y,g.kit.c,88,.5,'mark')
+        g.plans.push({left:.5,run:() => burst(g,at,88,.65*g.qDamage())})
+      }}),
+    trait('Runenrausch','Rune Rush','Nach deiner Ult sind die nächsten zwei Q sofort bereit.','After your ultimate, cast your next two Qs back to back.',{
+      cast:(g, b, key) => {
+        if (key==='r') { b.rush = true; g.hero.cd.q = 0 }
+        else if (key==='q' && b.rush) { b.rush = false; g.hero.cd.q = 0 }
+      }})],
+  dancer:[
+    trait('Duett','Duet','Nach einem Q-Treffer schneidet dein nächster Angriff innerhalb von 3 Sekunden ein zweites Mal für 90 % AD.','After Q hits, your next attack within 3 seconds cuts twice. The second cut deals 90% AD.',{
+      land:(g, o, b) => { b.until = g.time+3 },
+      hit:(g, o, b) => {
+        if (!(b.until>g.time)) return
+        b.until = 0
+        if (!o.dead) g.bolt(o,{part:.9,first:false,c:g.kit.c})
+      }}),
+    trait('Abgang','Curtain Call','Flash hinterlässt am Absprung einen Klingenwirbel für 100 % Q-Schaden und heilt pro getroffenem Gegner 2 % Leben, bis zu 8 %.','Flash leaves a blade whirl for 100% Q damage at your starting point. Heal 2% health per enemy hit, up to 8%.',{
+      flash:g => {
+        const at = g.hero.from, n = g.near(at,135).length
+        burst(g,at,135,g.qDamage())
+        g.heal(.02*Math.min(4,n)*g.hero.max)
+      }})],
+  swarm:[
+    trait('Brutmal','Brood Mark','Jeder vierte Angriff lässt am Ziel einen Käfer schlüpfen, der 4 Sekunden lang kämpft.','Every fourth attack hatches a beetle at the target. It fights for 4 seconds.',{
+      hit:(g, o, b) => { if (fourth(b)) g.bug(o.x,o.y,1,4,true) }}),
+    trait('Schwarmruf','Rally','Flash ruft deine Käfer zu dir und verlängert ihr Leben um 2 Sekunden, bis zu 10 Sekunden.','Flash recalls your beetles and extends their lives by 2 seconds, up to 10 seconds.',{
+      flash:g => {
+        for (const p of g.pets) if (p.kind==='bug') {
+          p.x = g.hero.x
+          p.y = g.hero.y
+          p.left = Math.max(p.left,Math.min(10,p.left+2))
+        }
+      }})],
+  time:[
+    trait('Zeitspur','Time Trail','Flash hinterlässt am Ausgangspunkt eine Zeitblase, die Gegner und Geschosse bremst.','Flash leaves a time bubble behind that slows enemies and projectiles.',{
+      flash:g => g.bubble(g.hero.from)}),
+    trait('Sekundendieb','Second Thief','Angriffe auf Gegner in einer Zeitblase ziehen 1 Sekunde von der Wartezeit deiner Ult ab. Einmal pro Sekunde.','Attacking an enemy in a time bubble takes 1 second off your ultimate cooldown. Once per second.',{
+      hit:(g, o, b) => {
+        if (g.hero.cd.r>0 && g.pets.some(p => p.kind==='slow' && Math.hypot(p.x-o.x,p.y-o.y)<p.r) && ready(g,b,1)) g.hero.cd.r -= 1
+      }})]
+}
+
+Object.assign($out,{passives})
+})
+define('phase-shift/boon-view.js',($need, $out) => {
+let passives; $need('phase-shift/passives.js',m => { passives = m.passives })
+
+// Each medal has a cut-out symbol and a pair of small phase marks.
+const marks = {
+  hunter:['M24 69L48 27L69 56L94 26M71 26H94V49','M59 19V37M59 63V81M28 50H46M72 50H90M59 27A23 23 0 1 1 58.9 27M59 50H60'],
+  bulwark:['M25 42H43L56 25L80 49L63 66L39 42M22 59H37M71 74L82 83M84 61L98 66','M59 22L82 32V48Q82 68 59 79Q36 68 36 48V32ZM48 49L56 57L71 40'],
+  weaver:['M59 19Q63 46 86 50Q64 54 59 80Q54 54 32 50Q54 46 59 19M83 23V33M78 28H88','M30 33Q59 14 88 33M30 67Q59 86 88 67M37 43L46 51L37 59M58 43L67 51L58 59M79 43L88 51L79 59'],
+  dancer:['M33 26L81 74M30 46L46 30M85 26L37 74M72 30L88 46','M33 63Q18 34 61 24Q35 41 54 54M85 37Q100 66 57 76Q83 59 64 46'],
+  swarm:['M59 30C30 30 35 77 59 77C83 77 88 30 59 30M59 45V74M37 44H81M49 32L43 22M69 32L75 22M37 60L29 69M81 60L89 69','M59 20V80M33 35L85 65M33 65L85 35M48 27L59 37L70 27M48 73L59 63L70 73'],
+  time:['M35 28H83M41 28C41 50 77 50 77 72M77 28C77 50 41 50 41 72M35 72H83','M39 32A26 26 0 1 1 34 60M39 19V36H56M59 36V52L73 59'],
+  star:['M59 20V25M59 75V80M29 50H34M84 50H89M38 29L42 33M76 67L80 71M38 71L42 67M76 33L80 29M59 35A15 15 0 1 0 59.1 35','M71 23A28 28 0 1 0 88 65Q52 64 71 23M37 52L53 37','M59 21L69 40L91 44L75 59L78 79L59 69L40 79L43 59L27 44L49 40Z']
+}
+function medal(key, i, c) {
+  return `<svg class="phase-sigil" viewBox="0 0 118 100" aria-hidden="true">
+    <path d="M8 50L59 3L110 50L59 97Z" fill="#17132d" stroke="${c}" stroke-width="2"/>
+    <circle cx="59" cy="50" r="41" fill="#30275a" stroke="#080713" stroke-width="5"/>
+    <circle cx="59" cy="50" r="39" fill="none" stroke="${c}" stroke-width="2"/>
+    <path d="M3 50L10 41L17 50L10 59ZM101 50L108 41L115 50L108 59Z" fill="#ffe1a0"/>
+    <path d="${marks[key][i]}" fill="none" stroke="#080713" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${marks[key][i]}" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+}
+
+function passiveChoice(root, g, {t,sound,done}) {
+  const h = g.kit
+  root.innerHTML = `<div class="phase-scene phase-prize phase-boons" data-two>
+    <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Wähle deine Passive','Choose your passive')}<small>${t(h.de,h.en)}</small></h2></header>
+    <div class="phase-deck">${passives[h.id].map((p,i) => `<article>${medal(h.id,i,i ? '#ffdc94' : h.c)}
+      <h3>${t(p.de,p.en)}</h3><p>${t(p.text,p.tip)}</p>
+      <button class="phase-go" data-do="passive" data-at="${i}" aria-label="${t(p.de,p.en)}">${t('Wählen','Choose')}</button></article>`).join('')}</div>
+    <footer class="phase-lower"><p>${t('Gilt für diese Runde, auch im Endlosmodus.','Lasts the whole run, including endless mode.')}</p></footer></div>`
+  root.querySelector('h2').focus({preventScroll:true})
+  root.onclick = e => {
+    const b = e.target.closest('button[data-do=passive]')
+    if (!b || !g.pickPassive(Number(b.dataset.at))) return
+    root.onclick = null
+    sound('prize')
+    done()
+  }
+}
+
+Object.assign($out,{medal,passiveChoice})
+})
 define('phase-shift/recap.js',($need, $out) => {
 // The look back after a defeat: who hit you in the last seconds, with what, and how hard.
 // game.js notes every hit in g.blows as {t, id, how, n, left}.
@@ -7569,7 +7777,7 @@ function ledger(g) {
     mine = new Map()
     for (const b of g.bag) {
       b.did ??= {hit:0,held:0,from:[g.did.hit,g.did.held]}
-      for (const x of [b,b.mate,...b.live ? living(b).map(([x]) => x) : []]) if (x) mine.set(x,[b])
+      for (const x of [b,b.mate,...b.stars ?? [],...b.mate?.stars ?? [],...b.live ? living(b).map(([x]) => x) : []]) if (x) mine.set(x,[b])
     }
     for (const c of g.pairs) {
       const team = placesOf(g.bag,c).map(i => g.bag[i])
@@ -7618,7 +7826,11 @@ function ledger(g) {
     else split('held',n,by ?? maker,cuts.healing ?? [])
   }
   // A shield only counts once it catches something
-  book.shield = n => { if (!g.hero.guard) shields = []; if (n>0) shields.push([maker,n]) }
+  book.shield = (n, stomp) => { if (!g.hero.guard) shields = []; if (n>0) shields.push([maker,n,stomp]) }
+  book.expire = stomp => {
+    shields = shields.filter(s => s[2]!==stomp)
+    g.hero.guard = shields.reduce((n, s) => n+s[1],0)
+  }
   book.caught = (n, all) => {
     if (!(n>0)) return
     const part = n/all
@@ -7641,6 +7853,9 @@ Object.assign($out,{ledger,deeds})
 define('phase-shift/game.js',($need, $out) => {
 // The rules of Phase Shift, without picture and sound. index.js shows what happens in here.
 // phase.test.js and checks/phase.mjs play it without a page.
+let lastWave,prismWave; $need('phase-shift/campaign.js',m => { lastWave = m.lastWave; prismWave = m.prismWave })
+let passives; $need('phase-shift/passives.js',m => { passives = m.passives })
+let stars; $need('phase-shift/stars.js',m => { stars = m.stars })
 let living; $need('phase-shift/awake.js',m => { living = m.living })
 let inside,linksOf; $need('phase-shift/combos.js',m => { inside = m.inside; linksOf = m.linksOf })
 let bossOrder,kinds,levelOf,roster; $need('phase-shift/foes.js',m => { bossOrder = m.bossOrder; kinds = m.kinds; levelOf = m.levelOf; roster = m.roster })
@@ -7666,7 +7881,7 @@ const empowered = new Set(['drittschlag','gummiband','mondscherbe','dampfkessel'
 const priority = {hit:1,heal:2,reset:3,gain:4,loss:4,guard:5,heart:6}
 
 const heartTime = 1.15 // time to read the gain in the life bar
-const finale = 100 // the last wave
+const finale = lastWave // victory, before optional endless play
 const rise = 48 // how fast numbers float up, in points a second
 const actOf = wave => Math.ceil(wave/5)
 
@@ -7678,16 +7893,16 @@ const rank = score => tiers.filter(([min]) => score>=min).at(-1)[1]
 
 // All numbers that decide how hard it gets, w is the wave
 const tune = {
-  life: w => 58*(1+.17*(w-1)+.01*(w-1)**2)*(1+.055*w+.0008*w*w), // one unit, a small enemy has about one
+  life: w => w>finale ? tune.life(finale)*(1+.045*(w-finale)+.00055*(w-finale)**2) : 58*(1+.17*(w-1)+.01*(w-1)**2)*(1+.055*w+.0008*w*w), // one unit, a small enemy has about one
   // What a normal hit takes from you: a share of the life your level gives you, without any items.
   // It grows from a quarter to four tenths. So a mistake hurts, but nobody needs life items to survive one.
-  share: w => .23+.002*w,
+  share: w => .23+.003*Math.min(w,finale)+.0009*Math.max(0,w-finale),
   hit: w => tune.share(w)*bare(start,middle,between(w-1)),
   armor: w => Math.max(0,(w-5)*.9),
-  units: w => Math.round(4.5+.32*w),
+  units: w => Math.min(32,Math.round(4.5+.32*w)),
   crowd: w => 5+6.5*(1-Math.exp(-w/45)), // units on the field at the same time
   quick: w => Math.max(.84,1-.0017*w), // warnings get shorter
-  boss: w => w===finale ? 90 : 22+.6*w,
+  boss: w => w===finale ? 86 : 22+.6*Math.min(100,w),
   par: units => 12.5+1.9*units, // seconds until the pace bar is empty. Slow enough that careful playing still pays
   bossPar: w => 60+.5*w,
   drain: p => .07*p/(p+30), // the share of your life that p percent of your damage give you back in one second, at most
@@ -7715,11 +7930,11 @@ const start = {hp:600,ar:0,rg:0,ad:60,as:0,cr:10,cd:200,ls:0,ap:0,ha:0,ms:0,
 function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'hunter', locked = new Set(), known = new Set(), records = {}, load = null, map = false, mastered = false, practice = 0, nemesis = null, will = null, moon = 2, gift = false} = {}) {
   const figure = heroOf[load?.kit ?? who] ?? heroOf.hunter
   let kit = figure // the same, but with the ultimate ability you have chosen
-  const hero = {x:width/2,y:height/2,vx:0,vy:0,r:11,hp:600,max:600,level:1,guard:0,guardLeft:0,safe:0,gone:0,stun:0,
+  const hero = {x:width/2,y:height/2,vx:0,vy:0,r:11,hp:600,max:600,level:1,guard:0,guardLeft:0,stompLeft:0,safe:0,gone:0,stun:0,
     slow:0,slowLeft:0,frost:0,floor:0,last:-9,cd:{aa:0,q:0,d:0,r:0,w:0,e:0,1:0,2:0,3:0},trail:[]}
   // wide: an eighth place for items. 0: not yet, 1: brand-new, 2: the shop has told you
   const g = {width,height,random,hero,v:{...start},time:0,clock:0,par:8,wave:0,state:'fight',wait:0,stop:0,part:0,all:1,
-    score:0,purse:0,kills:0,casts:0,clean:true,calm:false,focus:null,chase:true,goal:null,
+    passive:null,endless:false,starlight:0,score:0,purse:0,kills:0,casts:0,clean:true,calm:false,focus:null,chase:true,goal:null,
     bag:[],wide:practice ? 2 : 0,woken:'',juice:{},extra:{},shards:0,talents:[],offer:null,melted:false,on:[],fresh:'',kit,self:{},links:{},locked,known,counted:0,
     cores:0,way:null,road:{},twist:null,rule:{},told:[],asked:[],perk:null,found:[],board:null,room:null,beaten:[],ult:0,second:map ? null : 0,mastered,gems:[],zone:null,
     moon,trophy:'',will, // the last boss that fell, what your last run has left you
@@ -7923,6 +8138,8 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     const bag = inside(g.bag)
     for (const b of bag) if (byId[b.id].k==='fluch') b.free = pairs.some(c => c.need.includes(b.id)) // the curse is broken
     const list = [[g.self,kit.on,{s:{}}],...kit.ult.on ? [[{},kit.ult.on,{s:{}}]] : [],...g.talents.map(b => [b,talentOf[b.id].on,{s:{}}]),...bag.map(b => [b,byId[b.id].on,byId[b.id]]),...g.bag.filter(b => b.live).flatMap(living),...pairs.map(c => [g.links[c.id] ?? {},c.on,{s:{}}])]
+    if (g.passive) list.push([g.passive,passives[kit.id][g.passive.at].on,{s:{}}])
+    for (const b of bag) if (b.stars) for (const star of b.stars) list.push([star,stars[star.path].on,{s:{}}])
     if (bag.some(b => b.id==='verstaerker')) for (const c of pairs) list.push([g.links[c.id+' 2'] ??= {},c.on,{s:{}}]) // every combo once more
     if (g.way) list.push([g.road,g.way.on,{s:{}}])
     if (g.twist) list.push([g.rule,g.twist.on,{s:{}}])
@@ -7992,13 +8209,15 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     g.sips[key] = {left:can-got,t:g.time}
     g.heal(got,true,by)
   }
-  g.guard = (n, time, plain) => {
+  g.guard = (n, time, plain, stomp = false) => {
     if (n<=0) return
-    // Every new shield also keeps the old ones. Without a limit they grew until nothing could hurt you.
+    // Stomp replaces only itself. Neither shield timer can extend the other.
+    if (stomp) book.expire(true)
     const now = Math.max(hero.guard,Math.min(hero.max,hero.guard+(plain ? n : n*g.v.healing)))
-    book.shield(now-hero.guard)
+    book.shield(now-hero.guard,stomp)
     hero.guard = now
-    hero.guardLeft = Math.max(hero.guardLeft,time)
+    if (stomp) hero.stompLeft = time
+    else hero.guardLeft = Math.max(hero.guardLeft,time)
   }
   g.gain = (n, x, y) => {
     n = Math.round(n*g.v.pts)
@@ -8025,6 +8244,13 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
   g.hurt = (n, o, {shot = false, dot = false, by = '', how = ''} = {}) => {
     if (hero.hp<=0 || hero.gone>0 || !dot && hero.safe>0) return false
     let left = n*g.power*tune.rage(g.clock-g.v.grace-g.par*Math.max(1,g.v.tempo))*(o?.elite ? 1.2 : o?.nemesis ? 1.15 : 1)
+    // Late bosses and elites recover part of the damage lost to bonus health and armor.
+    // The benefit of each defensive purchase stays positive, with an upper bound on pressure.
+    if (!dot && (o?.boss || o?.elite) && g.wave>25) {
+      const bulk = hero.max*(100+g.v.ar)/(g.plain.hp*(100+g.plain.ar))
+      const pressure = clamp((g.wave-25)/30,0,1)*clamp(bulk-1,0,2)
+      left *= 1+pressure*(o.boss ? .48 : .27)
+    }
     g.last = left // what the hit was worth before any protection
     if (!dot) for (const [b,on] of g.on) if (on.hurt && left>0) {
       const full = left
@@ -8046,6 +8272,7 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     const held = Math.min(hero.guard,left)
     book.caught(held,hero.guard)
     hero.guard -= held
+    if (held && !dot) for (const [b,on] of g.on) on.blocked?.(g,b)
     left -= held
     book.held(Math.min(left,hero.hp),'hp')
     hero.hp -= left
@@ -8242,7 +8469,7 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
       g.top('streak',g.recent.length)
       if (o.elite && !o.helper) g.core(1,o.x,o.y-20)
       if (o.boss) { g.beaten = [...new Set([...g.beaten,o.id==='moon' ? 'sun' : o.id])]; if (g.bossWave && g.perk?.rival) { g.core(10,o.x,o.y-50,true); g.perk.rival = false } }
-      if (o.boss) g.core((5+g.wave*.05)*(o.kind.worth ?? 1)*(g.bossWave ? 1 : .5),o.x,o.y-26)
+      if (o.boss) g.core((8+g.wave*.07)*(o.kind.worth ?? 1)*(g.bossWave ? 1 : .5),o.x,o.y-26)
       if (o.nemesis && !g.foes.some(x => x.nemesis && x.hp>0)) revenge(o)
       if (o.boss && g.bossWave) g.trophy = o.id==='moon' ? 'sun' : o.id
       if (o.kind.brings && g.bossWave) g.perk = {...g.perk,prize:true,brings:o.kind.brings}
@@ -8274,7 +8501,7 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
   }
   // You got back at the boss that had defeated you: many cores, and a prismatic item if the next wave brings none anyway
   function revenge(o) {
-    const extra = g.wave%20!==0
+    const extra = !prismWave(g.wave)
     g.core(extra ? 12 : 30,o.x,o.y-74,true)
     if (extra) g.perk = {...g.perk,prize:true}
     g.avenged = g.nemesis?.id ?? ''
@@ -8602,7 +8829,7 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
       const id = node ? bossOf(g,node) : g.wave===finale ? 'shadow' : g.order1[(g.wave/5-1)%g.order1.length]
       const old = node?.nemesis && g.nemesis?.id===id && g.nemesis, life = old ? tune.grudge(old.times) : 1
       if (kinds[id].brings) g.called = 2 // only once in a run
-      const boss = g.call(id,{x:g.width/2,y:g.height*(hero.y>g.height/2 ? .22 : .78),level:g.wave>50 ? 2 : 1,born:1.1,life})
+      const boss = g.call(id,{x:g.width/2,y:g.height*(hero.y>g.height/2 ? .22 : .78),level:g.wave>30 ? 2 : 1,born:1.1,life})
       if (old) for (const o of g.foes) if (o.boss) { o.nemesis = true; if (o!==boss) o.max = o.hp *= life } // the sun brings the moon
       g.par = tune.bossPar(g.wave)
       g.say('boss')
@@ -8618,6 +8845,21 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     g.refresh()
   }
   g.onward = () => map ? onward(g) : g.next()
+  g.pickPassive = at => {
+    if (g.state!=='passive' || g.passive || ![0,1].includes(at)) return false
+    g.passive = {at}
+    g.state = 'prize'
+    g.refresh()
+    return true
+  }
+  g.continueEndless = () => {
+    if (g.state!=='won' || g.wave!==finale || g.endless) return false
+    g.endless = true
+    g.starlight++
+    g.state = 'prize'
+    g.refresh()
+    return true
+  }
   // Takes one of the three upgrades. After that everything goes on as after any other wave.
   g.learn = id => {
     if (g.state!=='talent' || !g.offer?.includes(id)) return false
@@ -8660,7 +8902,7 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     if (g.clean) { g.count('clean'); g.unhurt = (g.unhurt || 0)+1; g.top('unhurt',g.unhurt) }
     if (hero.hp<hero.max*.15) g.count('brink')
     if (g.twist) g.count('twists')
-    const calls = g.board && !g.called && !g.walked && !g.bossWave && g.wave>5 && g.wave<80
+    const calls = g.board && !g.called && !g.walked && !g.bossWave && g.wave>5 && g.wave<finale-20
     if (!g.bossWave) g.core(1,hero.x,hero.y-hero.r*3-20)
     g.way?.end?.(g)
     g.top('wave',g.wave)
@@ -8672,7 +8914,12 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     for (const [b,on] of g.on) on.clear?.(g,b)
     g.say('clear')
   }
-  // After a boss: after every 20th wave one of three prismatic items, then the shop
+  function victory() {
+    g.count('wins')
+    g.count('wins:'+kit.id)
+    for (const m of moons.slice(0,g.moon+1)) g.count('moon:'+m.id)
+  }
+  // Victory is counted once. Endless bosses instead leave a star.
   function finish() {
     g.wait = 0
     g.pets = g.pets.filter(p => p.stays)
@@ -8682,11 +8929,12 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     if (g.second===null && ultRank(hero.level)) { g.state = 'ult'; return }
     if (!g.bossWave) return g.onward()
     g.top('purse',g.purse)
-    g.state = g.wave===finale ? 'won' : g.wave%20===0 || g.perk?.prize ? 'prize' : 'shop'
+    if (g.endless) g.starlight++
+    g.state = g.wave===finale ? 'won' : prismWave(g.wave) || g.perk?.prize ? 'prize' : 'shop'
     if (g.perk) g.perk.prize = false
-    // Once in a run there is a furnace on the way to the shop: as soon as you have wave 30 behind you and two items for it
-    if (g.state==='shop' && !g.melted && g.wave>=meltAt && g.bag.filter(canMelt).length>1) g.state = 'melt'
-    if (g.state==='won') { g.count('wins'); g.count('wins:'+kit.id); for (const m of moons.slice(0,g.moon+1)) g.count('moon:'+m.id) } // who can do it on a harder one can also do it on those before
+    // The furnace returns between endless milestones.
+    if (g.state==='shop' && (!g.melted || g.endless && g.wave%10===5) && g.wave>=meltAt && g.bag.filter(canMelt).length>1) g.state = 'melt'
+    if (g.state==='won') victory()
     g.refresh()
   }
 
@@ -9025,8 +9273,9 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     g.time += dt
     if (!g.wait) g.clock += dt
     for (const k in hero.cd) hero.cd[k] = Math.max(0,hero.cd[k]-dt)
-    for (const k of ['safe','gone','stun','slowLeft','guardLeft','frost','floor']) hero[k] = Math.max(0,hero[k]-dt)
-    if (!hero.guardLeft) hero.guard = 0
+    for (const k of ['safe','gone','stun','slowLeft','frost','floor']) hero[k] = Math.max(0,hero[k]-dt)
+    if (hero.stompLeft>0 && (hero.stompLeft -= dt)<=0) book.expire(true)
+    if (hero.guardLeft>0 && (hero.guardLeft -= dt)<=0) book.expire(false)
     book.weigh()
     if (g.v.rg) g.heal(g.v.rg*dt,true,'rg')
     // The last three seconds, for the rewind button
@@ -9061,13 +9310,21 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
   // Everything a run needs to go on later. In a fight that is how things were when the wave started.
   g.pack = fight => {
     const plain = {kit:kit.id,state:fight ? 'next' : g.state,hp:hero.hp/hero.max,way:g.way?.id,twist:g.twist?.id}
-    for (const k of ['time','wave','score','peak','records','purse','kills','cores','rest','bag','wide','woken','juice','extra','shards','talents','offer','second','did','melted','self','links','road','told','asked','perk','prize','order1','beaten','unhurt','board','room','counted','nemesis','called','trophy','will','moon']) plain[k] = g[k]
+    for (const k of ['passive','endless','starlight','time','wave','score','peak','records','purse','kills','cores','rest','bag','wide','woken','juice','extra','shards','talents','offer','second','did','melted','self','links','road','told','asked','perk','prize','order1','beaten','unhurt','board','room','counted','nemesis','called','trophy','will','moon']) plain[k] = g[k]
     if (g.shop) plain.shop = {...g.shop,past:[]}
     return JSON.parse(JSON.stringify(plain))
   }
   if (load) {
     const {kit:_,hp,way,twist,state,...rest} = JSON.parse(JSON.stringify(load))
     Object.assign(g,{moon:2},rest,{way:wayOf[way] ?? null,bossWave:rest.wave%5===0})
+    // A previous campaign beyond the new finale keeps its map and earns its victory once.
+    if (!('endless' in rest) && rest.wave>=finale) {
+      g.endless = true
+      g.starlight = 1+Math.floor((rest.wave-finale)/5)
+      victory()
+      g.count('runs')
+    }
+    if (g.passive && ![0,1].includes(g.passive.at)) g.passive = null
     g.talents = (g.talents ?? []).filter(b => talentOf[b.id])
     g.equip('second' in rest ? rest.second : ultRank(levelAt(g.xp())) ? 0 : null) // an older run already had its first one
     g.lastTwist = twist ?? ''
@@ -9085,7 +9342,7 @@ function newGame(width = 960, height = 570, random = Math.random, {hero:who = 'h
     g.pairs = []
     g.refresh()
     hero.hp = hero.max
-  } else { g.refresh(); hero.hp = hero.max; if (gift) g.state = 'prize'; else g.onward() }
+  } else { g.refresh(); hero.hp = hero.max; if (gift) g.state = 'passive'; else g.onward() }
   return g
 }
 
@@ -10983,6 +11240,7 @@ Object.assign($out,{chest,stage,ARC,U})
 })
 define('rules/picture.js',($need, $out) => {
 // Takes the place of draw.js in the 3D version: instead of drawing, it writes down what is to be seen.
+let lastWave; $need('phase-shift/campaign.js',m => { lastWave = m.lastWave })
 let stage; $need('rules/scene.js',m => { stage = m.stage })
 let nudge; $need('rules/ult-fx.js',m => { nudge = m.nudge })
 
@@ -10996,7 +11254,7 @@ function draw(ctx, g, more = {}) {
   if (!more.bare) {
     shown.g = g
     shown.now = main.show(g,more)
-    shown.now.clear = g.wait>0 && g.wave<100 ? g.wait : 0
+    shown.now.clear = g.wait>0 && g.wave!==lastWave ? g.wait : 0
     shown.now.victory = !!(g.wait && g.bossWave)
     const {list,...view} = more.view ?? {}
     shown.now.view = more.view ? view : null
@@ -11317,7 +11575,7 @@ function furnace(root, g, {t, number, sound, done}) {
     const two = picked.length===2, side = at => { const b = g.bag[picked[at]]; return `<button data-do="out" data-at="${at}" class="${b ? byId[b.id].k : ''}" ${b ? '' : 'disabled'} aria-label="${b ? `${title(b)}: ${t('Herausnehmen','Take out')}` : t('Leer','Empty')}">${b ? shot(b) : ''}</button>` }
     root.innerHTML = `<div class="phase-scene phase-forge"><header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Schmelzofen','Furnace')}</h2></header>
       <section><div class="phase-pot" ${made || picked.length>0 ? 'data-one' : ''} ${made || two ? 'data-two' : ''}>${pot}${made ? `<span class="phase-done ${byId[made.id].k}">${shot(made)}</span>` : side(0)+side(1)}</div>
-      <div class="phase-deck">${made ? card(made) : two ? card(alloy(g.bag[picked[0]],g.bag[picked[1]])) : `<p>${t('Einmal im Lauf werden zwei Items zu einem. Es kann, was beide konnten, braucht nur einen Platz und steigt über die höhere Stufe hinaus, bis +6.','Once in a run two items become one. It can do what both could, needs only one place and rises one step above the higher item, up to +6.')}</p>`}</div></section>
+      <div class="phase-deck">${made ? card(made) : two ? card(alloy(g.bag[picked[0]],g.bag[picked[1]])) : `<p>${t('Zwei Items werden zu einem. Es kann, was beide konnten, braucht nur einen Platz und steigt über die höhere Stufe hinaus, bis +6.','Two items become one. It can do what both could, needs only one place and rises one step above the higher item, up to +6.')}</p>`}</div></section>
       <footer class="phase-lower"><div class="phase-slots" ${g.wide ? 'data-wide' : ''}>${Array.from({length:places(g)},(_, at) => { const b = g.bag[at]; return b ? `<button data-do="in" data-at="${at}" class="${byId[b.id].k}" ${picked.includes(at) ? 'data-on' : ''} ${made || !canMelt(b) ? 'disabled' : ''} aria-pressed="${picked.includes(at)}" aria-label="${title(b)}" title="${title(b)}">${shot(b)}${b.up ? `<small>+${b.up}</small>` : ''}</button>` : '<span></span>' }).join('')}</div>
       <div>${made ? `<button class="phase-go" data-do="on">${t('Weiter','Continue')}${symbol('play')}</button>` : `<button class="phase-edge" data-do="on">${t('Nichts verschmelzen','Melt nothing')}</button><button class="phase-go" data-do="melt" ${two ? '' : 'disabled'}>${t('Verschmelzen','Melt')}</button>`}</div></footer></div>`
     const same = wanted && root.querySelector(wanted)
@@ -11498,7 +11756,7 @@ const good = n => Number.isFinite(n) && n>=0
 const numbers = row => Object.fromEntries(Object.entries(row && typeof row==='object' ? row : {}).filter(([,n]) => good(n)))
 const words = list => new Set(Array.isArray(list) ? list.filter(x => typeof x==='string') : [])
 // The boss that has defeated you: who, in which wave and how often. It stays until you get back at it.
-const grudge = x => x && kinds[x.id]?.grudge && x.wave%5===0 && x.wave>0 && x.wave<100 && x.times>=1 ? {id:x.id,wave:x.wave,times:x.times} : null
+const grudge = x => x && kinds[x.id]?.grudge && x.wave%5===0 && x.wave>0 && Number.isSafeInteger(x.wave) && x.times>=1 ? {id:x.id,wave:x.wave,times:x.times} : null
 
 // What a last will hands on: your most expensive item, but nothing prismatic
 const heir = x => x && byId[x.id] && !byId[x.id].secret ? {id:x.id,up:Math.min(5,x.up || 0)} : null
@@ -11585,7 +11843,7 @@ function openFile(storage = () => window.localStorage, before = null) {
     if (g.state==='dead' && !g.closed) file.will = legacy(g) ?? file.will
     file.run = over ? null : g.state==='fight' ? g.start : g.pack()
     if (file.run) file.run.counted = g.counted
-    if (over) file.tally.runs = (file.tally.runs || 0)+(g.closed ? 0 : 1)
+    if (over && !g.endless) file.tally.runs = (file.tally.runs || 0)+(g.closed ? 0 : 1)
     g.closed = over
     const news = look()
     g.locked = locked()
@@ -11711,7 +11969,7 @@ function crest(score, {t, number}) {
 // How far the run has come, with a sign at every tenth wave
 function way(wave, all, t) {
   const part = Math.min(1,wave/all), at = (n, more = '') => `style="left:${(100*n).toFixed(1)}%" ${more}`, text = t(`Welle ${wave} von ${all}`,`Wave ${wave} of ${all}`)
-  return `<div class="phase-way" role="img" aria-label="${text}"><b ${at(Math.min(.92,Math.max(.08,part)))}>${text}</b><i><u style="transform:scaleX(${part.toFixed(3)})"></u></i>${Array.from({length:9},(_, i) => `<span ${at((i+1)/10,(i+1)/10<=part ? 'data-on' : '')}></span>`).join('')}<em ${at(part)}></em></div>`
+  return `<div class="phase-way" role="img" aria-label="${text}"><b ${at(Math.min(.92,Math.max(.08,part)))}>${text}</b><i><u style="transform:scaleX(${part.toFixed(3)})"></u></i>${Array.from({length:all/10-1},(_, i) => `<span ${at((i+1)*10/all,(i+1)*10/all<=part ? 'data-on' : '')}></span>`).join('')}<em ${at(part)}></em></div>`
 }
 
 // --- The land behind the start menu, without 3D -----------------------------------------------------------------
@@ -11791,7 +12049,7 @@ const dice = n => () => (n = n*16807%2147483647)/2147483647
 // How strong you are with this bag. fresh: the item you have just got · once: use it once, if it is an active one
 function strength(g, bag, fresh, once) {
   const t = newGame(960,570,dice(11),{hero:g.kit.id,mastered:g.mastered,practice:g.wave+1}), h = t.hero, slots = places.map(() => ({wait:0}))
-  Object.assign(t,JSON.parse(JSON.stringify({bag,talents:g.talents,extra:g.extra,juice:g.juice,self:g.self})),{rocks:[],par:1e9})
+  Object.assign(t,JSON.parse(JSON.stringify({bag,passive:g.passive,time:g.time,talents:g.talents,extra:g.extra,juice:g.juice,self:g.self})),{rocks:[],par:1e9})
   const own = fresh && inside(t.bag).find(b => b.id===fresh)
   if (own) { if (byId[fresh].key) own.key = freeKey(t.bag); byId[fresh].on.get?.(t,own) }
   t.refresh()
@@ -11851,6 +12109,8 @@ Object.assign($out,{strength,think,best})
 })
 define('phase-shift/shop-view.js',($need, $out) => {
 // How the shop and the choice of one out of three look. What can happen in there is in shop.js.
+let available,constellations,stars; $need('phase-shift/stars.js',m => { available = m.available; constellations = m.constellations; stars = m.stars })
+let medal; $need('phase-shift/boon-view.js',m => { medal = m.medal })
 let formOf,offers; $need('phase-shift/awake.js',m => { formOf = m.formOf; offers = m.offers })
 let bolts,boltsOf,bonds,tints; $need('phase-shift/bolts.js',m => { bolts = m.bolts; boltsOf = m.boltsOf; bonds = m.bonds; tints = m.tints })
 let chances,inside; $need('phase-shift/combos.js',m => { chances = m.chances; inside = m.inside })
@@ -11859,7 +12119,7 @@ let figure; $need('phase-shift/figures.js',m => { figure = m.figure })
 let ink; $need('phase-shift/ink.js',m => { ink = m.ink })
 let byId,items,val; $need('phase-shift/items.js',m => { byId = m.byId; items = m.items; val = m.val })
 let placeOf; $need('phase-shift/places.js',m => { placeOf = m.placeOf })
-let block,buy,canSwap,canUpgrade,canWake,choose,cost,drink,drunk,full,has,leave,again,openPrize,openShop,places,roll,rollPrice,sell,sellPrice,shardPrice,skip,swap,take,top,trying,undo,upgrade,upgradePrice,wake,wakePrice; $need('phase-shift/shop.js',m => { block = m.block; buy = m.buy; canSwap = m.canSwap; canUpgrade = m.canUpgrade; canWake = m.canWake; choose = m.choose; cost = m.cost; drink = m.drink; drunk = m.drunk; full = m.full; has = m.has; leave = m.leave; again = m.again; openPrize = m.openPrize; openShop = m.openShop; places = m.places; roll = m.roll; rollPrice = m.rollPrice; sell = m.sell; sellPrice = m.sellPrice; shardPrice = m.shardPrice; skip = m.skip; swap = m.swap; take = m.take; top = m.top; trying = m.trying; undo = m.undo; upgrade = m.upgrade; upgradePrice = m.upgradePrice; wake = m.wake; wakePrice = m.wakePrice })
+let infuse,block,buy,canSwap,canUpgrade,canWake,choose,cost,drink,drunk,full,has,leave,again,openPrize,openShop,places,roll,rollPrice,sell,sellPrice,shardPrice,skip,swap,take,top,trying,undo,upgrade,upgradePrice,wake,wakePrice; $need('phase-shift/shop.js',m => { infuse = m.infuse; block = m.block; buy = m.buy; canSwap = m.canSwap; canUpgrade = m.canUpgrade; canWake = m.canWake; choose = m.choose; cost = m.cost; drink = m.drink; drunk = m.drunk; full = m.full; has = m.has; leave = m.leave; again = m.again; openPrize = m.openPrize; openShop = m.openShop; places = m.places; roll = m.roll; rollPrice = m.rollPrice; sell = m.sell; sellPrice = m.sellPrice; shardPrice = m.shardPrice; skip = m.skip; swap = m.swap; take = m.take; top = m.top; trying = m.trying; undo = m.undo; upgrade = m.upgrade; upgradePrice = m.upgradePrice; wake = m.wake; wakePrice = m.wakePrice })
 let think; $need('phase-shift/tip.js',m => { think = m.think })
 let image,picture,sheet,shot,speaker,symbol,yields; $need('phase-shift/view.js',m => { image = m.image; picture = m.picture; sheet = m.sheet; shot = m.shot; speaker = m.speaker; symbol = m.symbol; yields = m.yields })
 
@@ -11884,7 +12144,7 @@ const keep = h => { try { window.localStorage.setItem(drawer,JSON.stringify(h)) 
 // root: the empty element for it · leave: called when the next wave is about to start
 const revealed = new WeakSet()
 function shelves(root, g, {t, number, sound, done}) {
-  let waking = false, picked = -1, look = -1, note = '', wanted = '', fresh = [], shown = -1, tapped = 0 // look: the stand you have chosen · shown: the card of three whose values are compared
+  let forging = false, waking = false, picked = -1, look = -1, note = '', wanted = '', fresh = [], shown = -1, tapped = 0 // look: the stand you have chosen · shown: the card of three whose values are compared
   const habit = habits()
   const {name,say,plus,pieces,about,title,tale} = speaker(t,number)
   const button = (what, at, inner, {off = false, more = ''} = {}) => `<button data-do="${what}" ${at===undefined ? '' : `data-at="${at}"`} ${off ? 'disabled' : ''} ${more}>${inner}</button>`
@@ -11896,10 +12156,11 @@ function shelves(root, g, {t, number, sound, done}) {
     match(g.prize)
     const chosen = g.prize[picked]
     return `<div class="phase-scene phase-prize">
-      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Wähle eins','Choose one')}${g.wave ? '' : `<small>${t('Zum Start geschenkt','A gift to start with')}</small>`}</h2></header>
+      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Wähle eins','Choose one')}${g.endless ? `<small>${t('Endlos · Ein Stern wartet im Shop','Endless · A star awaits in the shop')}</small>` : g.wave ? '' : `<small>${t('Zum Start geschenkt','A gift to start with')}</small>`}</h2></header>
       <div class="phase-deck">${g.prize.map((id, at) => { const i = byId[id]
         return `<article class="${i.k}" ${at===picked ? 'data-on' : ''}><span class="phase-shot">${image(id)}${bolts(g,id,luck(id).full)}</span><div><h3>${name(id)}</h3><p class="phase-values">${pieces(i.s)}</p></div><p>${about(i)}</p>${fits(id)}${button('take',at,t('Nehmen','Take'),{more:`class="phase-go" aria-label="${name(id)}: ${t('Nehmen','Take')}" aria-pressed="${at===picked}"`})}</article>` }).join('')}</div>
       <footer class="phase-lower"><dl class="phase-change" aria-live="polite"></dl>
+      ${g.endless && !(chosen && full(g,chosen)) ? button('skip',undefined,t('Alles behalten','Keep everything'),{more:'class="phase-edge"'}) : ''}
       ${chosen && full(g,chosen) ? `<div class="phase-give"><p>${t('Alle Plätze sind voll. Welches Item gibst du dafür ab?','All places are taken. Which item do you give away for it?')}</p>
         <div class="phase-slots" ${g.wide ? 'data-wide' : ''}>${g.bag.map((b, at) => button('give',at,`${shot(b)}${boltsOf(g,b)}<small>+${number(sellPrice(b,g))}</small>`,{more:`class="${byId[b.id].k}" aria-label="${title(b)}, ${points(sellPrice(b,g))}"`})).join('')}</div>${button('skip',undefined,t('Alles behalten','Keep everything'),{more:'class="phase-edge"'})}</div>` : ''}</footer>
     </div>`
@@ -11951,7 +12212,8 @@ function shelves(root, g, {t, number, sound, done}) {
       const count = b => b.s ? plus(Object.fromEntries(Object.entries(b.s).map(([k,n]) => [k,n*(1+.1*(b.up || 0))]))) : b.souls ? b.souls.map(s => t(...souls[s])).join(', ') : b.n && collected[b.id] ? plus(collected[b.id](b.n,b)) : ''
       const both = inside([b]), sum = both.map(count).filter(Boolean).join(', '), stand = both.map(b => standOf(b,{t,number})).filter(Boolean).join(', ')
       const more = canUpgrade(g,picked), up = b.up || 0
-      return `${said}<h3>${title(b)}${b.up ? ` +${b.up}` : ''}</h3><p class="phase-values">${pieces(yields(b,up),more ? yields(b,up+1) : undefined)}</p>${habit.tips ? `<p>${tale(b,more)}</p>` : ''}${sum ? `<em>${t('Bisher:','So far:')} ${sum}</em>` : ''}${stand ? `<em>${stand}</em>` : ''}${bonds(g,b,{t,say:habit.tips ? say : () => ''})}`
+      const signs = constellations(b).map(x => t(stars[x.path].de,stars[x.path].en)+' ★'+x.rank).join(' · ')
+      return `${said}<h3>${title(b)}${b.up ? ` +${b.up}` : ''}${signs ? `<em>${signs}</em>` : ''}</h3><p class="phase-values">${pieces(yields(b,up),more ? yields(b,up+1) : undefined)}</p>${habit.tips ? `<p>${tale(b,more,false)}</p>` : ''}${sum ? `<em>${t('Bisher:','So far:')} ${sum}</em>` : ''}${stand ? `<em>${stand}</em>` : ''}${bonds(g,b,{t,say:habit.tips ? say : () => ''})}`
     }
     if (!c) return said
     const i = byId[c.id], {use} = cost(g,c.id,c.free), own = use.map(n => g.bag[n].id), gift = {id:c.id,up:c.up || 0}
@@ -11972,11 +12234,26 @@ function shelves(root, g, {t, number, sound, done}) {
     const {price} = cost(g,c.id,c.free), no = block(g,c.id,c.free)
     return button('buy',look,no && no!=='poor' ? why[no] : c.free ? t('Geschenk nehmen','Take the gift') : `${t('Kaufen','Buy')}, ${number(price)}`,{off:!!no,more:`class="phase-go" aria-label="${name(c.id)}, ${points(price)}: ${no && no!=='poor' ? why[no] : t('Kaufen','Buy')}"`})
   }
+  const eligible = b => b && !['teil','klein','saft'].includes(byId[b.id].k)
+  function forge() {
+    const b = g.bag[picked], attached = constellations(b)
+    return `<div class="phase-scene phase-prize phase-boons">
+      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">${t('Sternenschmiede','Star Forge')}<small>${title(b)}</small></h2><strong>★ ${available(g)}</strong></header>
+      <div class="phase-deck">${stars.map((f,i) => {
+        const rank = (attached.find(x => x.path===i)?.rank || 0)+1
+        return `<article>${medal('star',i,['#ffca72','#c7b0ff','#89efc9'][i])}<h3>${t(f.de,f.en)} · ${rank}</h3>
+          <p>${f.describe(rank,t)}<em>${rank<3 ? t('Ab Stufe 3','At rank 3')+' · ' : '★ '}${t(...f.bonus)}</em></p>
+          ${button('infuse',i,rank>1 ? t('Verstärken · 1 ★','Strengthen · 1 ★') : t('Einsetzen · 1 ★','Infuse · 1 ★'),{more:'class="phase-go"'})}</article>`
+      }).join('')}</div>
+      <footer class="phase-lower">${button('back',undefined,t('Zurück','Back'),{more:'class="phase-edge"'})}
+        <div class="phase-slots" ${g.wide ? 'data-wide' : ''}>${g.bag.map((x,i) => button('target',i,shot(x)+(constellations(x).length ? `<small>★${constellations(x).reduce((n,a) => n+a.rank,0)}</small>` : ''),{off:!eligible(x),more:`class="${byId[x.id].k}" aria-pressed="${i===picked}" aria-label="${title(x)}"`})).join('')}</div></footer></div>`
+  }
   function shop() {
     match(g.shop.cards.filter(c => !c.sold).map(c => c.id))
     const many = g.shop.cards.length, drinks = items.filter(i => i.k==='saft'), place = placeOf(g.wave)
     return `<div class="phase-scene phase-shelf" style="--glow:${place.glow};--edge:${place.edge}">
-      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">Shop<small>${t('nach Welle','after wave')} ${g.wave}</small></h2><div><strong class="phase-cores">${number(g.cores)} ${g.cores===1 ? t('Kern','core') : t('Kerne','cores')}</strong>${button('undo',undefined,`${symbol('undo')}<span>${t('Rückgängig','Undo')}</span>`,{off:!g.shop.past.length,more:'class="phase-word"'})}</div></header>
+      <header class="phase-upper"><h2 id="phase-title" tabindex="-1">Shop<small>${g.endless ? t('Endlos','Endless') : t('nach Welle','after wave')} ${g.wave}</small></h2><div>
+        ${g.endless ? button('forge',undefined,`★ ${available(g)} · ${t('Sternenschmiede','Star Forge')}`,{off:available(g)<1 || !g.bag.some(eligible) || !!g.shop.shard,more:'class="phase-word phase-stars"'}) : ''}<strong class="phase-cores">${number(g.cores)} ${g.cores===1 ? t('Kern','core') : t('Kerne','cores')}</strong>${button('undo',undefined,`${symbol('undo')}<span>${t('Rückgängig','Undo')}</span>`,{off:!g.shop.past.length,more:'class="phase-word"'})}</div></header>
       <section class="phase-floor">
         <div class="phase-self"><p class="phase-purse" ${g.purse>=1e6 ? 'data-long' : ''}><strong>${number(g.purse)}</strong><span>${t('Punkte','points')}</span></p>
           <div class="phase-body" data-hero="${g.kit.id}" data-size="${Math.min(1.35,Math.max(.7,g.v.size))}">${figure('hero:'+g.kit.id)}</div>
@@ -12082,8 +12359,9 @@ function shelves(root, g, {t, number, sound, done}) {
     const more = g.state==='shop' && g.wide===1
     if (more) { g.wide = 2; note = (note+' '+(g.woken ? t('Du bekommst einen achten Platz.','You get an eighth place.') : t('Alles auf +5: Du bekommst einen achten Platz.','Everything at +5: you get an eighth place.'))).trim() }
     const top = root.scrollTop
-    root.innerHTML = g.state==='prize' ? prize() : waking ? rouse() : shop()
+    root.innerHTML = g.state==='prize' ? prize() : forging ? forge() : waking ? rouse() : shop()
     shown = -1
+    if (forging) return root.querySelector('h2').focus({preventScroll:true})
     if (waking) {
       const still = g.calm || matchMedia('(prefers-reduced-motion:reduce)').matches
       play(root,[...root.querySelectorAll('canvas[data-form]')].map(o => stage(o,{hero:g.kit.id,wave:g.wave,awake:[g.bag[picked].id,o.dataset.form],calm:still})),still)
@@ -12143,7 +12421,24 @@ function shelves(root, g, {t, number, sound, done}) {
       picked = -1
       return show('start')
     }
-    if (what==='buy') {
+    if (what==='forge') {
+      if (!eligible(g.bag[picked])) picked = g.bag.findIndex(eligible)
+      if (picked<0) return
+      look = -1
+      forging = true
+      note = ''
+      sound('unveil')
+    } else if (what==='target') {
+      picked = at
+      sound('roll')
+    } else if (what==='back') {
+      forging = false
+    } else if (what==='infuse') {
+      if (!infuse(g,picked,at)) return
+      forging = false
+      note = ''
+      sound('forge')
+    } else if (what==='buy') {
       const {id} = g.shop.cards[at]
       if (!buy(g,at)) return
       const used = [...new Set(before.filter(x => !g.bag.some(y => y.id===x)))]
@@ -12651,6 +12946,8 @@ define('phase-shift/index.js',($need, $out) => {
 let boltsOf,bonds,tints; $need('phase-shift/bolts.js',m => { boltsOf = m.boltsOf; bonds = m.bonds; tints = m.tints })
 let openBook; $need('phase-shift/book-view.js',m => { openBook = m.openBook })
 let placeOf; $need('phase-shift/places.js',m => { placeOf = m.placeOf })
+let passiveChoice; $need('phase-shift/boon-view.js',m => { passiveChoice = m.passiveChoice })
+let passives; $need('phase-shift/passives.js',m => { passives = m.passives })
 let choice,ultimate; $need('phase-shift/talent-view.js',m => { choice = m.choice; ultimate = m.ultimate })
 let animateCard,flourish,moonArch,moonGate,starlight; $need('phase-shift/run-card.js',m => { animateCard = m.animateCard; flourish = m.flourish; moonArch = m.moonArch; moonGate = m.moonGate; starlight = m.starlight })
 let podium; $need('phase-shift/records.js',m => { podium = m.podium })
@@ -13136,7 +13433,7 @@ function openArena(lang) {
     wrap.inert = true
   }
   const fade = o => { if (!still.matches) o.animate([{opacity:0},{opacity:1}],{duration:240,easing:'ease-out'}) }
-  const between = () => ['shop','prize','map','room','talent','ult','melt'].includes(game.state)
+  const between = () => ['shop','passive','prize','map','room','talent','ult','melt'].includes(game.state)
   // Everything between two waves: the map, a stop, an upgrade for Q, the choice and the shop
   function market(again) {
     halt('shop')
@@ -13147,7 +13444,8 @@ function openArena(lang) {
     store.dataset.place = placeOf(game.wave).id // the land behind it, for the 3D version
     reflow = null
     const done = () => { if (between()) return market(); store.replaceChildren(); reflow = null; seen = 0; go() }
-    if (game.state==='map') reflow = chart(store,game,{t,number,sound,done})
+    if (game.state==='passive') passiveChoice(store,game,{t,sound,done})
+    else if (game.state==='map') reflow = chart(store,game,{t,number,sound,done})
     else if (game.state==='room') parlour(store,game,{t,sound,done,talk,rooms})
     else if (game.state==='talent') choice(store,game,{t,number,sound,done})
     else if (game.state==='ult') ultimate(store,game,{t,number,sound,done})
@@ -13221,16 +13519,22 @@ function openArena(lang) {
         <button class="phase-go phase-in" data-act="locker"></button>
       </div></div>`}
   }
+  function trait() {
+    if (!game.passive) return ''
+    const p = passives[game.kit.id][game.passive.at]
+    return `<p class="phase-passive"><b>${t(p.de,p.en)}</b> · ${t(p.text,p.tip)}</p>`
+  }
+  const progress = () => game.endless ? `<b>${t('Endlos','Endless')} · ${t('Welle','Wave')} ${game.wave}</b>` : way(game.wave || 1,finale,t)
   function pausePage() {
     return {ready:dial,page:`<div class="phase-scene phase-halt"><canvas class="phase-dim" aria-hidden="true"></canvas>
       ${upper(`Pause ${sky()}`,`${small(lang)}${screenButton()}`)}
       <div class="phase-view">${me()}
         <section class="phase-sheet phase-glass"><div class="phase-facts">
           <dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>
-          <div class="phase-grows">${scaling(game,t,number)}</div>${mastering()}</div><div class="phase-tell" aria-live="polite"></div></section>
+          ${trait()}<div class="phase-grows">${scaling(game,t,number)}</div>${mastering()}</div><div class="phase-tell" aria-live="polite"></div></section>
         ${standing(game.score,unlocked(news.length>3 ? 2 : 3))}
         ${panes()}</div>
-      <div class="phase-lower"><button class="phase-edge" data-act="quit">${quitting[0]}</button>${way(game.wave || 1,finale,t)}<button class="phase-go" data-act="play">${symbol('play')}${t('Weiter','Resume')}</button></div></div>`}
+      <div class="phase-lower"><button class="phase-edge" data-act="quit">${quitting[0]}</button>${progress()}<button class="phase-go" data-act="play">${symbol('play')}${t('Weiter','Resume')}</button></div></div>`}
   }
   function endPage() {
     if (!game.score) scores.save(0,game.wave)
@@ -13245,9 +13549,9 @@ function openArena(lang) {
     const details = `<div class="phase-details phase-sheet phase-glass" hidden>
       <nav><button data-act="outcome" aria-pressed="true">${t('Runde','Run')}</button><button data-act="records" aria-pressed="false">${t('Alle Bestwerte','All records')}</button></nav>
       ${highlights.list}<div class="phase-outcome">
-        <h2>${t(game.kit.de,game.kit.en)} · Level ${game.hero.level}</h2>
+        <h2>${t(game.kit.de,game.kit.en)} · Level ${game.hero.level}</h2>${trait()}
         ${won ? `<p class="phase-won">${t(`Alle ${finale} Wellen geschafft`,`All ${finale} waves cleared`)}</p>` : ''}
-        ${way(game.wave || 1,finale,t)}
+        ${progress()}
         ${standing(game.score,`<p class="phase-past">${t('Bestwert','Best score')} <b>${number(scores.read().best ?? 0)}</b></p>${unlocked()}`)}
         ${look || `<dl class="phase-stats" aria-label="${t('Deine Werte','Your values')}">${sheet(game,t,number,true)}</dl>`}
         ${game.fell ? sworn(game.fell) : ''}${mastering()}
@@ -13257,7 +13561,7 @@ function openArena(lang) {
       dial()
       if (!game.calm && !still.matches) animateCard(veil)
     },page:`<div class="phase-scene phase-halt phase-over"><canvas class="phase-dim" aria-hidden="true"></canvas>
-      ${upper(`${won ? t('Geschafft','Victory') : t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
+      ${upper(`${won ? t('Geschafft','Victory') : game.endless ? t('Endlos · Sieg gesichert','Endless · Victory secured') : t('Runde vorbei','Run over')} ${sky()}`,`${small(lang)}${screenButton()}`)}
       <div class="phase-view">${starlight()}
         <section class="phase-me phase-portrait" aria-label="${t(game.kit.de,game.kit.en)}">
           ${moonGate()}<div class="phase-stand" ${game.calm || still.matches ? 'data-still' : ''}></div>
@@ -13266,7 +13570,7 @@ function openArena(lang) {
         <section class="phase-finish"><div class="phase-facts">${summary}${details}</div><div class="phase-tell phase-glass" aria-live="polite"></div></section>
         ${panes()}</div>
       <div class="phase-lower"><div class="phase-words">${word('details','cup',t('Details','Details'),'aria-expanded="false"')}${word('lobby','person',t('Figur und Mond','Figure and moon'))}${word('book','book',t('Akte','File'))}</div>
-        <button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button></div></div>`}
+        ${won ? `<div class="phase-words"><button class="phase-edge" data-act="play">${t('Neue Runde','Play again')}</button><button class="phase-go" data-act="endless">${symbol('play')}${t('Endlos ab Welle 61','Endless from wave 61')}</button></div>` : `<button class="phase-go" data-act="play">${symbol('play')}${t('Neue Runde','Play again')}</button>`}</div></div>`}
   }
   // You in the ring of your items, and your combos below
   function dial() {
@@ -13339,8 +13643,8 @@ function openArena(lang) {
     fade(b || link ? box : find('.phase-facts'))
   }
   const rules = own => `<div>${tiers.map(([n,s]) => `<span ${s===own ? 'data-on' : ''}>${emblem(s)}<span>${s} <b>${number(n)}</b></span></span>`).join('')}</div>
-    <p>${t(`Auf der Karte wählst du deinen Weg. Jede fünfte Welle ist ein Boss, danach kommt der Shop. Nach Welle 20, 40, 60 und 80 wählst du vorher eins von drei prismatischen Items. Nach Welle ${finale} hast du gewonnen, und der nächste Mond geht auf: Mit ihm wird es schwerer. Je schneller du bist, desto mehr Punkte gibt jeder Kill, bis zum Doppelten. Im Shop bezahlst du mit deinen Punkten, der Stern zeigt, was dir gerade am meisten bringt. Kerne verstärken Werte und Fähigkeiten deiner Items. Ein Item auf +${top} kann einmal im Lauf erwachen. Damit, oder wenn alle ${slots} auf +${top} sind, bekommst du einen Platz mehr. Nach dem Boss von Welle ${meltAt} machst du im Schmelzofen einmal aus zwei Items eins. Mit jedem Level wirst du von selbst stärker. Mit Level ${talentAt[0]}, ${talentAt[1]} und ${talentAt[2]} baust du dein Q aus. Mit Level 6 wählst du eine von zwei Ults, mit 11 und 16 wird sie stärker. Manche Items ergeben zusammen eine Kombo, Tipps dazu stehen in der Akte. Für den Rang zählt alles, was du verdient hast. Nach jeder zweiten Welle heilst du ein Sechstel deiner Health. Dauert eine Welle sehr lange, treffen die Gegner härter. Nur eine Einschätzung in Phase Shift.`,
-      `You choose your way on the map. Every fifth wave is a boss, then the shop opens. After waves 20, 40, 60 and 80 you first choose one of three prismatic items. After wave ${finale} you have won, and the next moon rises: it makes everything harder. The faster you are, the more points every kill gives, up to twice as many. You pay with your points in the shop, the star shows what helps you most right now. Cores strengthen the values and abilities of your items. Once in a run an item at +${top} can wake up. With that, or once all ${slots} are at +${top}, you get one more place. After the boss of wave ${meltAt} a furnace turns two items into one, once in a run. With every level you get stronger on your own. At levels ${talentAt[0]}, ${talentAt[1]} and ${talentAt[2]} you build up your Q. At level 6 you choose one of two ultimate abilities, at 11 and 16 it becomes stronger. Some items form a combo together, the file has hints. Your rank counts everything you have earned. After every second wave you heal a sixth of your Health. If a wave takes very long, enemies hit harder. Ranks apply only to Phase Shift.`)}</p>`
+    <p>${t(`Auf der Karte wählst du deinen Weg. Jede fünfte Welle ist ein Boss, danach kommt der Shop. Nach Welle 10, 20, 30, 40 und 50 wählst du vorher eins von drei prismatischen Items. Nach Welle ${finale} hast du gewonnen, und der nächste Mond geht auf. Danach kannst du endlos weiterspielen. Jeder Boss gibt dir einen Stern für die Sternenschmiede im Shop. Verkaufte Items geben ihre Sterne zurück. Je schneller du bist, desto mehr Punkte gibt jeder Kill, bis zum Doppelten. Im Shop bezahlst du mit deinen Punkten, der Stern zeigt, was dir gerade am meisten bringt. Kerne verstärken Werte und Fähigkeiten deiner Items. Ein Item auf +${top} kann einmal im Lauf erwachen. Damit, oder wenn alle ${slots} auf +${top} sind, bekommst du einen Platz mehr. Ab Welle ${meltAt} kannst du einmal zwei Items verschmelzen. Im Endlosmodus kehrt der Ofen alle zehn Wellen zurück. Mit jedem Level wirst du von selbst stärker. Mit Level ${talentAt[0]}, ${talentAt[1]} und ${talentAt[2]} baust du dein Q aus. Mit Level 6 wählst du eine von zwei Ults, mit 11 und 16 wird sie stärker. Manche Items ergeben zusammen eine Kombo, Tipps dazu stehen in der Akte. Für den Rang zählt alles, was du verdient hast. Nach jeder zweiten Welle heilst du ein Sechstel deiner Health. Dauert eine Welle sehr lange, treffen die Gegner härter. Nur eine Einschätzung in Phase Shift.`,
+      `You choose your way on the map. Every fifth wave is a boss, then the shop opens. After waves 10, 20, 30, 40 and 50 you first choose one of three prismatic items. After wave ${finale} you have won, and the next moon rises. You can continue in endless mode. Each boss grants a star for the Star Forge in the shop. Sold items return their stars. The faster you are, the more points every kill gives, up to twice as many. You pay with your points in the shop, the star shows what helps you most right now. Cores strengthen the values and abilities of your items. Once in a run an item at +${top} can wake up. With that, or once all ${slots} are at +${top}, you get one more place. From wave ${meltAt} you can fuse two items once. In endless mode the furnace returns every ten waves. With every level you get stronger on your own. At levels ${talentAt[0]}, ${talentAt[1]} and ${talentAt[2]} you build up your Q. At level 6 you choose one of two ultimate abilities, at 11 and 16 it becomes stronger. Some items form a combo together, the file has hints. Your rank counts everything you have earned. After every second wave you heal a sixth of your Health. If a wave takes very long, enemies hit harder. Ranks apply only to Phase Shift.`)}</p>`
   const meter = part => `<i class="phase-meter"><u style="transform:scaleX(${Math.min(1,part).toFixed(3)})"></u></i>`
   // Two ways to the stronger ultimate ability. The bar shows the one that has come further.
   function trial(u) {
@@ -13474,6 +13778,12 @@ function openArena(lang) {
       change.catch(() => { find('[data-act=fullscreen]').hidden = true })
     }
     if (a==='renew') location.reload()
+    if (a==='endless' && mode==='end' && game.continueEndless()) {
+      ending = 0
+      veil.hidden = true
+      sound('unveil')
+      return market()
+    }
     if (a==='play' && mode!=='play') resume()
     const end = find('[data-act=quit]')
     if (a==='quit') end.hasAttribute('data-sure') ? finish() : quit(end)
@@ -13608,7 +13918,7 @@ function openArena(lang) {
 Object.assign($out,{scoreBook,openArena})
 })
 define('rules/texts.js',($need, $out) => {
-const sheet = "\n#phase{\n--ink:#05050c;--rim:0 0 0 3px var(--ink);--key:0 0 0 3px var(--ink),0 3px 0 3px var(--ink);\n--bold:.075em 0 var(--ink),.065em .037em var(--ink),.038em .065em var(--ink),0 .075em var(--ink),-.037em .065em var(--ink),-.065em .037em var(--ink),-.075em 0 var(--ink),-.065em -.037em var(--ink),-.038em -.065em var(--ink),0 -.075em var(--ink),.038em -.065em var(--ink),.065em -.038em var(--ink);\n--film:#000;--pick:#b794ff;--on-pick:#150b28;--quiet:#c4bfd3;--good:#86e8a6;--side:clamp(16px,3.2vw,56px);\n--bar:#262350;--mint:#78f6df;--lilac:#cdb4ff;--gold:#ffdc94;--soft:#d0cce8;--card:#302b60;--ground:#211f42;--deep:#17152f;\nposition:fixed;inset:0;z-index:10;isolation:isolate;overflow:hidden;outline:0;\ncolor:#f6f7ff;background:var(--bar);--face:Jost,Manrope,\"Segoe UI\",system-ui,sans-serif;font:500 16px/1.4 var(--face);letter-spacing:0;font-variant-numeric:tabular-nums;\nuser-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent\n}\n#phase:fullscreen{width:100%;height:100%}\n#phase *{box-sizing:border-box}\n#phase [hidden]{display:none!important}\n#phase :is(h1,h2,h3,p,dl,dd){margin:0}\n#phase svg{fill:#000;stroke:none;stroke-width:1;width:auto;height:auto;overflow:visible}\n#phase button{appearance:none;display:block;margin:0;padding:0;border:0;min-height:0;background:none;color:inherit;font:inherit;letter-spacing:0;border-radius:9px;cursor:pointer;touch-action:manipulation}\n#phase button:disabled{cursor:default}\n#phase :focus-visible{outline:3px solid var(--mint);outline-offset:3px}\n#phase h2:focus-visible{outline:0}\n#phase kbd{font:600 15px/1 var(--face)}\n#phase :is(.phase-upper,.phase-lower){position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px 28px;padding-inline:max(var(--side),env(safe-area-inset-left)) max(var(--side),env(safe-area-inset-right));background:var(--film);color:#fff}\n#phase .phase-upper{min-height:64px}\n#phase :is(.phase-upper,.phase-lower)>div{display:flex;align-items:center;gap:10px 28px;min-width:0}\n#phase .phase-upper h2{font-size:23px;font-weight:600;letter-spacing:0}\n#phase .phase-upper h2 small{margin-left:18px;font-size:18px;font-weight:400;color:var(--quiet)}\n#phase :is(.phase-go,.phase-edge){display:flex;align-items:center;justify-content:center;gap:11px;min-height:50px;padding:0 24px;border-radius:5px;font-size:19px;font-weight:500}\n#phase .phase-go{background:var(--pick);color:var(--on-pick);font-size:20px;font-weight:600}\n#phase .phase-go:hover{background:#cdb4ff}\n#phase .phase-go:disabled{background:#3a3546;color:var(--quiet)}\n#phase .phase-edge{border:1.5px solid rgb(255 255 255/.4)}\n#phase .phase-edge:hover{background:#ffffff1a}\n#phase .phase-word{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px;font-weight:500;white-space:nowrap}\n#phase .phase-word:hover{color:#dccaff}\n#phase :is(.phase-go,.phase-edge,.phase-word) svg{flex:none;width:17px;height:17px}\n#phase .phase-word svg{color:var(--quiet)}\n#phase .phase-word:disabled{color:#8f8a9e}\n#phase .phase-word:disabled svg{opacity:.5}\n#phase .phase-flip i{flex:none;width:44px;height:24px;padding:3px;border-radius:12px;background:#55506a}\n#phase .phase-flip u{display:block;width:18px;height:18px;border-radius:9px;background:#fff;transition:transform .2s}\n#phase .phase-flip[aria-pressed=true] i{background:var(--pick)}\n#phase .phase-flip[aria-pressed=true] u{background:var(--on-pick);transform:translateX(20px)}\n@media (max-width:639px),(max-height:510px){\n#phase .phase-upper{min-height:48px}\n#phase .phase-upper h2{font-size:20px}\n#phase .phase-upper h2 small{margin-left:10px;font-size:15px}\n#phase :is(.phase-go,.phase-edge){min-height:46px;padding:0 16px;font-size:17px}\n#phase .phase-word{font-size:16px}\n#phase .phase-shelf>.phase-upper,#phase .phase-shelf>.phase-upper>div{gap:14px}\n#phase .phase-shelf>.phase-upper .phase-cores{font-size:17px}\n}\n#phase .phase-shop:has(>.phase-scene){background:radial-gradient(ellipse 95% 75% at 50% 42%,#4d4091,#2b2457 62%,#1a1535)}\n#phase .phase-scene{display:grid;grid-template:auto 1fr auto/minmax(0,1fr);min-height:100%}\n#phase .phase-scene>.phase-upper{position:sticky;top:0;z-index:4}\n#phase .phase-scene>.phase-lower{position:sticky;bottom:0;z-index:4;min-height:84px;padding-block:14px max(14px,env(safe-area-inset-bottom))}\n#phase .phase-scene :is(h3,h4,b,dd){font-weight:600;letter-spacing:0}\n#phase .phase-scene p{font-weight:500}\n#phase .phase-scene .phase-values{color:var(--good);font-size:16px}\n#phase .phase-scene em{display:block;color:var(--gold);font-weight:500}\n#phase .phase-scene .phase-tie{border-radius:24%}\n#phase .phase-deck{display:grid;gap:clamp(12px,1.6vw,28px);align-content:center;justify-content:center;grid-template-columns:repeat(3,minmax(0,350px));padding:clamp(14px,3vh,36px) max(var(--side),env(safe-area-inset-left))}\n#phase [data-two]>.phase-deck{grid-template-columns:repeat(2,minmax(0,420px))}\n#phase .phase-deck article{display:grid;grid-template-rows:auto auto 1fr auto;gap:12px;padding:16px;border:1px solid rgb(255 255 255/.16);border-radius:16px;background:rgb(15 14 20/.86)}\n#phase .phase-deck article[data-on]{border-color:var(--pick)}\n#phase .phase-deck h3{display:flex;align-items:center;gap:10px;font-size:22px}\n#phase .phase-deck article>p{font-size:17px;line-height:1.45;color:#fff}\n#phase .phase-deck article>.phase-soft{font-size:15px;color:var(--quiet)}\n#phase .phase-deck :is(canvas,.phase-twin){position:static;width:100%;height:auto;aspect-ratio:16/9;border-radius:6px;cursor:default;background:radial-gradient(ellipse at center,var(--glow),var(--edge))}\n#phase .phase-twin{display:flex;align-items:center;justify-content:center;gap:6%}\n#phase .phase-twin img{width:27%;height:auto;border-radius:22%;box-shadow:0 0 0 2px #ffe9b0,0 0 0 4px #000}\n#phase .phase-prize:not(.phase-learn) article{justify-items:center;text-align:center;padding-top:28px}\n#phase .phase-prize:not(.phase-learn) article>:is(.phase-go,p){justify-self:stretch}\n#phase .phase-prize:not(.phase-learn) h3{justify-content:center}\n#phase .phase-prize .phase-shot{width:116px;height:116px;margin-bottom:6px}\n#phase .phase-prize .phase-fits{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:var(--quiet)}\n#phase .phase-prize .phase-fits img{width:30px;height:30px}\n#phase .phase-learn[data-two] article{grid-template-rows:auto auto 1fr auto auto}\n#phase .phase-prize .phase-lower{justify-content:center;flex-wrap:wrap}\n#phase .phase-learn .phase-lower{justify-content:flex-start}\n#phase .phase-prize .phase-lower>p{font-size:17px;color:var(--quiet)}\n#phase .phase-prize .phase-lower>p b{color:#fff}\n#phase .phase-prize .phase-change{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;margin:0;font-size:17px;font-weight:500}\n#phase .phase-prize .phase-change:empty{display:none}\n#phase .phase-prize .phase-change div{gap:8px}\n#phase .phase-give{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 28px;flex:1 0 100%;padding-bottom:20px}\n#phase .phase-give p{font-size:17px}\n#phase .phase-give .phase-slots{grid-template-columns:repeat(var(--n),minmax(0,54px))}\n#phase .phase-give .phase-slots button{aspect-ratio:auto}\n#phase .phase-give .phase-slots img{height:auto;aspect-ratio:1}\n#phase .phase-give small{display:block;margin-top:6px;font-size:14px;color:var(--gold)}\n@media (max-width:699px){\n#phase :is(.phase-deck,[data-two]>.phase-deck){grid-template-columns:minmax(0,1fr)}\n#phase .phase-prize:not(.phase-learn) h3{justify-content:flex-start}\n#phase .phase-prize article,#phase .phase-prize:not(.phase-learn) article{grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto;gap:8px 14px;justify-items:start;text-align:left;padding:12px}\n#phase .phase-prize article>:is(p,.phase-go){grid-column:1/-1}\n#phase .phase-prize .phase-shot{width:64px;height:64px;margin:4px}\n#phase .phase-prize .phase-fits{justify-content:flex-start}\n#phase .phase-deck h3{font-size:19px}\n#phase .phase-deck article>p{font-size:16px}\n#phase .phase-learn article,#phase .phase-learn[data-two] article{grid-template-columns:40% minmax(0,1fr);grid-template-rows:auto 1fr auto}\n#phase .phase-learn :is(canvas,.phase-twin){grid-row:1/3;align-self:start}\n#phase .phase-learn .phase-deck article>p:not(.phase-soft){grid-column:2;font-size:15px}\n#phase .phase-prize article>.phase-go{justify-self:stretch}\n#phase .phase-scene>.phase-lower{min-height:56px;padding-block:8px max(8px,env(safe-area-inset-bottom))}\n}\n@media (max-height:510px) and (min-width:700px){\n#phase .phase-deck{padding-block:10px;gap:12px}\n#phase .phase-prize:not(.phase-learn) h3{justify-content:flex-start}\n#phase .phase-deck article,#phase .phase-prize:not(.phase-learn) article{gap:7px;padding:10px}\n#phase .phase-prize:not(.phase-learn) article{grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto 1fr auto;justify-items:start;text-align:left}\n#phase .phase-prize:not(.phase-learn) article>:is(p,.phase-go){grid-column:1/-1}\n#phase .phase-prize .phase-shot{width:54px;height:54px;margin:4px}\n#phase .phase-deck h3{font-size:18px}\n#phase .phase-deck article>p{font-size:14.5px;line-height:1.35}\n#phase .phase-learn :is(canvas,.phase-twin){aspect-ratio:24/9;object-fit:cover}\n#phase .phase-twin img{width:20%}\n#phase .phase-scene>.phase-lower{min-height:44px;padding-block:6px max(6px,env(safe-area-inset-bottom))}\n}\n#phase .phase-forge>section{display:grid;grid-template-columns:minmax(0,620px) minmax(0,430px);gap:clamp(20px,4vw,72px);align-items:center;justify-content:center;padding:24px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-pot{position:relative;width:100%;aspect-ratio:520/200}\n#phase .phase-pot>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}\n#phase .phase-pot :is(button,.phase-done){position:absolute;width:16.2%;aspect-ratio:1;border-radius:12%;background:none}\n#phase .phase-pot button{top:16%}\n#phase .phase-pot button:nth-of-type(1){left:3%}\n#phase .phase-pot button:nth-of-type(2){right:3%}\n#phase .phase-pot img{width:100%;height:100%}\n#phase .phase-pot button:not(:has(img)){border:1.5px dashed rgb(255 255 255/.45);background:rgb(15 14 20/.6)}\n#phase .phase-pot .phase-done{left:50%;top:-4%;width:20%;margin-left:-10%}\n#phase .phase-pot :is(.phase-hot,.phase-run){opacity:0;transition:opacity .8s ease}\n#phase .phase-pot[data-one] .phase-run:first-of-type,#phase .phase-pot[data-two] .phase-run:last-of-type{opacity:1}\n#phase .phase-pot[data-one][data-two] .phase-hot{opacity:1}\n#phase .phase-forge .phase-deck{display:block;min-height:250px;padding:0}\n#phase .phase-forge .phase-deck>p{margin-top:36px;padding:24px;border-radius:16px;background:rgb(15 14 20/.86);font-size:19px;line-height:1.5}\n#phase .phase-forge article{grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto;gap:14px 20px;padding:22px}\n#phase .phase-forge article>p{grid-column:1/-1}\n#phase .phase-forge .phase-shot{width:64px;height:64px;margin:4px}\n#phase .phase-forge .phase-slots{display:grid;grid-template-columns:repeat(var(--n),54px);gap:14px}\n#phase .phase-forge .phase-lower .phase-edge{white-space:nowrap}\n#phase .phase-forge .phase-slots button[data-on]{opacity:.35}\n#phase .phase-scene .phase-slots button[aria-pressed=true]{outline-color:var(--pick);outline-offset:3px}\n#phase .phase-forge .phase-slots [data-on] small{display:none}\n#phase .phase-forge .phase-slots button:disabled{opacity:.4}\n#phase .phase-scene .phase-slots span{border:1.5px dashed rgb(255 255 255/.35);border-radius:12%;background:none;box-shadow:none}\n#phase .phase-forge .phase-slots small{position:absolute;left:auto;right:-6px;top:-8px;padding:0 4px;border-radius:4px;background:#000;color:var(--pick);font-size:13px;line-height:17px}\n@media (max-width:899px){\n#phase .phase-forge>section{grid-template-columns:minmax(0,560px);align-content:start}\n#phase .phase-forge .phase-deck>p{margin-top:0;padding:16px;font-size:17px}\n#phase .phase-forge .phase-lower{flex-wrap:wrap;justify-content:center}\n#phase .phase-forge .phase-lower>*{flex:1 0 100%;justify-content:center}\n#phase .phase-forge .phase-slots{grid-template-columns:repeat(var(--n),minmax(0,54px))}\n}\n@media (max-width:480px){#phase .phase-forge .phase-lower .phase-edge{padding:0 10px}#phase .phase-forge .phase-lower>div{gap:10px}}\n@media (max-height:510px) and (min-width:640px){\n#phase .phase-forge>section{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding-block:12px}\n#phase .phase-forge .phase-deck{min-height:190px}\n#phase .phase-forge .phase-deck>p{margin-top:10px;padding:14px;font-size:15px}\n#phase .phase-forge article{padding:12px}\n#phase .phase-forge .phase-slots{grid-template-columns:repeat(var(--n),42px);gap:12px}\n}\n#phase .phase-shop:has(>.phase-shelf){background:linear-gradient(#12112a,#2a2657 38%,#221e49 38.2%,#15122f)}\n#phase .phase-shelf{--bar:208px;--ware:clamp(84px,7vw,124px);position:relative}\n#phase .phase-shelf>.phase-upper h2{white-space:nowrap}\n#phase .phase-shelf>.phase-upper .phase-cores{font-size:20px;white-space:nowrap;font-weight:600;color:var(--pick)}\n#phase .phase-floor{position:relative;margin-bottom:var(--bar);background:linear-gradient(rgb(7 9 26/.62),rgb(7 9 26/.2) 48%,rgb(7 9 26/.62) 84%)}\n#phase .phase-self{position:absolute;left:0;top:0;bottom:0;width:24.5%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 12px 26px}\n#phase .phase-purse{display:flex;flex-direction:column;align-items:center;line-height:1;text-shadow:0 3px 0 rgb(0 0 0/.45),0 0 26px rgb(8 4 24/.8)}\n#phase .phase-purse strong{font-size:clamp(50px,5.4vw,96px);font-weight:700;letter-spacing:-.01em;color:#ffd23f}\n#phase .phase-purse[data-long] strong{font-size:clamp(42px,4.3vw,76px)}\n#phase .phase-purse span{margin-top:4px;font-size:20px;font-weight:600;color:#ffe9a3}\n#phase .phase-body{position:relative;flex:1;align-self:stretch;min-height:60px;margin:10px 0 14px}\n#phase .phase-body:before{content:'';position:absolute;left:50%;bottom:0;width:220px;max-width:90%;height:26px;border-radius:50%;background:rgb(5 4 16/.55);transform:translate(-50%,45%)}\n#phase .phase-body svg{position:absolute;left:50%;bottom:0;width:min(100%,290px);height:100%;transform:translateX(-50%)}\n#phase .phase-self .phase-edge{background:rgb(15 14 20/.72);font-size:18px;white-space:nowrap}\n#phase .phase-shelf .phase-edge:disabled{border-color:rgb(255 255 255/.18);color:var(--quiet)}\n#phase .phase-stands{position:absolute;left:24.5%;right:1.4%;top:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}\n#phase .phase-stands article{position:relative;display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;padding-bottom:54px;text-align:center}\n#phase .phase-ware{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;border-radius:12px;font-size:20px;line-height:1.25;text-shadow:0 1px 8px rgb(6 2 20/.9)}\n#phase .phase-stands b{display:block;max-width:100%;padding:0 4px;font-weight:600;overflow-wrap:break-word;hyphens:auto}\n#phase .phase-ware .phase-shot{z-index:1;width:var(--ware);height:var(--ware);margin-bottom:calc(var(--ware)*-.2);transition:transform .25s ease-out}\n#phase .phase-ware .phase-shot img{border-radius:12%}\n#phase .phase-ware:hover .phase-shot{transform:translateY(-4px)}\n#phase .phase-ware[aria-pressed=true] .phase-shot{transform:translateY(-10px)}\n#phase .phase-ware[aria-pressed=true] .phase-shot img:not(.phase-half){box-shadow:0 0 0 4px var(--pick),0 0 0 8px #000}\n#phase .phase-cost{font-weight:500}\n#phase .phase-ware[aria-pressed=true] .phase-cost{font-weight:600;color:var(--pick)}\n#phase .phase-cost s{color:var(--quiet);font-weight:400}\n#phase .phase-block{position:relative;display:block;width:94%;height:calc(var(--ware)*.5);margin-bottom:10px}\n#phase .phase-block:before{content:'';position:absolute;inset:24% 0 0;border-radius:50%;background:#2c2660;box-shadow:0 0 0 4px #000}\n#phase .phase-block:after{content:'';position:absolute;inset:0 0 24%;border-radius:50%;border:4px solid #8f7bff;background:#443a86;box-shadow:0 0 0 1.5px #000}\n#phase .phase-stands [data-on] .phase-block:after{background:#5b4cb0;border-color:#c9b4ff}\n#phase .phase-beam{position:absolute;left:-14%;right:-14%;top:0;bottom:130px;clip-path:polygon(41% 0,59% 0,100% 100%,0 100%);background:linear-gradient(rgb(226 208 255/.34),rgb(226 208 255/.05) 84%,rgb(226 208 255/0));pointer-events:none}\n#phase .phase-stands .sold b{padding-bottom:25px;font-size:18px;font-weight:500;color:var(--quiet)}\n#phase .phase-mate{z-index:2;display:flex;align-items:center;gap:6px;margin-bottom:9px;padding:4px 8px 4px 5px;border-radius:6px;background:#000;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap}\n#phase .phase-mate img{width:22px;height:22px;border-radius:4px}\n#phase .phase-mate[style] img{box-shadow:0 0 0 2px var(--tie)}\n#phase .phase-ware .phase-star{left:-15px;top:-15px;z-index:2}\n#phase .phase-sips{position:absolute;z-index:3;right:max(var(--side),env(safe-area-inset-right));top:18px;display:grid;justify-items:end;gap:8px}\n#phase .phase-sips>.phase-edge{min-height:44px;padding:0 16px;background:rgb(15 14 20/.86);font-size:18px}\n#phase .phase-sips>.phase-edge svg{width:14px;height:14px;transition:transform .25s}\n#phase .phase-sips>[aria-expanded=true] svg{transform:rotate(180deg)}\n#phase .phase-juices{display:grid;grid-template-columns:repeat(2,minmax(0,190px));gap:2px 10px;padding:8px;border-radius:12px;border:1px solid rgb(255 255 255/.16);background:rgb(15 14 20/.9)}\n#phase .phase-sip{display:flex;align-items:center;gap:12px;min-height:50px;padding:4px 12px 4px 7px;border-radius:8px;text-align:left;font-size:16px;line-height:1.2;white-space:nowrap}\n#phase .phase-sips>.phase-sip{background:rgb(15 14 20/.86);border:1px solid rgb(255 255 255/.16)}\n#phase .phase-sip:not(:disabled):hover{background:#ffffff1f}\n#phase .phase-sip img{flex:none;width:36px;height:36px;border-radius:12%}\n#phase .phase-sip b{font-weight:600}\n#phase .phase-sip em{display:inline;font-style:normal;font-weight:600;color:var(--pick)}\n#phase .phase-sip small{display:block;font-size:15px;color:#e2ddf0}\n#phase .phase-sip:disabled :is(b,em,small){color:#a8a3b8}\n#phase .phase-sip:disabled img{opacity:.5}\n@media (min-width:900px) and (min-height:600px){\n#phase .phase-stands[data-many]{--ware:min(calc((100vh - 300px)*.185),calc(50vw/var(--n)*.62));right:calc(max(var(--side),env(safe-area-inset-right)) + 190px);padding:6px 0 44px;grid-template:1fr 1fr/repeat(var(--n),minmax(0,1fr))}\n#phase .phase-stands[data-many][data-sips]{right:calc(max(var(--side),env(safe-area-inset-right)) + 420px)}\n#phase .phase-stands[data-many] article{padding-bottom:0}\n#phase .phase-stands[data-many] :is(.phase-ware,.sold b){font-size:18px;line-height:1.2}\n#phase .phase-stands[data-many] .phase-block{width:min(94%,calc(var(--ware)*1.6));margin-bottom:6px}\n#phase .phase-stands[data-many] .phase-mate{margin-bottom:5px;padding-block:2px;font-size:14px}\n#phase .phase-stands[data-many] .phase-beam{bottom:90px}\n}\n#phase .phase-shelf>.phase-lower{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:auto minmax(0,1fr) 300px;align-items:start;gap:16px clamp(20px,3vw,52px);min-height:var(--bar);padding-block:24px max(18px,env(safe-area-inset-bottom))}\n#phase .phase-shelf .phase-own{display:block}\n#phase .phase-own>p{margin-bottom:13px;font-size:17px;color:var(--quiet)}\n#phase .phase-shelf .phase-slots{grid-template-columns:repeat(var(--n),52px);gap:13px}\n#phase .phase-shelf .phase-slots small{position:absolute;left:auto;right:-7px;top:-9px;padding:0 4px;border-radius:4px;background:#000;color:var(--pick);font-size:14px;font-weight:600;line-height:18px}\n#phase .phase-shelf .phase-caption{display:flex;flex-direction:column;align-items:center;gap:5px;max-width:820px;justify-self:center;text-align:center}\n#phase .phase-caption h3{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;font-size:26px}\n#phase .phase-caption>p{font-size:20px;line-height:1.38;text-wrap:balance}\n#phase .phase-caption .phase-values{font-size:18px}\n#phase .phase-caption .phase-said{color:#ffe08a;font-size:18px}\n#phase .phase-caption .phase-said:only-child{margin-top:34px;font-size:23px}\n#phase .phase-caption .phase-said:not(:only-child){position:absolute;left:24.5%;right:1.4%;bottom:100%;margin-bottom:12px;text-shadow:0 1px 8px rgb(6 2 20)}\n#phase .phase-caption .phase-bond{margin-top:2px;font-size:17px}\n#phase .phase-caption em{font-size:17px;font-style:normal;font-weight:500}\n#phase .phase-caption .phase-change{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px;margin:0;font-size:17px;font-weight:500}\n#phase .phase-caption .phase-change div{gap:8px}\n#phase .phase-parts{display:flex;align-items:center;gap:8px}\n#phase .phase-parts img{width:28px;height:28px;border-radius:5px;opacity:.5}\n#phase .phase-parts [data-on]{opacity:1;box-shadow:0 0 0 2px var(--good)}\n#phase .phase-shard{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin-top:10px}\n#phase .phase-shelf .phase-deal{display:grid;grid-template-columns:1fr auto;gap:8px 20px}\n#phase .phase-deal .phase-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:50px;padding:0}\n#phase .phase-acts>*{flex:1 1 auto}\n#phase .phase-acts>:is(.phase-go,small){flex:1 1 100%;text-align:center}\n#phase .phase-acts .phase-edge{min-height:42px;padding:0 12px;font-size:17px;white-space:nowrap}\n#phase .phase-acts small{font-size:17px;color:#ffe9b0}\n#phase .phase-on{justify-content:end;font-size:20px;font-weight:600}\n#phase .phase-on svg{width:15px;height:15px;color:#fff}\n@media (min-width:1000px) and (max-width:1599px){\n#phase .phase-shelf>.phase-lower{grid-template-columns:auto minmax(0,1fr) 272px}\n#phase .phase-shelf .phase-slots{--n:4}\n#phase .phase-ware,#phase .phase-stands .sold b{font-size:18px}\n}\n@media (max-width:999px){ \n#phase .phase-shelf{--ware:clamp(64px,11.5vw,118px)}\n#phase .phase-floor{display:grid;grid-template-rows:auto auto 1fr;margin-bottom:0}\n#phase .phase-self{position:relative;width:auto;display:grid;grid-template:auto auto/minmax(0,34%) minmax(0,1fr);justify-items:center;align-items:center;gap:8px 12px;padding:14px max(var(--side),env(safe-area-inset-left)) 6px}\n#phase .phase-body{grid-row:1/3;justify-self:stretch;margin:0;min-height:clamp(100px,12.5vh,200px)}\n#phase :is(.phase-purse,.phase-purse[data-long]) strong{font-size:clamp(44px,12vw,92px)}\n#phase .phase-purse span{font-size:17px}\n#phase .phase-sips{position:relative;right:auto;top:auto;justify-items:stretch;grid-template-columns:1fr 1fr;align-items:start;padding:4px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-sips>.phase-edge{min-height:50px}\n#phase .phase-juices{grid-row:2;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}\n#phase .phase-stands{order:3;position:relative;left:auto;right:auto;grid-template:1fr 1fr/repeat(3,minmax(0,1fr));gap:4px;padding:4px 6px 10px}\n#phase .phase-stands article{padding-bottom:6px}\n#phase .phase-ware,#phase .phase-stands .sold b{font-size:16px}\n#phase .phase-block{margin-bottom:6px}\n#phase .phase-beam{bottom:70px}\n#phase .phase-mate{margin-bottom:7px;font-size:14px}\n#phase .phase-shelf>.phase-lower{position:sticky;grid-template-columns:minmax(0,1fr);gap:10px;min-height:0;padding-block:12px max(12px,env(safe-area-inset-bottom))}\n#phase .phase-shelf .phase-caption{order:-1;justify-self:stretch;max-width:none;gap:3px}\n#phase .phase-caption h3{font-size:20px}\n#phase .phase-caption>p{font-size:16px}\n#phase .phase-caption :is(.phase-values,.phase-change,.phase-said,.phase-bond,em){font-size:15.5px}\n#phase .phase-caption .phase-said:only-child{margin-top:0;font-size:18px}\n#phase .phase-caption .phase-said:not(:only-child){position:static;margin:0}\n#phase .phase-own>p{display:none}\n#phase .phase-shelf .phase-slots{grid-template-columns:repeat(var(--n),minmax(0,52px));justify-content:center;gap:10px}\n#phase .phase-shelf .phase-deal{gap:0 20px}\n}\n@media (min-width:560px) and (max-width:999px) and (min-height:641px){ \n#phase :is(.phase-purse,.phase-purse[data-long]) strong{font-size:clamp(44px,9.5vw,92px)}\n#phase .phase-shelf .phase-deal{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}\n#phase .phase-deal .phase-acts{grid-column:1/2}\n}\n@media (max-height:640px) and (min-width:640px){ \n#phase .phase-shelf{--bar:122px;--ware:clamp(50px,7vw,76px)}\n#phase .phase-floor{display:block;margin-bottom:var(--bar)}\n#phase .phase-self{position:absolute;width:24.5%;display:flex;padding:8px 6px 10px;gap:0}\n#phase .phase-body{min-height:30px;margin:4px 0 6px}\n#phase :is(.phase-purse,.phase-purse[data-long]) strong{font-size:clamp(28px,4.4vw,44px)}\n#phase .phase-purse span{margin-top:0;font-size:14px}\n#phase .phase-self .phase-edge{min-height:40px;padding:0 10px;font-size:15px}\n#phase .phase-stands{position:absolute;left:24.5%;right:1.4%;padding:0;gap:0;grid-template:1fr/repeat(6,minmax(0,1fr))}\n#phase .phase-stands article{padding-bottom:8px}\n#phase .phase-ware,#phase .phase-stands .sold b{font-size:14px;line-height:1.15}\n#phase .phase-block{margin-bottom:3px}\n#phase .phase-beam{bottom:60px}\n#phase .phase-sips{position:absolute;right:max(var(--side),env(safe-area-inset-right));top:6px;grid-template-columns:auto auto;padding:0}\n#phase .phase-sips>:is(.phase-edge,.phase-sip){min-height:40px;padding-block:2px}\n#phase .phase-juices{position:absolute;right:0;top:46px;grid-template-columns:184px 184px;background:#0f0e14}\n#phase .phase-shelf>.phase-lower{position:absolute;grid-template-columns:auto minmax(0,1fr) 268px;gap:8px 16px;min-height:var(--bar);padding-block:8px max(6px,env(safe-area-inset-bottom))}\n#phase .phase-shelf .phase-caption{order:0;gap:1px}\n#phase .phase-caption h3{font-size:17px}\n#phase .phase-caption>p{font-size:14.5px;line-height:1.28}\n#phase .phase-caption :is(.phase-values,.phase-change,.phase-said,.phase-bond,em){font-size:14px}\n#phase .phase-parts img{width:20px;height:20px}\n#phase .phase-own>p{display:none}\n#phase .phase-shelf .phase-slots,#phase .phase-shelf .phase-slots[data-wide]{--n:4;grid-template-columns:repeat(4,38px);gap:10px;padding-top:4px}\n#phase .phase-deal .phase-acts{min-height:44px;gap:6px}\n#phase .phase-acts :is(.phase-go,.phase-edge){flex:1 1 auto;min-height:42px;padding:0 8px;font-size:14.5px}\n}\n#phase .phase-shop:has(>.phase-book){background:#15111f}\n#phase .phase-pages{display:grid;gap:clamp(20px,3vw,48px);align-items:start;padding:22px max(var(--side),env(safe-area-inset-right)) 28px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-list{min-width:0}\n#phase .phase-list h3{margin:26px 0 12px;font-size:19px}\n#phase .phase-list h3:first-child{margin-top:4px}\n#phase .phase-list h3 small{margin-left:8px;font-size:16px;font-weight:400;color:var(--quiet)}\n#phase .phase-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:12px;padding:3px}\n#phase .phase-tiles button{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:12%;background:rgb(255 255 255/.1);overflow:hidden}\n#phase .phase-tiles :is(img,svg){display:block;width:100%;height:100%}\n#phase .phase-tiles svg{width:82%;height:82%}\n#phase .phase-tiles button:hover{background:rgb(255 255 255/.2)}\n#phase .phase-tiles button[aria-pressed=true]{outline:3px solid var(--pick);outline-offset:2px}\n#phase .phase-blank{font-size:18px;color:var(--quiet)}\n#phase .phase-book ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin:0;padding:0;list-style:none}\n#phase .phase-book li{padding:14px 16px;border-radius:10px;background:rgb(255 255 255/.07);color:var(--quiet)}\n#phase .phase-book li[data-near]{border:1.5px solid var(--pick)}\n#phase .phase-book li p{font-size:16px;line-height:1.45}\n#phase .phase-book li[data-on] p{color:#fff}\n#phase .phase-book h4{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:17px;color:#fff}\n#phase .phase-book h4 svg{flex:none;width:20px;height:20px;fill:currentColor;color:var(--pick)}\n#phase .phase-book h4 img{width:34px;height:34px;border-radius:12%}\n#phase .phase-book .phase-pair{display:flex;align-items:center;gap:10px;margin:8px 0 10px;color:var(--quiet)}\n#phase .phase-pair img{width:42px;height:42px;border-radius:12%}\n#phase .phase-book aside{padding:20px;border:1px solid rgb(255 255 255/.16);border-radius:16px;background:#1d1928}\n#phase .phase-book aside article{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px 18px;padding:0;background:none;box-shadow:none;border-radius:0}\n#phase .phase-book aside article>img{width:64px;height:64px;margin:4px}\n#phase .phase-book aside article>p{grid-column:1/-1}\n#phase .phase-book aside h3{font-size:21px}\n#phase .phase-book aside p{font-size:16px;line-height:1.45}\n#phase .phase-book aside ul{grid-template-columns:minmax(0,1fr);margin-top:16px}\n#phase .phase-book .phase-hero{background:none}\n#phase .phase-scene nav{display:flex;flex-wrap:wrap;gap:4px 30px}\n#phase .phase-scene nav button{color:var(--quiet);border-bottom:2px solid transparent;border-radius:0}\n#phase .phase-scene nav [aria-pressed=true]{color:#fff;border-color:var(--pick)}\n#phase .phase-book>.phase-lower{min-height:64px;padding-block:8px max(8px,env(safe-area-inset-bottom))}\n#phase .phase-book:not(.phase-yard)>.phase-lower{justify-content:center}\n#phase .phase-book .phase-meter{display:block;height:6px;margin-top:10px;border-radius:3px;background:rgb(255 255 255/.14);box-shadow:none;overflow:hidden}\n#phase .phase-book .phase-meter u{display:block;height:100%;border-radius:3px;background:var(--pick);transform-origin:0 50%}\n@media (min-width:900px){\n#phase .phase-pages:has(aside){grid-template-columns:minmax(0,1fr) 390px}\n#phase .phase-book:not(.phase-yard){height:100%}\n#phase .phase-book:not(.phase-yard)>.phase-pages{min-height:0;height:100%;padding-block:0}\n#phase .phase-pages>*{max-height:100%;overflow:auto;overscroll-behavior:contain}\n#phase .phase-pages .phase-list{height:100%;padding:22px 16px 28px 3px}\n#phase .phase-pages aside{margin:22px 0;max-height:calc(100% - 44px)}\n}\n@media (max-width:899px){#phase .phase-book aside{position:sticky;bottom:72px;z-index:3;max-height:46dvh;overflow:auto}}\n@media (max-width:639px){\n#phase .phase-scene nav{gap:2px 18px}\n#phase .phase-book aside{padding:14px}\n}\n#phase[data-drill] :is(.phase-pace,.phase-rank){display:none}\n#phase[data-drill] .phase-head strong{margin-left:auto}\n#phase .phase-yard [type=search]{width:240px;min-width:0;height:40px;padding:0 14px;border:0;border-radius:5px;outline-offset:3px;background:#2b2638;color:#fff;font:500 17px/1.2 var(--face);user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}\n#phase .phase-yard [type=search]::placeholder{color:var(--quiet);opacity:1}\n#phase .phase-yard>section{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}\n#phase .phase-doll{position:relative;width:min(100%,36vh,370px)}\n#phase .phase-yard .phase-stand{width:100%;margin:0}\n#phase .phase-yard .phase-doll [data-do=clear]{position:absolute;right:3px;bottom:3px;display:grid;place-items:center;width:44px;height:44px;border-radius:22px;background:#2b2638;color:#fff}\n#phase .phase-yard .phase-doll [data-do=clear][hidden]{display:none}\n#phase .phase-doll [data-do=clear] svg{width:20px;height:20px}\n#phase .phase-yard .phase-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;width:min(100%,400px);margin:0;padding:0 3px}\n#phase .phase-yard .phase-row button{display:grid;place-items:center;aspect-ratio:1;min-height:0;border-radius:12%;background:rgb(255 255 255/.1);box-shadow:none}\n#phase .phase-yard .phase-row button:hover{background:rgb(255 255 255/.2)}\n#phase .phase-yard .phase-row button[aria-pressed=true]{background:rgb(255 255 255/.1);outline:3px solid var(--pick);outline-offset:2px;box-shadow:none}\n#phase .phase-yard .phase-ties:empty{display:none}\n#phase .phase-yard .phase-stats{width:min(100%,440px);gap:4px 26px;margin:0;font-size:15px;font-weight:500}\n#phase .phase-tune{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}\n#phase .phase-dial{display:flex;align-items:center}\n#phase .phase-dial button{width:44px;height:44px;font-size:24px;line-height:1;text-align:center;color:#fff}\n#phase .phase-dial button:hover{color:#dccaff}\n#phase .phase-dial button:disabled{color:#8f889f}\n#phase .phase-dial b{min-width:82px;text-align:center;font-size:17px;font-weight:500}\n#phase .phase-yard aside .phase-dial b{min-width:44px;color:var(--pick)}\n#phase .phase-yard aside .phase-tune{margin-top:14px}\n#phase .phase-yard aside .phase-tune>button{min-height:44px;padding:0 18px;border:1.5px solid rgb(255 255 255/.4);border-radius:5px;font-size:16px;font-weight:500}\n#phase .phase-yard aside .phase-tune>button:hover{background:rgb(255 255 255/.1)}\n#phase .phase-yard [data-near]:before{content:\"\";position:absolute;top:0;right:0;width:22px;height:22px;border-bottom-left-radius:9px;background:#000}\n#phase .phase-yard [data-near]:after{content:\"\";position:absolute;top:3px;right:4px;width:12px;height:16px;background:var(--gold);clip-path:polygon(62% 0,8% 58%,44% 58%,30% 100%,92% 38%,56% 38%)}\n#phase .phase-yard .phase-list>div+div{margin-top:22px}\n#phase .phase-yard li{padding:0;border:0;background:none}\n#phase .phase-yard li button{display:grid;gap:5px;align-content:start;width:100%;height:100%;padding:14px 16px;border-radius:10px;background:rgb(255 255 255/.07);color:#fff;text-align:left;font-size:16px;line-height:1.45}\n#phase .phase-yard li button:hover{background:rgb(255 255 255/.13)}\n#phase .phase-yard li button[aria-pressed=true]{outline:2px solid var(--pick);outline-offset:-2px}\n#phase .phase-yard li b{display:flex;align-items:center;gap:9px;font-size:17px}\n#phase .phase-yard li span{color:#e6e2f0}\n#phase .phase-yard .phase-pair{margin:4px 0 5px}\n#phase .phase-yard .phase-pair img{width:36px;height:36px}\n#phase .phase-yard .phase-pair i{font-style:normal}\n#phase .phase-left-over{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px;color:var(--quiet)}\n#phase .phase-left-over svg{flex:none;width:16px;height:16px;color:var(--gold)}\n#phase .phase-full{margin-top:10px;color:var(--gold)}\n#phase .phase-yard>.phase-lower{min-height:78px;padding-block:14px max(14px,env(safe-area-inset-bottom))}\n#phase .phase-yard>.phase-lower .phase-go{min-width:180px}\n@media (min-width:900px),(min-width:640px) and (max-height:510px){\n#phase .phase-yard{grid-template:auto minmax(0,1fr) auto/minmax(0,2.5fr) minmax(0,3.9fr) minmax(0,2.3fr);height:100%}\n#phase .phase-yard>:is(.phase-upper,.phase-lower){grid-column:1/-1}\n#phase .phase-yard>:is(section,.phase-list,aside){min-height:0;overflow:auto;overscroll-behavior:contain}\n#phase .phase-yard>section{padding:16px 10px 20px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-yard>.phase-list{padding:20px 20px 28px}\n#phase .phase-yard>aside{position:static;align-self:start;max-height:calc(100% - 40px);margin:20px max(var(--side),env(safe-area-inset-right)) 20px 0}\n}\n@media (max-width:1249px){#phase .phase-yard .phase-stats{grid-template-columns:minmax(0,1fr);width:min(100%,250px)}}\n@media (max-width:899px) and (min-height:511px){\n#phase .phase-yard{grid-template-rows:auto auto 1fr auto auto}\n#phase .phase-yard>section{padding:16px var(--side) 4px}\n#phase .phase-yard>.phase-list{padding:16px var(--side) 20px}\n#phase .phase-yard>aside{bottom:128px;margin:0 var(--side) 10px}\n#phase .phase-yard .phase-stats{display:none}\n#phase .phase-doll{width:min(100%,27vh,300px)}\n#phase .phase-yard>.phase-lower{flex-wrap:wrap;padding-block:8px max(8px,env(safe-area-inset-bottom));gap:4px 16px}\n#phase .phase-yard>.phase-lower .phase-go{min-width:120px;min-height:46px;margin-left:auto}\n#phase .phase-yard>.phase-lower .phase-tune{order:3;flex:1 0 100%;justify-content:space-between}\n#phase .phase-yard [type=search]{width:min(200px,34vw)}\n}\n@media (max-height:510px){\n#phase .phase-doll{width:min(100%,46vh)}\n#phase .phase-yard .phase-row{grid-template-columns:repeat(3,minmax(0,1fr));max-width:190px}\n#phase .phase-yard>.phase-lower{min-height:54px;padding-block:4px max(4px,env(safe-area-inset-bottom))}\n#phase .phase-yard>.phase-lower .phase-go{min-width:110px;min-height:44px}\n}\n#phase .phase-wrap{position:absolute;inset:0;isolation:isolate;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);touch-action:none}\n#phase [data-away]>*{visibility:hidden}\n#phase .phase-head,#phase .phase-foot{position:relative;z-index:1;display:flex;box-shadow:var(--rim);align-items:center;gap:clamp(10px,2vw,26px);background:var(--bar);padding-inline:max(clamp(12px,2vw,34px),env(safe-area-inset-left)) max(clamp(12px,2vw,34px),env(safe-area-inset-right))}\n#phase .phase-head{height:46px;white-space:nowrap}\n#phase .phase-head b{font-size:16px;font-weight:800;font-style:italic;letter-spacing:-.05em}\n#phase em{color:var(--lilac);font-style:inherit}\n#phase .phase-head small{font-size:14px;color:var(--soft)}\n#phase .phase-pace{display:flex;align-items:center;gap:9px}\n#phase .phase-pace i{width:clamp(52px,8vw,130px);height:8px;margin:0 3px;background:var(--deep);border-radius:3px;box-shadow:var(--rim);overflow:hidden}\n#phase .phase-head u{display:block;height:100%;background:var(--gold);transform-origin:0 50%}\n#phase .phase-pace small:last-child{color:var(--gold);min-width:2.2em}\n#phase .phase-rank{display:flex;align-items:center;gap:7px;margin-left:auto;color:var(--lilac)}\n#phase .phase-rank svg{width:30px;height:30px;margin-block:-4px}\n#phase .phase-head strong{font-weight:600;font-size:20px;color:var(--mint)}\n#phase .phase-head button{width:44px;height:44px;font-size:18px;margin-right:-10px}\n#phase .phase-head button:hover{background:#ffffff14}\n#phase .phase-foot{height:58px}\n#phase .phase-life{flex:1 1 200px;max-width:390px;min-width:0}\n#phase .phase-life p{display:flex;justify-content:space-between;gap:10px;margin:0 6px;font-size:14px;line-height:1;white-space:nowrap}\n#phase .phase-life b{color:#ffdc94}\n#phase .phase-life canvas{position:static;height:28px;cursor:inherit;pointer-events:none}\n#phase .phase-bag{position:relative;display:flex;gap:9px;margin-left:auto}\n#phase .phase-bag span{width:32px;height:32px;border-radius:7px;background:var(--deep);box-shadow:var(--rim);position:relative}\n#phase .phase-bag img{display:block;width:100%;height:100%;border-radius:7px;clip-path:inset(0 round 7px)}\n#phase .phase-glint{position:absolute;inset:1px;border-radius:8px;opacity:0;background:#ffe19e;pointer-events:none}\n#phase .phase-glint.loss{background:#ff7255}\n#phase .phase-glint.heart{background:#ff96a8}\n#phase .phase-glint.guard{background:#a2dfff}\n#phase .phase-glint.heal{background:#73ffcc}\n#phase .phase-glint.reset{background:#c9b8ff}\n#phase .phase-fill{position:absolute;left:4px;right:4px;bottom:3px;height:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink);overflow:hidden}\n#phase .phase-fill.first{right:17px}\n#phase .phase-fill.second{left:17px}\n#phase .phase-fill u{display:block;height:100%;background:var(--gold);transform-origin:0 50%}\n#phase .phase-fill u[data-full]{background:#ff96a8}\n#phase .phase-keys{display:flex;gap:11px}\n#phase .phase-keys button{position:relative;width:42px;height:42px;border-radius:9px;overflow:hidden;background:#17474a center/cover;color:#83ffe5;box-shadow:var(--rim);touch-action:none}\n#phase .phase-keys button:after{content:\"\";position:absolute;inset:0;border:2px solid;border-radius:inherit;pointer-events:none}\n#phase .phase-keys [data-skill=d]{background-color:#53401f;color:var(--gold)}\n#phase .phase-keys [data-skill=r]{background-color:#412f7a;color:#dccaff}\n#phase .phase-keys [data-tool]{color:#fff}\n#phase .phase-keys [data-tool]:after{border-color:#d9b566}\n#phase .phase-keys kbd{position:absolute;inset:0;display:grid;place-items:center;font-size:19px}\n#phase .phase-keys [data-tool] kbd{inset:auto 0 0 auto;width:21px;height:21px;padding:0 2px 2px 0;font-size:13px;background:var(--ink);border-radius:8px 0 0}\n#phase .phase-keys i{position:absolute;inset:0;background:#0b0c1cd9;transform-origin:50% 100%;transform:scaleY(0)}\n#phase .phase-keys span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px}\n#phase .phase-keys button:has(span:not(:empty)) kbd{opacity:.001}\n#phase .phase-keys button:active{transform:scale(.95)}\n#phase .phase-keys em{position:absolute;inset:auto 0 5px;display:flex;justify-content:center;gap:3px}\n#phase .phase-keys em b{width:7px;height:7px;border-radius:50%;background:#7667b4;box-shadow:0 0 0 1.5px var(--ink)}\n#phase .phase-keys [data-rank=\"1\"] b:first-child,#phase .phase-keys [data-rank=\"2\"] b:not(:last-child),#phase .phase-keys [data-rank=\"3\"] b{background:var(--gold)}\n#phase .phase-keys [data-skill=r]:not([data-rank=\"0\"]) kbd{inset:0 auto auto 0;width:20px;height:20px;padding:0 2px 2px 0;font-size:13px;color:#fff;background:var(--ink);border-radius:0 0 8px}\n#phase .phase-keys [data-rank=\"0\"]{color:#c9c5e2;background-color:#2f2c55}\n#phase .phase-keys [data-rank=\"0\"] em{display:none}\n#phase .phase-keys button[data-skill][data-rank=\"0\"] kbd{inset:-14px 0 0;opacity:1}\n#phase .phase-keys [data-rank=\"0\"] span{inset:auto 0 5px;font-size:12px;color:inherit}\n#phase .phase-field{position:relative;overflow:hidden;background:#101226}\n#phase .phase-ground{position:absolute;inset:0;transform-origin:0 0;background-color:var(--edge);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),radial-gradient(ellipse at center,var(--glow),var(--edge));background-size:var(--cell) var(--cell),var(--cell) var(--cell),100% 100%}\n#phase canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}\n#phase .phase-note{position:absolute;top:14px;width:100%;pointer-events:none;text-align:center;font-weight:800;font-size:clamp(18px,1.9vw,25px);padding-inline:16px;letter-spacing:-.01em;text-wrap:balance;text-shadow:var(--bold);opacity:0;transition:opacity .25s}\n#phase .phase-note[data-on]{opacity:1}\n#phase .phase-note[data-gift]{color:var(--gold)}\n#phase .phase-film{position:absolute;inset:0;pointer-events:none;overflow:hidden}\n#phase .phase-film u{position:absolute;inset:0;background:radial-gradient(ellipse 62% 78% at 64% 50%,rgb(6 4 14/0) 30%,rgb(6 4 14/.86));opacity:0;transition:opacity .6s}\n#phase .phase-film[data-two] u{background:radial-gradient(ellipse 80% 80% at 50% 50%,rgb(6 4 14/0) 40%,rgb(6 4 14/.86))}\n#phase .phase-film i{position:absolute;left:0;right:0;top:0;height:13%;background:#000;transform:scaleY(0);transform-origin:50% 0;transition:transform .6s cubic-bezier(.3,.1,.2,1)}\n#phase .phase-film i+i{top:auto;bottom:0;transform-origin:50% 100%}\n#phase .phase-film[data-on] u{opacity:1}\n#phase .phase-film[data-on] i{transform:none}\n#phase .phase-film p{position:absolute;left:clamp(20px,6vw,110px);right:20px;bottom:calc(13% + clamp(14px,3.5vh,34px));display:grid;gap:4px;opacity:0;transform:scale(1.3);transform-origin:0 100%;transition:opacity .35s,transform .35s;text-shadow:var(--bold)}\n#phase .phase-film[data-on] p{opacity:1;transform:none;transition:opacity .14s 1.1s,transform .5s 1.1s cubic-bezier(.1,.8,.2,1)}\n#phase .phase-film[data-on][data-kind=shift] p{transition-delay:.75s}\n#phase .phase-film[data-two] p{right:30%}\n#phase .phase-film[data-two] b{font-size:clamp(40px,5vw,88px)}\n#phase .phase-film small{font-size:24px;font-weight:600;color:var(--gold)}\n#phase .phase-film[data-foe] small{color:#ff9daa}\n#phase .phase-film b{font-size:clamp(48px,9vw,156px);line-height:.95;font-weight:800;letter-spacing:-.02em}\n#phase .phase-film[data-kind=shift] b{color:#ffb347}\n#phase .phase-film em{font-size:clamp(18px,2vw,30px);font-style:normal;font-weight:500;color:#fff;opacity:0;transition:opacity .3s}\n#phase .phase-film[data-on] em{opacity:1;transition:opacity .7s 1.8s}\n@media (prefers-reduced-motion:reduce){#phase .phase-film :is(i,p,em){transform:none!important;transition:opacity .3s!important}#phase .phase-film:not([data-on]) i{opacity:0}}\n#phase .phase-entry{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .9s}\n#phase .phase-entry[data-on]{opacity:1;transition:opacity .5s}\n#phase .phase-entry u{position:absolute;left:0;right:0;top:0;height:230px;background:linear-gradient(rgb(6 4 14/.72),rgb(6 4 14/0))}\n#phase .phase-entry i{position:absolute;left:0;right:0;top:0;height:44px;background:#000}\n#phase .phase-entry i+i{top:auto;bottom:0}\n#phase .phase-entry p{position:absolute;left:0;right:0;top:78px;text-align:center;text-shadow:var(--bold)}\n#phase .phase-entry b{display:block;font-size:clamp(40px,4.2vw,74px);line-height:1.1;font-weight:700;letter-spacing:.02em}\n#phase .phase-entry span{display:block;margin-top:4px;font-size:clamp(18px,1.55vw,27px);font-weight:500}\n#phase .phase-strip{position:absolute;inset:0;overflow:hidden;pointer-events:none;visibility:hidden}\n#phase .phase-strip[data-on]{visibility:visible}\n#phase .phase-strip>div{position:absolute;left:-3%;width:106%;top:9%;height:clamp(78px,19%,158px);transform:rotate(-2deg)}\n#phase .phase-strip[data-low]>div{top:auto;bottom:9%}\n#phase .phase-strip>div>div{position:relative;height:100%;overflow:hidden;background:linear-gradient(var(--own) 50%,color-mix(in srgb,var(--own) 78%,#1b1740) 50%);border-block:7px solid var(--ink)}\n#phase .phase-strip svg{display:block;height:100%}\n#phase .phase-strip>div>div>svg{position:absolute;inset:0;width:100%}\n#phase .phase-strip p{position:absolute;left:50%;height:100%;aspect-ratio:60/9.8;margin:0}\n#phase .phase-strip p>svg{width:100%}\n#phase .phase-strip p>svg+svg{position:absolute;left:59%;top:18%;width:7.5%;height:46%}\n#phase .phase-pointer{position:absolute;top:0;left:0;width:24px;height:24px;pointer-events:none;will-change:transform}\n#phase .phase-cover{position:absolute;isolation:isolate;inset:0;overflow:hidden auto;overscroll-behavior:contain;background:#171226}\n#phase .phase-glass{border:1px solid rgb(255 255 255/.16);border-radius:16px;background:rgb(15 14 20/.86)}\n#phase .phase-view{position:relative;min-width:0}\n#phase .phase-upper h1,#phase .phase-view h1{font-weight:700;letter-spacing:.045em;line-height:.92;color:#fff}\n#phase .phase-tools>[data-act=renew]{color:var(--pick)}\n#phase :is(.phase-more,.phase-rules){position:absolute;z-index:3}\n#phase .phase-more{right:max(var(--side),env(safe-area-inset-right));top:14px;padding:10px 20px;background:#0f0e14}\n#phase [data-rules] .phase-halt :is(.phase-sheet,.phase-finish h1){visibility:hidden}\n#phase .phase-rules{left:50%;top:40px;width:min(760px,92%);margin-left:max(-380px,-46%);padding:22px 28px 24px;background:#0f0e14}\n#phase .phase-rules p{font-size:16px;line-height:1.5;color:#e6e2f0}\n#phase .phase-rules>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;margin:14px -8px}\n#phase .phase-rules>div>span{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border-radius:8px;font-size:16px;font-weight:500}\n#phase .phase-rules>div>[data-on]{background:rgb(183 148 255/.24)}\n#phase .phase-rules>div svg{flex:none;width:34px;height:34px}\n#phase .phase-rules>div b{display:block;font-size:14px;line-height:1.25;color:var(--quiet)}\n#phase .phase-alert{position:absolute;z-index:3;left:50%;bottom:16px;width:min(560px,92%);margin-left:max(-280px,-46%);padding:12px 20px;border-radius:12px;background:#0f0e14;border:1px solid var(--gold);color:#fff;text-align:center}\n#phase .phase-medal{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}\n#phase .phase-crest{width:190px;height:190px;margin-bottom:6px}\n#phase .phase-crest svg{display:block;width:100%;height:100%}\n#phase .phase-medal h2{font-size:27px;font-weight:600;letter-spacing:0}\n#phase .phase-medal strong{display:block;font-size:60px;font-weight:600;line-height:1.05}\n#phase .phase-medal p{font-size:17px;line-height:1.4}\n#phase .phase-medal>.phase-word{margin-top:6px}\n#phase .phase-medal .phase-past{margin-top:4px;color:var(--quiet)}\n#phase .phase-past b{color:#fff}\n#phase .phase-news{display:grid;justify-items:center;gap:6px;margin-top:14px}\n#phase .phase-news p{color:var(--gold)}\n#phase .phase-news span{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:500;line-height:1.25}\n#phase .phase-news img{width:30px;height:30px;border-radius:5px}\n#phase .phase-news .phase-moon{flex:none;width:28px;height:28px}\n#phase .phase-cover:not([data-locker]) .phase-in,#phase [data-locker] .phase-out{display:none!important}\n#phase .phase-home{--film:#100d24;--pick:#c4a4ff;--arch:min(36vw,74vh)}\n#phase .phase-home>.phase-lower{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0 40px;min-height:min(24vh,208px);padding-top:12px;border-top:1px solid #806894}\n#phase .phase-home .phase-sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#120929bb,#22113900 44%,#22113900 56%,#12092988)}\n#phase .phase-moon-arch{position:absolute;pointer-events:none;top:0;left:50%;width:var(--arch);margin-left:calc(var(--arch)*-.5);height:calc(var(--arch)*.672)}\n#phase .phase-home h1{position:absolute;left:8%;top:23.6%;width:24%;font-size:min(12.2vh,5.95vw);text-align:center;line-height:.96;color:#fff4db;letter-spacing:.038em;text-shadow:0 4px 30px rgb(20 8 50/.55)}\n#phase .phase-home h1 b{display:block;color:var(--gold);font-weight:700;letter-spacing:.094em}\n#phase .phase-home .phase-flourish{display:block;width:min(12.4vw,25.4vh);height:min(2.26vw,4.6vh);margin:1.95vh auto 0}\n#phase .phase-home .phase-stand{position:absolute;left:35.5%;bottom:4.7vh;width:29%;height:43vh;margin:0;aspect-ratio:auto}\n#phase [data-locker] .phase-home .phase-stand{left:20%;bottom:17vh;height:31vh}\n#phase .phase-home .phase-stand>div>div{inset:0;width:auto;aspect-ratio:auto}\n#phase .phase-home .phase-stand>div>div svg{position:absolute;inset:0;width:100%;height:100%}\n#phase .phase-home .phase-portal{display:none}\n#phase .phase-home .phase-stand>div>i{inset:auto 18% -3%;height:12%;background:radial-gradient(closest-side,#0d082ab0,#0d082a00);opacity:1}\n#phase .phase-home:not([data-x]) .phase-medal{position:absolute;z-index:1;left:70%;top:15.4%;width:20%}\n#phase .phase-home .phase-medal:before{content:\"\";position:absolute;z-index:-1;left:-10%;right:-10%;bottom:-6%;height:66%;background:radial-gradient(closest-side,rgb(16 8 40/.94),rgb(16 8 40/.8) 48%,rgb(16 8 40/0))}\n#phase .phase-home .phase-medal p{display:none}\n#phase .phase-home .phase-crest{width:20.5vh;height:20.5vh}\n#phase .phase-home .phase-medal h2{color:#fff4dc;letter-spacing:2px;font-size:25px}\n#phase .phase-home .phase-medal strong{color:var(--gold);font-size:min(7.6vh,3.7vw);line-height:1}\n#phase .phase-who h2{color:#fff1d2;font-size:30px;font-weight:600;letter-spacing:0}\n#phase .phase-who>div{display:flex;flex-wrap:wrap;gap:0 30px;margin-top:10px}\n#phase .phase-moons{display:flex;align-items:start;gap:24px}\n#phase .phase-moons button{width:clamp(96px,9.4vw,122px);border-radius:4px;font-size:17px;font-weight:500;line-height:1.3;text-align:center;color:var(--quiet)}\n#phase .phase-moons button:hover{color:#fff}\n#phase .phase-moons [aria-pressed=true]{font-weight:600;color:var(--gold)}\n#phase .phase-moons small{display:block;font-size:15px}\n#phase .phase-still{position:relative;display:block;height:clamp(60px,5.85vw,75px);margin-bottom:9px;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#2a2061,#6d52b8);box-shadow:0 0 0 1px rgb(255 255 255/.28)}\n#phase .phase-moons [aria-pressed=true] .phase-still{box-shadow:0 0 0 3px var(--gold)}\n#phase .phase-still svg{position:absolute;left:0;bottom:0;width:100%;height:100%}\n#phase .phase-still .phase-moon{left:31%;top:8%;bottom:auto;width:38%;height:auto;aspect-ratio:1}\n#phase .phase-moons [data-locked] .phase-still>*{opacity:.45}\n#phase .phase-starts{display:grid;gap:12px;justify-self:end;width:min(100%,440px)}\n@media (min-width:900px) and (min-height:640px){\n#phase .phase-home .phase-go{min-height:69px;font-size:clamp(18px,1.55vw,24px)}\n}\n#phase .phase-about{position:absolute;right:max(var(--side),env(safe-area-inset-right));top:24px;width:min(420px,32vw);padding:22px 26px 24px}\n#phase .phase-about h2{font-size:26px;font-weight:600;letter-spacing:0}\n#phase .phase-about dl{display:grid;gap:12px;margin:14px 0 0;font-size:17px;font-weight:500}\n#phase .phase-about dl>div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;align-items:start}\n#phase .phase-about dd{font-weight:500;line-height:1.45}\n#phase .phase-about dd b{color:var(--gold)}\n#phase :is(.phase-about,.phase-grows) kbd{display:grid;place-items:center;width:30px;height:30px;border-radius:5px;background:#fff;color:#000;font-size:17px}\n#phase .phase-about dt svg{display:block;width:22px;height:22px;margin:3px 4px;color:var(--gold)}\n#phase .phase-about small,#phase .phase-trial small{display:block;margin-top:2px;font-size:15px;color:var(--quiet)}\n#phase .phase-two{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:8px}\n#phase .phase-two button{display:flex;align-items:center;gap:9px;min-height:44px;border-radius:0;border-bottom:2px solid transparent;color:var(--quiet);font-size:17px;font-weight:500}\n#phase .phase-two button:hover{color:#fff}\n#phase .phase-two [aria-pressed=true]{color:#fff;border-color:var(--pick)}\n#phase .phase-turns{grid-column:1/3;display:flex;align-items:center;gap:10px}\n#phase .phase-turns>.phase-word{justify-content:center;width:44px}\n#phase .phase-turns>.phase-word svg{width:24px;height:24px;color:#fff;transform:rotate(90deg)}\n#phase .phase-turns>.phase-row+.phase-word svg{transform:rotate(-90deg)}\n#phase .phase-row{display:grid;grid-template-columns:repeat(6,minmax(0,96px));gap:14px}\n#phase .phase-row button{display:grid;place-items:center;aspect-ratio:1;border-radius:10%;background:rgb(255 255 255/.1)}\n#phase .phase-row button:hover{background:rgb(255 255 255/.2)}\n#phase .phase-row [aria-pressed=true]{outline:3px solid var(--pick);outline-offset:2px}\n#phase .phase-row svg{width:84%;height:84%}\n#phase .phase-row [data-locked] svg{opacity:.32}\n#phase .phase-home>.phase-lower>.phase-go{justify-self:end;width:min(100%,240px)}\n#phase .phase-home .phase-view{overflow:hidden;background:linear-gradient(180deg,#221a55,#5a409f 62%)}\n#phase .phase-land,#phase .phase-land>svg{position:absolute;inset:0;width:100%;height:100%}\n#phase .phase-large-moon{position:absolute;left:78.4%;top:-4vh;width:42vh;height:42vh;margin-left:-21vh}\n#phase .phase-large-moon svg{display:block;width:100%;height:100%}\n#phase .phase-dim{position:fixed;inset:0;z-index:-1;width:100%;height:100%;opacity:.5}\n#phase .phase-halt .phase-view{display:grid;grid-template-columns:minmax(0,1.15fr) min(716px,42vw) minmax(0,1fr);gap:0 30px;align-items:start;padding:44px max(var(--side),env(safe-area-inset-right)) 32px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-halt>.phase-lower{display:grid;grid-template-columns:260px minmax(0,980px) 260px;justify-content:space-between;gap:0 40px;min-height:132px}\n#phase .phase-halt>.phase-lower>.phase-edge{justify-self:start}\n#phase .phase-halt>.phase-lower>.phase-go{justify-self:end;width:100%}\n#phase .phase-lower :is(.phase-go,.phase-edge){white-space:nowrap}\n#phase .phase-halt [data-sure]{border-color:#ff9aa6;background:#ff9aa6;color:#241019}\n#phase .phase-halt [data-sure]:hover{background:#ffb4bd}\n#phase .phase-me{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}\n#phase .phase-me h2{font-size:25px;font-weight:600;letter-spacing:0}\n#phase .phase-me h2 small{font-size:25px;font-weight:400}\n#phase .phase-halt .phase-stand{width:min(100%,51vh,443px);margin:0}\n#phase .phase-sheet{position:relative;padding:20px 32px 22px;font-size:16px}\n#phase .phase-halt .phase-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 52px;margin:0;font-size:16px;font-weight:400;line-height:25px}\n#phase .phase-halt :is(.phase-stats,.phase-grows) dt{color:var(--quiet)}\n#phase .phase-halt dl [data-on] dd{color:var(--good)}\n#phase .phase-grows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 52px;margin-top:20px;padding-top:20px;border-top:1px solid rgb(255 255 255/.16)}\n#phase .phase-grows h3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:20px;font-weight:600}\n#phase .phase-grows h3 small{font-size:16px;font-weight:500;color:var(--quiet)}\n#phase .phase-grows h3 .phase-ult{width:30px;height:30px}\n#phase .phase-grows dl{gap:5px;margin-top:8px;font-size:16px;font-weight:400}\n#phase .phase-grows dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;line-height:22px}\n#phase .phase-halt .phase-grows dd+dd{grid-column:1/-1;font-size:14px;font-weight:400;line-height:19px;color:var(--quiet)}\n#phase .phase-halt .phase-grows dd+dd b{font-weight:400}\n#phase .phase-sheet .phase-trial{margin-top:16px;padding-top:14px;border-top:1px solid rgb(255 255 255/.16)}\n#phase .phase-trial{font-size:16px;line-height:1.4}\n#phase .phase-trial b{color:var(--gold)}\n#phase .phase-sheet .phase-facts>.phase-trial:first-child{margin-top:0;padding-top:0;border:0}\n#phase .phase-tell{position:absolute;left:32px;right:32px;top:24px}\n#phase .phase-tell:empty{display:none}\n#phase [data-told] .phase-facts{visibility:hidden}\n#phase .phase-tell h2{font-size:25px;font-weight:600;letter-spacing:0}\n#phase .phase-tell p{margin-top:9px;font-size:18px;line-height:1.45;color:#e6e2f0}\n#phase .phase-tell p.phase-values{color:var(--good)}\n#phase .phase-tell p.phase-done{color:#fff}\n#phase .phase-done span{white-space:nowrap}\n#phase .phase-done span+span{margin-left:10px}\n#phase .phase-tell .phase-bond{margin-top:14px;padding-top:14px;border-top:1px solid rgb(255 255 255/.16);font-size:18px;font-weight:500;line-height:1.45;color:#e6e2f0}\n#phase .phase-key{margin-top:4px;font-size:16px;color:var(--quiet)}\n#phase .phase-key svg{display:inline-block;width:13px;height:13px;vertical-align:-1px;color:#a9f1ff}\n#phase .phase-way{position:relative;width:100%;height:62px}\n#phase .phase-way>*{position:absolute}\n#phase .phase-way b{top:0;width:200px;margin-left:-100px;font-size:19px;font-weight:600;text-align:center}\n#phase .phase-way i{left:0;right:0;top:43px;height:6px;border-radius:3px;background:#4a4358;overflow:hidden}\n#phase .phase-way u{display:block;width:100%;height:100%;background:var(--pick);transform-origin:0 50%}\n#phase .phase-way span{top:39px;width:14px;height:14px;margin-left:-7px;background:#fff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}\n#phase .phase-way [data-on]{background:var(--pick)}\n#phase .phase-way em{top:36px;width:20px;height:20px;margin-left:-10px;border-radius:10px;background:#fff}\n#phase .phase-facts>:first-child{margin-top:0}\n#phase .phase-won{font-size:22px;text-align:center;color:var(--gold)}\n#phase .phase-words{gap:0 30px}\n#phase .phase-sworn{display:flex;align-items:center;gap:14px;margin-top:16px;padding-top:16px;border-top:1px solid rgb(255 255 255/.16);font-size:17px;line-height:1.4;color:#ffc4cc}\n#phase .phase-sworn svg{flex:none;width:46px;height:46px}\n#phase .phase-grudge{margin-top:8px;color:#ff9daa}\n#phase .phase-recap h2{font-size:22px;font-weight:600;letter-spacing:0}\n#phase .phase-recap p{margin-top:2px;font-size:17px;color:var(--quiet)}\n#phase .phase-recap p b{color:var(--gold)}\n#phase .phase-recap ul{display:grid;gap:12px;margin:18px 0 0;padding:0;list-style:none}\n#phase .phase-recap li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:16px;font-size:18px;line-height:1.3}\n#phase .phase-recap li>span{display:block;width:46px;height:46px}\n#phase .phase-recap li>span :is(svg,img){display:block;width:100%;height:100%}\n#phase .phase-recap li>span>svg:only-child{color:var(--lilac)}\n#phase .phase-recap li small{font-size:16px;color:var(--quiet)}\n#phase .phase-recap li em{float:right;margin-left:10px;font-size:15px;line-height:1.5}\n#phase .phase-recap li i{display:block;height:6px;margin-top:7px;border-radius:3px;background:#4a4358;overflow:hidden}\n#phase .phase-recap li u{display:block;height:100%;background:#ff8f9c;transform-origin:0 50%}\n#phase .phase-recap li[data-last] u{background:var(--gold)}\n#phase .phase-recap li strong{min-width:3.2em;text-align:right;font-size:20px;font-weight:600}\n#phase .volume{display:flex;align-items:center;gap:4px;min-height:44px}\n#phase .volume button{display:grid;place-items:center;width:44px;height:44px}\n#phase .volume button:hover{color:#dccaff}\n#phase .volume[data-small] button{display:flex;align-items:center;gap:8px;width:auto;font-size:17px;font-weight:500}\n#phase .volume-horn{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n#phase .volume-horn path+path,#phase .volume-bars rect{transition:opacity .16s}\n#phase [data-loud=\"0\"] path:nth-child(2),#phase [data-loud]:not([data-loud=\"2\"]) path:nth-child(3),#phase [data-loud]:not([data-loud=\"0\"]) path:nth-child(4){opacity:0}\n#phase .volume-bars{position:relative;width:176px;height:44px;padding:9px 0;border-radius:8px;cursor:pointer;touch-action:pan-y}\n#phase .volume-bars svg{display:block;width:100%;height:26px;fill:var(--pick);pointer-events:none}\n#phase .volume-bars rect:not([data-on]){opacity:.3}\n#phase .volume-bars input{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}\n#phase .volume-bars:has(:focus-visible){outline:3px solid var(--mint);outline-offset:2px}\n#phase .volume>output{width:2.6em;text-align:right;font-weight:600}\n#phase input{width:18px;height:18px;margin:0;accent-color:#c9afff;cursor:pointer}\n@media (max-width:1249px){\n#phase .phase-home>.phase-lower{gap:0 24px}\n#phase .phase-moons{gap:14px}\n#phase .phase-who>div{gap:0 20px}\n#phase .phase-halt .phase-view{grid-template-columns:minmax(0,1fr) min(500px,44vw) minmax(0,.8fr);gap:0 16px}\n#phase .phase-halt>.phase-lower{grid-template-columns:auto minmax(0,980px) 180px;gap:0 32px}\n#phase .phase-sheet{padding:16px 20px 18px}\n#phase .phase-tell{left:20px;right:20px;top:18px}\n#phase .phase-halt :is(.phase-stats,.phase-grows){column-gap:24px}\n#phase .phase-medal strong{font-size:44px}\n#phase .phase-crest{width:140px;height:140px}\n}\n@media (min-width:900px) and (max-width:1119px){\n#phase .phase-starts .phase-go{padding:0 10px;font-size:16px;gap:6px}\n#phase .phase-who>div{gap:0 13px}\n}\n@media (max-width:899px) and (min-height:511px){ \n#phase .phase-view{display:flex;flex-direction:column}\n#phase .phase-home .phase-stand{left:14%;width:72%;height:min(30vh,300px);bottom:4vh}\n#phase .phase-home h1{left:var(--side);top:20px;width:50%;font-size:min(13.5vw,92px)}\n#phase .phase-home .phase-flourish{width:30vw;height:5.5vw}\n#phase .phase-moon-arch{top:auto;bottom:2vh;left:4%;margin-left:0;width:92%;height:min(41vh,61vw)}\n#phase .phase-home:not([data-x]) .phase-medal{left:auto;right:var(--side);top:16px;width:34%}\n#phase .phase-home .phase-crest{width:min(22vw,150px);height:min(22vw,150px)}\n#phase .phase-home .phase-medal strong{font-size:min(8vw,52px)}\n#phase .phase-medal h2,#phase .phase-home .phase-medal h2{font-size:21px}\n#phase .phase-large-moon{left:83%;top:-20px;width:54vw;height:54vw;margin-left:-27vw}\n#phase .phase-home>.phase-lower{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}\n#phase .phase-who{flex-wrap:wrap;justify-content:space-between}\n#phase .phase-who h2{font-size:22px}\n#phase .phase-who>div{margin:0;gap:0 16px}\n#phase .phase-who .phase-word{gap:7px;font-size:16px}\n#phase [data-locker] .phase-home>.phase-lower{min-height:0}\n#phase [data-locker] .phase-home .phase-stand{left:20%;width:60%;bottom:62px;height:min(31vh,100vh - 520px)}\n#phase .phase-moons button{flex:1 1 0;width:auto;font-size:16px}\n#phase .phase-still{height:clamp(56px,13vw,104px)}\n#phase .phase-starts{width:100%;gap:10px;display:flex}\n#phase .phase-starts>.phase-go{flex:1 1 auto}\n#phase .phase-about{right:var(--side);left:var(--side);top:12px;width:auto;padding:14px 18px 16px;background:#0f0e14}\n#phase .phase-about dl{gap:8px;font-size:16px}\n#phase .phase-home>.phase-lower>.phase-go{width:100%}\n#phase .phase-turns{grid-column:auto}\n#phase .phase-row{flex:1;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}\n#phase .phase-halt .phase-view{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px 12px;padding:18px var(--side) 24px}\n#phase .phase-halt .phase-sheet{grid-column:1/-1;grid-row:2}\n#phase .phase-finish .phase-sheet{margin:0}\n#phase .phase-halt .phase-stand{width:min(100%,34vh)}\n#phase :is(.phase-me h2,.phase-me h2 small){font-size:19px}\n#phase .phase-halt .phase-crest{width:min(26vw,150px);height:min(26vw,150px)}\n#phase .phase-halt>.phase-lower{grid-template-columns:auto minmax(0,1fr);gap:6px 14px}\n#phase .phase-halt .phase-way{grid-column:1/-1;grid-row:1;justify-self:center;width:94%}\n#phase .phase-halt>.phase-lower>.phase-go{width:min(100%,320px)}\n#phase .phase-rules{top:12px;padding:16px 18px}\n}\n@media (max-width:559px){\n#phase .phase-tools [data-act] span{display:none} \n#phase .phase-tools>[data-act=renew] span{display:block}\n#phase .phase-tools{gap:18px}\n#phase .phase-halt :is(.phase-stats,.phase-grows){column-gap:16px;font-size:14.5px}\n#phase .phase-grows{grid-template-columns:minmax(0,1fr)}\n#phase .phase-medal :is(p,.phase-news span){font-size:15px}\n#phase .phase-medal strong{font-size:32px}\n#phase .phase-medal>.phase-word{gap:6px;font-size:15px}\n#phase .phase-home:not([data-x]) .phase-medal{right:8px;width:38%}\n#phase .phase-ties button{font-size:15px}\n#phase .phase-words{gap:0 16px}\n}\n@media (max-width:439px){#phase .phase-starts{display:grid}}\n@media (max-height:510px) and (min-width:560px){ \n#phase .phase-home>.phase-lower{min-height:0;padding-top:10px;gap:0 16px}\n#phase .phase-who h2{font-size:19px}\n#phase .phase-who>div{margin:0;gap:0 14px}\n#phase .phase-who .phase-word{gap:6px;font-size:15px}\n#phase .phase-moons{gap:8px}\n#phase .phase-moons button{width:82px;font-size:14px}\n#phase .phase-moons small{font-size:12.5px}\n#phase .phase-still{height:50px;margin-bottom:5px}\n#phase .phase-starts{gap:6px}\n#phase .phase-starts :is(.phase-go,.phase-edge){min-height:40px;font-size:15px;padding:0 8px}\n#phase .phase-row{grid-template-columns:repeat(6,58px);gap:10px}\n#phase .phase-about{top:8px;width:min(400px,46vw);padding:10px 14px 12px}\n#phase .phase-about h2{font-size:18px}\n#phase .phase-about dl{gap:5px;margin-top:6px;font-size:14px}\n#phase .phase-about small{font-size:13px}\n#phase .phase-two{margin-bottom:2px}\n#phase .phase-two button{min-height:36px;font-size:14px}\n#phase :is(.phase-about,.phase-grows) kbd{width:24px;height:24px;font-size:14px}\n#phase .phase-home .phase-medal h2{font-size:17px}\n#phase .phase-home .phase-medal>.phase-word{min-height:36px;margin:0;font-size:14px}\n#phase .phase-halt .phase-view{padding-top:14px}\n#phase .phase-halt .phase-stand{width:min(100%,46vh)}\n#phase :is(.phase-me h2,.phase-me h2 small){font-size:17px}\n#phase .phase-crest{width:84px;height:84px;margin:0}\n#phase .phase-medal h2{font-size:19px}\n#phase .phase-medal strong{font-size:30px}\n#phase .phase-medal :is(p,.phase-news span){font-size:14px}\n#phase .phase-halt :is(.phase-stats,.phase-grows dl){font-size:14px;line-height:20px}\n#phase .phase-tell :is(p,.phase-bond){font-size:15px}\n#phase .phase-halt>.phase-lower{grid-template-columns:auto minmax(0,1fr) 150px;gap:0 24px;min-height:64px}\n#phase .phase-way{height:44px}\n#phase .phase-way b{font-size:15px}\n#phase .phase-way i{top:31px}\n#phase .phase-way span{top:27px}\n#phase .phase-way em{top:24px}\n}\n#phase :is(.phase-goods article>img,.phase-shot img,.phase-slots img,.phase-juices img,.phase-pot img){display:block;border-radius:8px;box-shadow:0 0 0 2px #d9b566,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .teil>img,.teil>.phase-shot img,.phase-slots .teil>img,.phase-juices button>img){box-shadow:0 0 0 2px #a19cc9,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .klein>img,.klein>.phase-shot img,.phase-slots .klein>img){box-shadow:0 0 0 2px #d0885a,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .mittel>img,.mittel>.phase-shot img,.phase-slots .mittel>img,.phase-pot .mittel>img){box-shadow:0 0 0 2px #dfe5f6,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .trophaee>img,.trophaee>.phase-shot img,.phase-slots .trophaee>img,.phase-pot .trophaee>img){box-shadow:0 0 0 2px #63e2a4,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .prisma>img,.prisma>.phase-shot img,.phase-slots .prisma>img,.phase-bag .prisma>img,.phase-pot .prisma>img){box-shadow:0 0 0 1px #ff9ed2,0 0 0 2px #b98cff,0 0 0 3px #a9f1ff,0 0 0 6px var(--ink)}\n#phase .phase-shop{position:absolute;isolation:isolate;inset:0;overflow:auto;overscroll-behavior:contain;background:var(--ground);touch-action:pan-y}\n#phase h2{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.2;outline:0}\n#phase .phase-goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,258px),1fr));gap:14px}\n#phase .phase-goods article{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:10px 16px;padding:14px;border-radius:13px;background:var(--card);box-shadow:var(--rim)}\n#phase .phase-goods :is(article>img,.phase-shot){width:60px;height:60px;margin:3px}\n#phase .phase-shot{position:relative;display:block}\n#phase .phase-star{position:absolute;z-index:1;left:-7px;top:-11px;width:34px;height:34px}\n#phase .phase-star svg{display:block;width:100%;height:100%;overflow:visible}\n#phase .phase-shot img{width:100%;height:100%}\n#phase .phase-fits img{width:28px;height:28px;border-radius:6px}\n#phase .phase-fits[style] img{box-shadow:0 0 0 2px var(--tie)}\n#phase .phase-tie{position:absolute;inset:-9px;border:3px solid var(--tie);border-radius:15px;pointer-events:none}\n#phase .phase-goods .prisma{background:#3a2f70}\n#phase :is(.phase-goods .fluch>img,.fluch>.phase-shot img,.phase-slots .fluch>img,.phase-bag .fluch>img,.phase-pot .fluch>img){box-shadow:0 0 0 2px #ff5470,0 0 0 5px var(--ink)}\n#phase .phase-goods .fluch{background:#4a1c3a}\n#phase .phase-curse{display:block;margin-top:4px;color:#ffa9b6}\n#phase .phase-curse[data-free]{color:var(--soft);text-decoration:line-through}\n#phase .phase-half{position:absolute!important;inset:0;clip-path:polygon(100% 0,100% 100%,0 100%)!important;box-shadow:none!important}\n#phase .phase-seam{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;border-radius:0!important;box-shadow:none!important;opacity:1!important;background:linear-gradient(to bottom right,transparent 48.4%,#fff3d0 49.2%,#fff3d0 50.8%,transparent 51.6%)!important;pointer-events:none}\n#phase .phase-awake{position:absolute!important;inset:-5px;border:2.5px solid #ffe9b0;border-radius:24%;box-shadow:0 0 12px 1px #ffd36b;pointer-events:none;animation:phase-breathe 2.8s ease-in-out infinite alternate}\n@keyframes phase-breathe{from{opacity:.5}to{opacity:1}}\n#phase .phase-wakes{display:block;margin-top:5px}\n#phase .phase-wakes b{color:#ffe9b0}\n#phase h3{font-size:17px;line-height:1.25;font-weight:800;letter-spacing:-.01em}\n#phase .phase-values{font-size:14px;line-height:1.4;color:var(--mint);margin-top:3px}\n#phase .phase-values span{display:inline-block}\n#phase .phase-goods article>p{grid-column:1/-1;font-size:15px;line-height:1.45;font-weight:600;color:#e8e6f6}\n#phase .phase-bond{margin-top:9px;font-size:14px;line-height:1.4;font-weight:600;color:#e8e6f6}\n#phase .phase-bond b{color:#fff;color:color-mix(in srgb,var(--tie) 60%,#fff);font-weight:800}\n#phase :is(.phase-bond,.phase-ties) svg{flex:none;width:17px;height:17px;color:var(--tie);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;paint-order:stroke}\n#phase .phase-bond svg{display:inline-block;margin:0 6px -3px 1px}\n#phase :is(.phase-prize,.phase-caption) em{display:block;color:var(--gold);font-weight:700}\n#phase .phase-slots{--n:7;display:grid;grid-template-columns:repeat(var(--n),minmax(0,60px));gap:clamp(12px,1.3vw,15px)}\n#phase .phase-slots[data-wide]{--n:8} \n#phase .phase-slots :is(button,span){position:relative;aspect-ratio:1;border-radius:8px;background:none}\n#phase .phase-slots span{background:var(--deep);box-shadow:0 0 0 3.5px var(--ink)}\n#phase .phase-slots img{width:100%;height:100%}\n#phase .phase-slots button[aria-pressed=true]{outline:3px solid var(--mint);outline-offset:5px}\n#phase .phase-slots kbd{position:absolute;right:-5px;bottom:-5px;padding:3px 5px;background:var(--ink);border-radius:6px;font-size:13px}\n#phase .phase-acts{grid-column:1/-1;display:grid;gap:13px;padding:0 3px 5px}\n#phase .phase-hero{height:128px;display:grid;place-items:end center;background:radial-gradient(ellipse 74px 13px at 50% calc(100% - 8px),#1f1c40 98%,#0000)}\n#phase .phase-hero svg{width:64px;height:64px;margin-bottom:8px;transform-origin:50% 92%}\n#phase dl{display:grid;gap:3px;margin-top:14px;font-size:15px;font-weight:600}\n#phase dl div{display:flex;justify-content:space-between;gap:12px}\n#phase dt{color:var(--soft)}\n#phase dd{font-weight:800}\n#phase dl :is([data-on],[data-better]) dd{color:#8df58a}\n#phase dl [data-worse] dd{color:#ffa3ae}\n#phase dl [data-other] dd{color:var(--gold)}\n#phase dl :is([data-better],[data-worse],[data-other]) dd{white-space:nowrap}\n#phase .phase-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 26px;margin:16px 0 10px;text-align:left;font-size:14px}\n@media (max-width:420px){#phase .phase-stats{gap:5px 14px}#phase .phase-stats div{gap:4px}}\n@media (min-width:1000px){\n#phase .phase-hero{height:100px}\n#phase .phase-goods{grid-template-columns:repeat(3,minmax(0,1fr))}\n#phase .phase-slots{grid-template-columns:repeat(var(--n),54px);gap:17px}\n}\n#phase .phase-stand{position:relative;flex:none;width:min(100%,56vh,460px);aspect-ratio:1/1.06}\n#phase .phase-stand>div{position:absolute;inset:0}\n#phase .phase-stand>div>*{position:absolute}\n#phase .phase-stand i{inset:-8% -14% 4%;background:radial-gradient(closest-side,currentColor,transparent);opacity:.16}\n#phase .phase-portal{left:3%;bottom:0;width:94%;transform-origin:50% 50%}\n#phase .phase-stand>div>div{left:9%;bottom:6%;width:82%;aspect-ratio:1}\n#phase .phase-stand span,#phase .phase-stand div>svg:not(.phase-portal){position:absolute;inset:0;width:100%;height:100%}\n#phase .phase-stand [data-dim]>div{opacity:.42}\n#phase .phase-stand[data-ring] i{inset:8% 4%}\n#phase .phase-stand[data-ring] .phase-portal{left:20%;width:60%;bottom:5%}\n#phase .phase-stand[data-ring]>div>div{left:24%;width:52%;bottom:9.5%}\n#phase .phase-stand[data-ring]{isolation:isolate}\n#phase .phase-stand[data-ring]>:not(.phase-ring){pointer-events:none}\n#phase .phase-stand .phase-ring{z-index:-1;inset:auto;left:0;top:3%;width:100%;aspect-ratio:1}\n#phase .phase-ring>*{position:absolute}\n#phase .phase-ring>svg{inset:0;width:100%;height:100%}\n#phase .phase-stand .phase-ring i{inset:auto;width:13%;height:13%;margin:-6.5%;border-radius:12%;background:#16141f;border:1.5px dashed rgb(255 255 255/.35);opacity:1}\n#phase .phase-ring button{width:max(32px,13.5%);aspect-ratio:1;translate:-50% -50%;border-radius:12%}\n#phase .phase-ring button:after{content:\"\";position:absolute;inset:-6px}\n#phase .phase-ring img{display:block;width:100%;height:100%;border-radius:12%;box-shadow:0 0 0 2px #d9b566,0 0 0 4px var(--ink)}\n#phase .phase-ring .teil img{box-shadow:0 0 0 2px #a19cc9,0 0 0 4px var(--ink)}\n#phase .phase-ring .prisma img{box-shadow:0 0 0 1px #ff9ed2,0 0 0 2px #b98cff,0 0 0 3px #a9f1ff,0 0 0 5px var(--ink)}\n#phase .phase-ring .fluch img{box-shadow:0 0 0 2px #ff5470,0 0 0 4px var(--ink)}\n#phase .phase-ring [data-on]>img{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}\n#phase .phase-part{position:absolute;left:50%;bottom:0;translate:-50% 62%;display:flex;align-items:center;gap:3px;padding:1px 6px;border-radius:7px;background:#000;color:#fff;font-size:14px;font-style:normal;font-weight:600;line-height:1.3;white-space:nowrap}\n#phase .phase-scene .phase-part{display:flex;color:#fff}\n#phase .phase-part svg{width:12px;height:12px;color:#a9f1ff}\n@media (max-width:899px),(max-height:510px){\n#phase .phase-part{translate:-50% 30%;gap:1px;padding:0 3px;font-size:11px;line-height:1.2}\n#phase .phase-part svg{width:8px;height:8px}\n}\n#phase .phase-ring g{transition:opacity .2s}\n#phase .phase-ring[data-tied] g:not([data-on]){opacity:.15}\n#phase .phase-ties{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;width:min(100%,460px);margin-top:8px}\n#phase .phase-ties button{position:relative;display:flex;align-items:center;gap:6px;min-height:36px;border-radius:5px;font-size:17px;font-weight:500;line-height:1.2}\n#phase .phase-ties button:after{content:\"\";position:absolute;inset:-4px -6px}\n#phase .phase-ties img{width:26px;height:26px;border-radius:4px}\n#phase .phase-ties :is(button:hover,[data-on]){color:#dccaff}\n#phase .phase-moon{display:block;overflow:visible}\n#phase .phase-go .phase-moon{width:24px;height:24px}\n#phase .phase-book h4 .phase-moon{flex:none;width:24px;height:24px}\n#phase .phase-ult{display:block;flex:none;width:30px;height:30px;border-radius:8px;box-shadow:0 0 0 2.5px var(--ink)}\n#phase .phase-learn h3:has(.phase-ult){display:flex;align-items:center;gap:12px}\n#phase .phase-learn .phase-ult{width:44px;height:44px;border-radius:11px}\n#phase .phase-yard li b:has(.phase-ult){display:flex;align-items:center;gap:10px}\n#phase .phase-meter{display:block;height:6px;margin:9px 0 3px;border-radius:3px;background:rgb(255 255 255/.14);overflow:hidden}\n#phase .phase-meter u{display:block;height:100%;background:var(--pick);transform-origin:0 50%}\n#phase .phase-list>.phase-meter{margin-bottom:14px}\n#phase .phase-cores{color:var(--lilac);font-size:15px}\n#phase .phase-cores b{font-size:20px;font-weight:800}\n#phase .phase-acts small{font-size:14px;color:var(--gold)}\n#phase .phase-slots button>small{position:absolute;left:-5px;top:-5px;padding:2px 5px;border-radius:6px;background:var(--ink);color:var(--lilac);font-size:13px;line-height:1.2}\n#phase .phase-give .phase-slots button>small{position:static;background:none;color:var(--gold)}\n#phase .phase-slots{position:relative}\n#phase .phase-bolts{position:absolute;left:-25%;top:-25%;width:150%;aspect-ratio:1;pointer-events:none}\n#phase .phase-bolts svg{position:absolute;inset:0;width:100%!important;height:100%!important;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;animation:phase-bolt 3.6s linear infinite}\n@keyframes phase-bolt{0%{opacity:0}5%{opacity:1}28%{opacity:.85}48%{opacity:0}100%{opacity:0}}\n@media (prefers-reduced-motion:reduce){#phase .phase-awake{animation:none}#phase .phase-bolts svg{animation:none}#phase .phase-bolts svg:first-child{opacity:1}}\n#phase .phase-about dd p{margin:3px 0 0}\n#phase .phase-chart{height:100%;grid-template-rows:auto minmax(0,1fr) auto}\n#phase .phase-have{font-size:20px;color:var(--quiet)}\n#phase .phase-have b{color:#fff;white-space:nowrap}\n#phase .phase-have .phase-cores{font-size:inherit;color:var(--pick)}\n#phase .phase-road{position:relative;overflow:hidden;touch-action:manipulation}\n#phase .phase-plan{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0} \n#phase .phase-plan>svg{position:absolute;left:0;top:0;overflow:visible}\n#phase .phase-dark{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}\n#phase .phase-plan .rim{fill:#d9a24c;stroke:var(--ink);stroke-width:5}\n#phase .phase-plan .floor{fill:var(--glow)}\n#phase .phase-plan .tiles{fill:none;stroke:rgb(255 255 255/.06);stroke-width:2}\n#phase .phase-plan line{stroke-linecap:round;stroke:#c9b8ff}\n#phase .phase-plan line[data-ink]{stroke:var(--ink)}\n#phase .phase-plan line[data-look=next]{stroke:#fff}\n#phase .phase-plan line[data-look=off]{stroke:#4d4768}\n#phase .phase-plan line[data-look=been]{stroke:#5cc9b2}\n#phase .phase-plan line[data-on]{stroke:var(--pick)}\n#phase .phase-plan g{--ring:#8f7bff}\n#phase .phase-plan g[data-boss]{--ring:#ff6f8b}\n#phase .phase-plan g[data-look=open]{--ring:#fff}\n#phase .phase-plan g[data-look=been]{--ring:#3f9c8a}\n#phase .phase-plan g[data-look=off]{--ring:#4d4768}\n#phase .phase-plan g[data-look=here]{--ring:#7ff0d8}\n#phase .phase-plan g ellipse{fill:var(--ink)}\n#phase .phase-plan g .a{fill:#d9a24c}\n#phase .phase-plan g .b{fill:var(--ring)}\n#phase .phase-plan g .c{fill:#4b3c8c}\n#phase .phase-plan g[data-strange] .c{fill:#05050c}\n#phase .phase-plan :is(button,i){position:absolute;display:grid;place-items:center;border-radius:50%;color:#fff}\n#phase .phase-plan button{outline-offset:2px}\n#phase .phase-plan button svg{width:52%;height:65%;fill:currentColor;overflow:visible}\n#phase .phase-plan button:not([data-who]) svg{stroke:var(--ink);stroke-width:4;stroke-linejoin:round;paint-order:stroke}\n#phase .phase-plan [data-who] svg{width:96%;height:120%;margin-top:-52%}\n#phase .phase-plan button:hover:not([data-look=off],[data-look=been]){background:rgb(255 255 255/.16)}\n#phase .phase-plan button[aria-pressed=true]{box-shadow:0 0 0 3px var(--pick),0 0 0 6px var(--ink)}\n#phase .phase-plan .warm{color:#ffb98a}\n#phase .phase-plan .gold{color:var(--gold)}\n#phase .phase-plan .lilac{color:var(--lilac)}\n#phase .phase-plan .mint{color:var(--mint)}\n#phase .phase-plan .red{color:#ff8d9d}\n#phase .phase-plan :is([data-look=off],[data-look=been]){color:#9a93b8}\n#phase .phase-plan [data-look=off][data-who] svg{opacity:.45}\n#phase .phase-walker{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none}\n#phase .phase-walker svg{position:absolute;left:-58px;top:-106px;width:116px;height:116px}\n#phase .phase-chart>.phase-lower{display:grid;grid-template-columns:240px minmax(0,1fr) 240px;min-height:124px;padding-block:12px max(12px,env(safe-area-inset-bottom))}\n#phase .phase-answer{grid-column:2;text-align:center;line-height:1.35}\n#phase .phase-answer h3{font-size:25px}\n#phase .phase-answer p{font-size:20px}\n#phase .phase-answer .phase-values{font-size:17px}\n#phase .phase-chart>.phase-lower>.phase-go{width:100%;grid-column:3}\n@media (max-width:899px){\n#phase .phase-have{font-size:16px}\n#phase .phase-chart>.phase-lower{grid-template-columns:minmax(0,1fr) 180px}\n#phase .phase-chart .phase-answer{grid-column:1;text-align:left}\n#phase .phase-chart>.phase-lower>.phase-go{grid-column:2}\n#phase .phase-answer h3{font-size:21px}\n#phase .phase-answer :is(p,.phase-values){font-size:16px}\n}\n@media (max-width:559px){\n#phase .phase-chart>.phase-upper{flex-wrap:wrap;gap:0 16px;padding-block:8px}\n#phase .phase-chart>.phase-upper h2{flex-basis:100%}\n#phase .phase-chart .phase-have{width:100%;justify-content:space-between;gap:12px;font-size:15px}\n#phase .phase-chart>.phase-lower{grid-template-columns:minmax(0,1fr);align-content:space-between;min-height:176px}\n#phase .phase-chart>.phase-lower>.phase-go{grid-column:1}\n}\n@media (max-height:510px){\n#phase .phase-chart>.phase-lower{grid-template-columns:minmax(0,1fr) 150px;min-height:78px;padding-block:6px}\n#phase .phase-chart .phase-answer{grid-column:1;text-align:left;line-height:1.25}\n#phase .phase-chart>.phase-lower>.phase-go{grid-column:2}\n#phase .phase-answer h3{font-size:17px}\n#phase .phase-answer :is(p,.phase-values){font-size:14px}\n}\n#phase .phase-stop{align-content:center;justify-items:center;display:grid;gap:22px;max-width:760px;margin:auto;padding:28px var(--side);text-align:center}\n#phase .phase-stop>p{font-size:23px;line-height:1.45;text-wrap:balance}\n#phase .phase-choices{display:grid;gap:12px;width:min(100%,620px)}\n#phase .phase-choices button{display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 20px;text-align:left;font-size:19px;line-height:1.35;border-radius:12px;border:1px solid rgb(255 255 255/.16);background:rgb(15 14 20/.86)}\n#phase .phase-choices button:not(:disabled):hover{border-color:var(--pick)}\n#phase .phase-choices button:disabled{color:#a8a2bb;background:rgb(15 14 20/.6)}\n#phase .phase-choices img{width:44px;height:44px;border-radius:8px}\n#phase .phase-choices button:disabled img{opacity:.45}\n#phase .phase-halted>.phase-lower{justify-content:center}\n#phase .phase-halted .phase-go{width:min(100%,300px)}\n@media (max-width:559px),(max-height:510px){\n#phase .phase-stop{gap:14px;padding-block:16px}\n#phase .phase-stop>p{font-size:18px}\n#phase .phase-choices button{min-height:52px;font-size:16px}\n}\n@media (max-width:1100px){#phase .phase-bag{display:none}#phase .phase-keys{margin-left:auto}}\n@media (max-width:720px){\n#phase .phase-head b,#phase .phase-pace small:first-child,#phase .phase-rank span{display:none}\n#phase .phase-foot{flex-wrap:wrap;height:auto;gap:10px;padding-block:10px max(10px,env(safe-area-inset-bottom))}\n#phase .phase-life{flex-basis:100%;max-width:none;display:flex;align-items:center;gap:10px}\n#phase .phase-life p{margin:0;order:1}\n#phase .phase-life canvas{flex:1;min-width:0;width:0}\n#phase .phase-keys{margin:auto;min-width:0;gap:5px}\n#phase .phase-keys button{flex:0 1 54px;width:54px;min-width:0;height:54px}\n}\n@media (max-height:510px){\n#phase .phase-head{height:42px}\n#phase .phase-foot{height:56px;flex-wrap:nowrap;padding-block:4px max(4px,env(safe-area-inset-bottom))}\n#phase .phase-life{flex-basis:200px}\n#phase .phase-keys{margin-left:auto;margin-right:0}\n#phase .phase-keys button{width:46px;height:46px}\n}\n@media (max-width:380px){#phase .phase-slots{gap:4px}}\n@media (min-width:1000px) and (max-width:1199px){#phase .phase-slots[data-wide]{grid-template-columns:repeat(8,46px);gap:13px}}\n@media (max-width:639px){#phase .phase-slots[data-wide]{--n:4;gap:14px}} \n@media (prefers-reduced-motion:reduce){#phase .phase-note{transition:none}}\n#phase .phase-over{--unit:min(.055vw,.105vh,calc((100vh - 164px)/760));--film:#0d0a20}\n#phase .phase-over .phase-view{display:flex;align-items:center;justify-content:center;gap:0;padding:0;overflow:hidden;background:radial-gradient(ellipse at 27% 53%,#503686,#241c50 45%,#100d2b)}\n#phase .phase-over>.phase-lower{display:flex;justify-content:space-between;align-items:center;min-height:96px}\n#phase .phase-over .phase-go{max-width:275px}\n#phase .phase-over .phase-word[aria-expanded=true]{color:var(--gold)}\n#phase .phase-starlight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.38}\n#phase .phase-portrait{position:relative;z-index:1;flex:none;width:calc(var(--unit)*944);height:calc(var(--unit)*760)}\n#phase .phase-portrait>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\n#phase .phase-portrait .phase-corona{transform-origin:50% 47.63%}\n#phase .phase-portrait .phase-sprig{inset:auto;width:52.54%;height:39.48%;transform-origin:50% 94.67%}\n#phase .phase-portrait .phase-stand{position:absolute;left:31%;top:18%;width:38%;height:47.2%;aspect-ratio:auto}\n#phase .phase-portrait .phase-stand>div>div{inset:0;width:100%;height:100%}\n#phase .phase-portrait .phase-slots{position:absolute;top:81.4%;left:21.7%;width:56.6%;display:flex;align-items:center;justify-content:center;gap:calc(var(--unit)*12)}\n#phase .phase-portrait .phase-slots button{flex:none;width:calc(var(--unit)*55);border-radius:12%}\n#phase .phase-portrait .phase-slots[data-short] button{width:calc(var(--unit)*65)}\n#phase .phase-portrait .phase-slots button[data-on]{outline:2px solid var(--gold);outline-offset:3px}\n#phase .phase-finish{position:relative;z-index:1;flex:none;width:calc(var(--unit)*794);height:calc(var(--unit)*760);margin-right:calc(var(--unit)*54)}\n#phase .phase-summary{position:absolute;inset:0;text-align:center}\n#phase .phase-summary h1{position:absolute;left:0;top:12%;width:100%;display:flex;align-items:center;justify-content:center;gap:calc(var(--unit)*40);line-height:1.1;letter-spacing:0;font-size:calc(var(--unit)*83);font-weight:600;color:#fff4d8}\n#phase .phase-flourish{width:18%;height:calc(var(--unit)*32)}\n#phase .phase-total{position:absolute;left:0;top:26%;width:100%;text-align:center}\n#phase .phase-total strong{display:block;color:var(--gold);line-height:calc(var(--unit)*156);font-weight:700}\n#phase .phase-total p{font-size:calc(var(--unit)*25);letter-spacing:calc(var(--unit)*6);color:#fff1cf}\n#phase .phase-highs{position:absolute;left:3%;top:60%;width:94%;display:flex;border-top:2px solid #d5b689}\n#phase .phase-award{position:relative;flex:1;display:flex;justify-content:center}\n#phase .phase-peak{position:relative;flex:none;width:calc(var(--unit)*200);height:calc(var(--unit)*233);color:var(--gold)}\n#phase .peak-1{color:#adeaff}\n#phase .peak-2{color:#d2b7ff}\n#phase .phase-pennant{position:absolute;left:0;top:calc(var(--unit)*-50);width:100%;height:calc(var(--unit)*285)}\n#phase .phase-peak b,#phase .phase-peak span,#phase .phase-peak small{position:absolute;left:0;width:100%;text-align:center}\n#phase .phase-peak b{top:22%;line-height:calc(var(--unit)*70);font-weight:700}\n#phase .phase-peak span{left:6%;width:88%;top:54%;font-size:calc(var(--unit)*21);line-height:1.05;font-weight:500;color:#fff1db}\n#phase .phase-peak small{top:74%;font-size:calc(var(--unit)*15);letter-spacing:1.5px;font-weight:600;color:var(--gold)}\n#phase .phase-finish :is(.phase-details,.phase-tell){position:absolute;top:4%;left:3%;right:3%;max-height:92%;overflow:auto;background:#18132f;padding:22px 28px}\n#phase .phase-finish .phase-tell[data-combo]{left:-99%;right:115%;top:19%;z-index:2}\n#phase .phase-details nav{margin-bottom:16px}\n#phase .phase-details nav button{min-height:40px;font-size:18px}\n#phase .phase-details .phase-medal{margin:12px auto 20px}\n#phase .phase-details .phase-crest{width:82px;height:82px}\n#phase .phase-details .phase-medal strong{font-size:40px}\n#phase .phase-outcome>h2{text-align:center;margin-bottom:12px}\n#phase .phase-details .phase-ties{margin:12px auto}\n#phase .phase-records>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}\n#phase .phase-records b{text-align:right}\n#phase .phase-records>div>b:first-child{text-align:left}\n#phase .phase-records [data-best] b{color:var(--gold)}\n@media (max-width:899px) and (min-height:511px){\n#phase .phase-over{--unit:min(.104vw,calc((100vh - 206px)/1520))}\n#phase .phase-over .phase-view{flex-direction:column}\n#phase .phase-over .phase-finish{margin-right:0;width:95%}\n#phase .phase-finish .phase-tell[data-combo]{left:4%;right:4%;top:-85%}\n#phase .phase-over>.phase-lower{flex-wrap:wrap;justify-content:center;gap:4px}\n}\n#phase .phase-reveal{position:absolute;inset:-28%;border-radius:50%;background:radial-gradient(circle,#fff6cb66 25%,#ffda82ad 45%,transparent 70%);opacity:0;pointer-events:none}\n#phase .phase-reveal.prisma{background:radial-gradient(circle,#f9f4ff77 25%,#b1e6ffba 40%,#ea91ff80 53%,transparent 70%)}\n#phase .phase-reveal.fluch{background:radial-gradient(circle,#ffb2b344 25%,#ff6076aa 44%,transparent 70%)}\n", extra = "\n#phase{--rim:0 0 0 4px var(--ink);--key:0 0 0 4px var(--ink),0 5px 0 4px var(--ink);--board:0 0 0 6px var(--ink),0 9px 0 6px var(--ink);--slab:#392d70;--sun:#ffcf6e;--lav:#5746a8;--lav2:#6350b5;--dent:#221b47}\n#phase .phase-field{background:none;overflow:visible}\n#phase .phase-ground{display:none}\n#phase .phase-head{background:none;box-shadow:none;height:54px;padding-top:2px;text-shadow:var(--bold)}\n#phase .phase-head b{font-size:18px}\n#phase .phase-head [data-hud=wave]{font-size:17px;font-weight:600}\n#phase .phase-head small{color:#fff;font-weight:600}\n#phase .phase-pace i{width:clamp(56px,8vw,132px);height:13px;padding:0;border-radius:7px;background:var(--dent);clay:dent;box-shadow:0 0 0 3.5px var(--ink)}\n#phase .phase-head u{background:#ffb83d;clay:roll;border-radius:7px}\n#phase .phase-pace small:last-child{font-size:15px;color:#ffdc94}\n#phase .phase-head .phase-fps{min-width:4.6em;margin-left:14px;font-size:15px;white-space:nowrap}\n#phase .phase-rank{color:#fff;font-weight:600}\n#phase .phase-rank svg{width:34px;height:34px;margin-block:-5px}\n#phase .phase-head strong{font-size:22px}\n#phase .phase-head button{width:38px;height:36px;margin:0 0 0 2px;border-radius:13px;font-size:15px;background:var(--lav);color:#fff;box-shadow:var(--key);text-shadow:none}\n#phase .phase-head button:hover{background:var(--lav2)}\n#phase .phase-foot{background:none;box-shadow:none}\n@media (min-width:721px) and (min-height:511px){#phase .phase-foot{height:66px;padding-bottom:6px}#phase .phase-keys button{width:44px;height:42px}#phase .phase-keys{gap:12px}}\n#phase .phase-life p{font-size:15px;font-weight:600;text-shadow:var(--bold)}\n@media (max-width:720px){#phase .phase-life p{flex:0 0 164px;padding:7px 8px;border-radius:12px;background:#1a1035e0;font-size:13.5px}}\n#phase .phase-life canvas{height:32px}\n#phase .phase-bag{gap:12px}\n#phase .phase-bag span{width:35px;height:35px;border-radius:12px;background:var(--dent);clay:dent;box-shadow:0 0 0 3.5px var(--ink)}\n#phase .phase-bag img{border-radius:11px;clip-path:inset(0 round 11px)}\n#phase .phase-keys button{border-radius:14px;background-color:#1f6f6a;box-shadow:var(--key)}\n#phase .phase-keys button:after{display:none}\n#phase .phase-keys [data-skill=d]{background-color:#75551d}\n#phase .phase-keys [data-skill=r]{background-color:var(--lav)}\n#phase .phase-keys [data-rank=\"0\"]{background-color:var(--dent)}\n#phase .phase-keys [data-tool]{background-color:#392d70}\n#phase .phase-keys kbd{font-size:19px}\n#phase .phase-keys [data-tool] kbd{background:var(--ink);border-radius:9px 0 0}\n#phase .phase-keys [data-skill=r]:not([data-rank=\"0\"]) kbd{width:26px;height:26px;padding:4px 0 0 5px;border-radius:16px 0 10px}\n#phase .phase-keys i{background:#0b0c1cd0;border-radius:14px}\n#phase .phase-keys span{font-size:17px;text-shadow:var(--bold)}\n#phase .phase-keys [data-rank=\"0\"] span{font-size:12px;text-shadow:none}\n#phase :is(.phase-head,.phase-foot){transition:opacity .4s}\n#phase:has(.phase-cover:not([hidden])) .phase-shop{opacity:0}\n#phase:is([data-film],[data-entry]) :is(.phase-head,.phase-foot){opacity:0}\n#phase :is(.phase-film,.phase-entry){position:fixed}\n#phase:not([data-title]) .phase-film i{transform:scaleY(0)}\n#phase:not([data-title]) .phase-film :is(u,em){opacity:0}\n#phase:not([data-title]) .phase-film p{opacity:0;transform:scale(1.3)}\n#phase .phase-cover{background:none}\n#phase .phase-home .phase-view{background:none}\n#phase .phase-land,#phase .phase-dim,#phase .phase-portal{display:none}\n@media (min-width:900px){\n#phase [data-locker] .phase-home>.phase-lower{align-items:center;padding-block:0}\n#phase [data-locker] .phase-row{grid-template-columns:repeat(6,minmax(0,112px))}\n}\n#phase .phase-home .phase-stand>div>i,#phase .phase-halt .phase-stand>div:not(.phase-ring)>i{display:none}\n#phase .phase-halt .phase-stand[data-ring]>div>div{left:20%;width:60%;bottom:12%}\n#phase .phase-meter u{background:#ffb83d}\n#phase .phase-shop{--card:#392d70;--ground:#261e4e;--deep:#221b47;clay:table}\n#phase .phase-goods article{border-radius:22px;box-shadow:var(--key)}\n#phase .phase-news span{border-radius:14px;box-shadow:var(--key)}\n#phase .phase-chart,#phase .phase-road{background:none}\n#phase .phase-plan>svg,#phase .phase-walker{visibility:hidden}\n#phase .phase-plan button svg{visibility:hidden} \n#phase .phase-plan button:hover{background:none!important}\n#phase .phase-plan button[aria-pressed=true]{box-shadow:none}\n#phase .phase-shop:has(>.phase-scene){background:rgb(20 14 38/.3);clay:flat}\n#phase .phase-shop:has(>.phase-book){background:rgb(14 11 22/.86);clay:flat}\n#phase .phase-shop:is(:has(>.phase-shelf),:has(>.phase-chart)){background:none;clay:flat}\n#phase .phase-block:before{display:none}\n#phase .phase-block:after{display:none}\n#phase .phase-body:before{display:none}\n#phase .phase-body svg{visibility:hidden}\n"
+const sheet = "\n#phase{\n--ink:#05050c;--rim:0 0 0 3px var(--ink);--key:0 0 0 3px var(--ink),0 3px 0 3px var(--ink);\n--bold:.075em 0 var(--ink),.065em .037em var(--ink),.038em .065em var(--ink),0 .075em var(--ink),-.037em .065em var(--ink),-.065em .037em var(--ink),-.075em 0 var(--ink),-.065em -.037em var(--ink),-.038em -.065em var(--ink),0 -.075em var(--ink),.038em -.065em var(--ink),.065em -.038em var(--ink);\n--film:#000;--pick:#b794ff;--on-pick:#150b28;--quiet:#c4bfd3;--good:#86e8a6;--side:clamp(16px,3.2vw,56px);\n--bar:#262350;--mint:#78f6df;--lilac:#cdb4ff;--gold:#ffdc94;--soft:#d0cce8;--card:#302b60;--ground:#211f42;--deep:#17152f;\nposition:fixed;inset:0;z-index:10;isolation:isolate;overflow:hidden;outline:0;\ncolor:#f6f7ff;background:var(--bar);--face:Jost,Manrope,\"Segoe UI\",system-ui,sans-serif;font:500 16px/1.4 var(--face);letter-spacing:0;font-variant-numeric:tabular-nums;\nuser-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent\n}\n#phase:fullscreen{width:100%;height:100%}\n#phase *{box-sizing:border-box}\n#phase [hidden]{display:none!important}\n#phase :is(h1,h2,h3,p,dl,dd){margin:0}\n#phase svg{fill:#000;stroke:none;stroke-width:1;width:auto;height:auto;overflow:visible}\n#phase button{appearance:none;display:block;margin:0;padding:0;border:0;min-height:0;background:none;color:inherit;font:inherit;letter-spacing:0;border-radius:9px;cursor:pointer;touch-action:manipulation}\n#phase button:disabled{cursor:default}\n#phase :focus-visible{outline:3px solid var(--mint);outline-offset:3px}\n#phase h2:focus-visible{outline:0}\n#phase kbd{font:600 15px/1 var(--face)}\n#phase :is(.phase-upper,.phase-lower){position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px 28px;padding-inline:max(var(--side),env(safe-area-inset-left)) max(var(--side),env(safe-area-inset-right));background:var(--film);color:#fff}\n#phase .phase-upper{min-height:64px}\n#phase :is(.phase-upper,.phase-lower)>div{display:flex;align-items:center;gap:10px 28px;min-width:0}\n#phase .phase-upper h2{font-size:23px;font-weight:600;letter-spacing:0}\n#phase .phase-upper h2 small{margin-left:18px;font-size:18px;font-weight:400;color:var(--quiet)}\n#phase :is(.phase-go,.phase-edge){display:flex;align-items:center;justify-content:center;gap:11px;min-height:50px;padding:0 24px;border-radius:5px;font-size:19px;font-weight:500}\n#phase .phase-go{background:var(--pick);color:var(--on-pick);font-size:20px;font-weight:600}\n#phase .phase-go:hover{background:#cdb4ff}\n#phase .phase-go:disabled{background:#3a3546;color:var(--quiet)}\n#phase .phase-edge{border:1.5px solid rgb(255 255 255/.4)}\n#phase .phase-edge:hover{background:#ffffff1a}\n#phase .phase-word{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px;font-weight:500;white-space:nowrap}\n#phase .phase-word:hover{color:#dccaff}\n#phase :is(.phase-go,.phase-edge,.phase-word) svg{flex:none;width:17px;height:17px}\n#phase .phase-word svg{color:var(--quiet)}\n#phase .phase-word:disabled{color:#8f8a9e}\n#phase .phase-word:disabled svg{opacity:.5}\n#phase .phase-flip i{flex:none;width:44px;height:24px;padding:3px;border-radius:12px;background:#55506a}\n#phase .phase-flip u{display:block;width:18px;height:18px;border-radius:9px;background:#fff;transition:transform .2s}\n#phase .phase-flip[aria-pressed=true] i{background:var(--pick)}\n#phase .phase-flip[aria-pressed=true] u{background:var(--on-pick);transform:translateX(20px)}\n@media (max-width:639px),(max-height:510px){\n#phase .phase-upper{min-height:48px}\n#phase .phase-upper h2{font-size:20px}\n#phase .phase-upper h2 small{margin-left:10px;font-size:15px}\n#phase :is(.phase-go,.phase-edge){min-height:46px;padding:0 16px;font-size:17px}\n#phase .phase-word{font-size:16px}\n#phase .phase-shelf>.phase-upper,#phase .phase-shelf>.phase-upper>div{gap:14px}\n#phase .phase-shelf>.phase-upper .phase-cores{font-size:17px}\n}\n#phase .phase-shop:has(>.phase-scene){background:radial-gradient(ellipse 95% 75% at 50% 42%,#4d4091,#2b2457 62%,#1a1535)}\n#phase .phase-scene{display:grid;grid-template:auto 1fr auto/minmax(0,1fr);min-height:100%}\n#phase .phase-scene>.phase-upper{position:sticky;top:0;z-index:4}\n#phase .phase-scene>.phase-lower{position:sticky;bottom:0;z-index:4;min-height:84px;padding-block:14px max(14px,env(safe-area-inset-bottom))}\n#phase .phase-scene :is(h3,h4,b,dd){font-weight:600;letter-spacing:0}\n#phase .phase-scene p{font-weight:500}\n#phase .phase-scene .phase-values{color:var(--good);font-size:16px}\n#phase .phase-scene em{display:block;color:var(--gold);font-weight:500}\n#phase .phase-scene .phase-tie{border-radius:24%}\n#phase .phase-deck{display:grid;gap:clamp(12px,1.6vw,28px);align-content:center;justify-content:center;grid-template-columns:repeat(3,minmax(0,350px));padding:clamp(14px,3vh,36px) max(var(--side),env(safe-area-inset-left))}\n#phase [data-two]>.phase-deck{grid-template-columns:repeat(2,minmax(0,420px))}\n#phase .phase-deck article{display:grid;grid-template-rows:auto auto 1fr auto;gap:12px;padding:16px;border:1px solid rgb(255 255 255/.16);border-radius:16px;background:rgb(15 14 20/.86)}\n#phase .phase-deck article[data-on]{border-color:var(--pick)}\n#phase .phase-deck h3{display:flex;align-items:center;gap:10px;font-size:22px}\n#phase .phase-deck article>p{font-size:17px;line-height:1.45;color:#fff}\n#phase .phase-deck article>.phase-soft{font-size:15px;color:var(--quiet)}\n#phase .phase-deck :is(canvas,.phase-twin){position:static;width:100%;height:auto;aspect-ratio:16/9;border-radius:6px;cursor:default;background:radial-gradient(ellipse at center,var(--glow),var(--edge))}\n#phase .phase-twin{display:flex;align-items:center;justify-content:center;gap:6%}\n#phase .phase-twin img{width:27%;height:auto;border-radius:22%;box-shadow:0 0 0 2px #ffe9b0,0 0 0 4px #000}\n#phase .phase-prize:not(.phase-learn) article{justify-items:center;text-align:center;padding-top:28px}\n#phase .phase-prize:not(.phase-learn) article>:is(.phase-go,p){justify-self:stretch}\n#phase .phase-prize:not(.phase-learn) h3{justify-content:center}\n#phase .phase-prize .phase-shot{width:116px;height:116px;margin-bottom:6px}\n#phase .phase-prize .phase-fits{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:var(--quiet)}\n#phase .phase-prize .phase-fits img{width:30px;height:30px}\n#phase .phase-learn[data-two] article{grid-template-rows:auto auto 1fr auto auto}\n#phase .phase-prize .phase-lower{justify-content:center;flex-wrap:wrap}\n#phase .phase-learn .phase-lower{justify-content:flex-start}\n#phase .phase-prize .phase-lower>p{font-size:17px;color:var(--quiet)}\n#phase .phase-prize .phase-lower>p b{color:#fff}\n#phase .phase-prize .phase-change{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;margin:0;font-size:17px;font-weight:500}\n#phase .phase-prize .phase-change:empty{display:none}\n#phase .phase-prize .phase-change div{gap:8px}\n#phase .phase-give{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px 28px;flex:1 0 100%;padding-bottom:20px}\n#phase .phase-give p{font-size:17px}\n#phase .phase-give .phase-slots{grid-template-columns:repeat(var(--n),minmax(0,54px))}\n#phase .phase-give .phase-slots button{aspect-ratio:auto}\n#phase .phase-give .phase-slots img{height:auto;aspect-ratio:1}\n#phase .phase-give small{display:block;margin-top:6px;font-size:14px;color:var(--gold)}\n@media (max-width:699px){\n#phase :is(.phase-deck,[data-two]>.phase-deck){grid-template-columns:minmax(0,1fr)}\n#phase .phase-prize:not(.phase-learn) h3{justify-content:flex-start}\n#phase .phase-prize article,#phase .phase-prize:not(.phase-learn) article{grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto;gap:8px 14px;justify-items:start;text-align:left;padding:12px}\n#phase .phase-prize article>:is(p,.phase-go){grid-column:1/-1}\n#phase .phase-prize .phase-shot{width:64px;height:64px;margin:4px}\n#phase .phase-prize .phase-fits{justify-content:flex-start}\n#phase .phase-deck h3{font-size:19px}\n#phase .phase-deck article>p{font-size:16px}\n#phase .phase-learn article,#phase .phase-learn[data-two] article{grid-template-columns:40% minmax(0,1fr);grid-template-rows:auto 1fr auto}\n#phase .phase-learn :is(canvas,.phase-twin){grid-row:1/3;align-self:start}\n#phase .phase-learn .phase-deck article>p:not(.phase-soft){grid-column:2;font-size:15px}\n#phase .phase-prize article>.phase-go{justify-self:stretch}\n#phase .phase-scene>.phase-lower{min-height:56px;padding-block:8px max(8px,env(safe-area-inset-bottom))}\n}\n@media (max-height:510px) and (min-width:700px){\n#phase .phase-deck{padding-block:10px;gap:12px}\n#phase .phase-prize:not(.phase-learn) h3{justify-content:flex-start}\n#phase .phase-deck article,#phase .phase-prize:not(.phase-learn) article{gap:7px;padding:10px}\n#phase .phase-prize:not(.phase-learn) article{grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto 1fr auto;justify-items:start;text-align:left}\n#phase .phase-prize:not(.phase-learn) article>:is(p,.phase-go){grid-column:1/-1}\n#phase .phase-prize .phase-shot{width:54px;height:54px;margin:4px}\n#phase .phase-deck h3{font-size:18px}\n#phase .phase-deck article>p{font-size:14.5px;line-height:1.35}\n#phase .phase-learn :is(canvas,.phase-twin){aspect-ratio:24/9;object-fit:cover}\n#phase .phase-twin img{width:20%}\n#phase .phase-scene>.phase-lower{min-height:44px;padding-block:6px max(6px,env(safe-area-inset-bottom))}\n}\n#phase .phase-forge>section{display:grid;grid-template-columns:minmax(0,620px) minmax(0,430px);gap:clamp(20px,4vw,72px);align-items:center;justify-content:center;padding:24px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-pot{position:relative;width:100%;aspect-ratio:520/200}\n#phase .phase-pot>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}\n#phase .phase-pot :is(button,.phase-done){position:absolute;width:16.2%;aspect-ratio:1;border-radius:12%;background:none}\n#phase .phase-pot button{top:16%}\n#phase .phase-pot button:nth-of-type(1){left:3%}\n#phase .phase-pot button:nth-of-type(2){right:3%}\n#phase .phase-pot img{width:100%;height:100%}\n#phase .phase-pot button:not(:has(img)){border:1.5px dashed rgb(255 255 255/.45);background:rgb(15 14 20/.6)}\n#phase .phase-pot .phase-done{left:50%;top:-4%;width:20%;margin-left:-10%}\n#phase .phase-pot :is(.phase-hot,.phase-run){opacity:0;transition:opacity .8s ease}\n#phase .phase-pot[data-one] .phase-run:first-of-type,#phase .phase-pot[data-two] .phase-run:last-of-type{opacity:1}\n#phase .phase-pot[data-one][data-two] .phase-hot{opacity:1}\n#phase .phase-forge .phase-deck{display:block;min-height:250px;padding:0}\n#phase .phase-forge .phase-deck>p{margin-top:36px;padding:24px;border-radius:16px;background:rgb(15 14 20/.86);font-size:19px;line-height:1.5}\n#phase .phase-forge article{grid-template-columns:72px minmax(0,1fr);grid-template-rows:auto;gap:14px 20px;padding:22px}\n#phase .phase-forge article>p{grid-column:1/-1}\n#phase .phase-forge .phase-shot{width:64px;height:64px;margin:4px}\n#phase .phase-forge .phase-slots{display:grid;grid-template-columns:repeat(var(--n),54px);gap:14px}\n#phase .phase-forge .phase-lower .phase-edge{white-space:nowrap}\n#phase .phase-forge .phase-slots button[data-on]{opacity:.35}\n#phase .phase-scene .phase-slots button[aria-pressed=true]{outline-color:var(--pick);outline-offset:3px}\n#phase .phase-forge .phase-slots [data-on] small{display:none}\n#phase .phase-forge .phase-slots button:disabled{opacity:.4}\n#phase .phase-scene .phase-slots span{border:1.5px dashed rgb(255 255 255/.35);border-radius:12%;background:none;box-shadow:none}\n#phase .phase-forge .phase-slots small{position:absolute;left:auto;right:-6px;top:-8px;padding:0 4px;border-radius:4px;background:#000;color:var(--pick);font-size:13px;line-height:17px}\n@media (max-width:899px){\n#phase .phase-forge>section{grid-template-columns:minmax(0,560px);align-content:start}\n#phase .phase-forge .phase-deck>p{margin-top:0;padding:16px;font-size:17px}\n#phase .phase-forge .phase-lower{flex-wrap:wrap;justify-content:center}\n#phase .phase-forge .phase-lower>*{flex:1 0 100%;justify-content:center}\n#phase .phase-forge .phase-slots{grid-template-columns:repeat(var(--n),minmax(0,54px))}\n}\n@media (max-width:480px){#phase .phase-forge .phase-lower .phase-edge{padding:0 10px}#phase .phase-forge .phase-lower>div{gap:10px}}\n@media (max-height:510px) and (min-width:640px){\n#phase .phase-forge>section{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;padding-block:12px}\n#phase .phase-forge .phase-deck{min-height:190px}\n#phase .phase-forge .phase-deck>p{margin-top:10px;padding:14px;font-size:15px}\n#phase .phase-forge article{padding:12px}\n#phase .phase-forge .phase-slots{grid-template-columns:repeat(var(--n),42px);gap:12px}\n}\n#phase .phase-shop:has(>.phase-shelf){background:linear-gradient(#12112a,#2a2657 38%,#221e49 38.2%,#15122f)}\n#phase .phase-shelf{--bar:208px;--ware:clamp(84px,7vw,124px);position:relative}\n#phase .phase-shelf>.phase-upper h2{white-space:nowrap}\n#phase .phase-shelf>.phase-upper .phase-cores{font-size:20px;white-space:nowrap;font-weight:600;color:var(--pick)}\n#phase .phase-floor{position:relative;margin-bottom:var(--bar);background:linear-gradient(rgb(7 9 26/.62),rgb(7 9 26/.2) 48%,rgb(7 9 26/.62) 84%)}\n#phase .phase-self{position:absolute;left:0;top:0;bottom:0;width:24.5%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:22px 12px 26px}\n#phase .phase-purse{display:flex;flex-direction:column;align-items:center;line-height:1;text-shadow:0 3px 0 rgb(0 0 0/.45),0 0 26px rgb(8 4 24/.8)}\n#phase .phase-purse strong{font-size:clamp(50px,5.4vw,96px);font-weight:700;letter-spacing:-.01em;color:#ffd23f}\n#phase .phase-purse[data-long] strong{font-size:clamp(42px,4.3vw,76px)}\n#phase .phase-purse span{margin-top:4px;font-size:20px;font-weight:600;color:#ffe9a3}\n#phase .phase-body{position:relative;flex:1;align-self:stretch;min-height:60px;margin:10px 0 14px}\n#phase .phase-body:before{content:'';position:absolute;left:50%;bottom:0;width:220px;max-width:90%;height:26px;border-radius:50%;background:rgb(5 4 16/.55);transform:translate(-50%,45%)}\n#phase .phase-body svg{position:absolute;left:50%;bottom:0;width:min(100%,290px);height:100%;transform:translateX(-50%)}\n#phase .phase-self .phase-edge{background:rgb(15 14 20/.72);font-size:18px;white-space:nowrap}\n#phase .phase-shelf .phase-edge:disabled{border-color:rgb(255 255 255/.18);color:var(--quiet)}\n#phase .phase-stands{position:absolute;left:24.5%;right:1.4%;top:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}\n#phase .phase-stands article{position:relative;display:flex;flex-direction:column;justify-content:end;align-items:center;min-width:0;padding-bottom:54px;text-align:center}\n#phase .phase-ware{position:relative;display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;border-radius:12px;font-size:20px;line-height:1.25;text-shadow:0 1px 8px rgb(6 2 20/.9)}\n#phase .phase-stands b{display:block;max-width:100%;padding:0 4px;font-weight:600;overflow-wrap:break-word;hyphens:auto}\n#phase .phase-ware .phase-shot{z-index:1;width:var(--ware);height:var(--ware);margin-bottom:calc(var(--ware)*-.2);transition:transform .25s ease-out}\n#phase .phase-ware .phase-shot img{border-radius:12%}\n#phase .phase-ware:hover .phase-shot{transform:translateY(-4px)}\n#phase .phase-ware[aria-pressed=true] .phase-shot{transform:translateY(-10px)}\n#phase .phase-ware[aria-pressed=true] .phase-shot img:not(.phase-half){box-shadow:0 0 0 4px var(--pick),0 0 0 8px #000}\n#phase .phase-cost{font-weight:500}\n#phase .phase-ware[aria-pressed=true] .phase-cost{font-weight:600;color:var(--pick)}\n#phase .phase-cost s{color:var(--quiet);font-weight:400}\n#phase .phase-block{position:relative;display:block;width:94%;height:calc(var(--ware)*.5);margin-bottom:10px}\n#phase .phase-block:before{content:'';position:absolute;inset:24% 0 0;border-radius:50%;background:#2c2660;box-shadow:0 0 0 4px #000}\n#phase .phase-block:after{content:'';position:absolute;inset:0 0 24%;border-radius:50%;border:4px solid #8f7bff;background:#443a86;box-shadow:0 0 0 1.5px #000}\n#phase .phase-stands [data-on] .phase-block:after{background:#5b4cb0;border-color:#c9b4ff}\n#phase .phase-beam{position:absolute;left:-14%;right:-14%;top:0;bottom:130px;clip-path:polygon(41% 0,59% 0,100% 100%,0 100%);background:linear-gradient(rgb(226 208 255/.34),rgb(226 208 255/.05) 84%,rgb(226 208 255/0));pointer-events:none}\n#phase .phase-stands .sold b{padding-bottom:25px;font-size:18px;font-weight:500;color:var(--quiet)}\n#phase .phase-mate{z-index:2;display:flex;align-items:center;gap:6px;margin-bottom:9px;padding:4px 8px 4px 5px;border-radius:6px;background:#000;font-size:15px;font-weight:600;line-height:1.2;white-space:nowrap}\n#phase .phase-mate img{width:22px;height:22px;border-radius:4px}\n#phase .phase-mate[style] img{box-shadow:0 0 0 2px var(--tie)}\n#phase .phase-ware .phase-star{left:-15px;top:-15px;z-index:2}\n#phase .phase-sips{position:absolute;z-index:3;right:max(var(--side),env(safe-area-inset-right));top:18px;display:grid;justify-items:end;gap:8px}\n#phase .phase-sips>.phase-edge{min-height:44px;padding:0 16px;background:rgb(15 14 20/.86);font-size:18px}\n#phase .phase-sips>.phase-edge svg{width:14px;height:14px;transition:transform .25s}\n#phase .phase-sips>[aria-expanded=true] svg{transform:rotate(180deg)}\n#phase .phase-juices{display:grid;grid-template-columns:repeat(2,minmax(0,190px));gap:2px 10px;padding:8px;border-radius:12px;border:1px solid rgb(255 255 255/.16);background:rgb(15 14 20/.9)}\n#phase .phase-sip{display:flex;align-items:center;gap:12px;min-height:50px;padding:4px 12px 4px 7px;border-radius:8px;text-align:left;font-size:16px;line-height:1.2;white-space:nowrap}\n#phase .phase-sips>.phase-sip{background:rgb(15 14 20/.86);border:1px solid rgb(255 255 255/.16)}\n#phase .phase-sip:not(:disabled):hover{background:#ffffff1f}\n#phase .phase-sip img{flex:none;width:36px;height:36px;border-radius:12%}\n#phase .phase-sip b{font-weight:600}\n#phase .phase-sip em{display:inline;font-style:normal;font-weight:600;color:var(--pick)}\n#phase .phase-sip small{display:block;font-size:15px;color:#e2ddf0}\n#phase .phase-sip:disabled :is(b,em,small){color:#a8a3b8}\n#phase .phase-sip:disabled img{opacity:.5}\n@media (min-width:900px) and (min-height:600px){\n#phase .phase-stands[data-many]{--ware:min(calc((100vh - 300px)*.185),calc(50vw/var(--n)*.62));right:calc(max(var(--side),env(safe-area-inset-right)) + 190px);padding:6px 0 44px;grid-template:1fr 1fr/repeat(var(--n),minmax(0,1fr))}\n#phase .phase-stands[data-many][data-sips]{right:calc(max(var(--side),env(safe-area-inset-right)) + 420px)}\n#phase .phase-stands[data-many] article{padding-bottom:0}\n#phase .phase-stands[data-many] :is(.phase-ware,.sold b){font-size:18px;line-height:1.2}\n#phase .phase-stands[data-many] .phase-block{width:min(94%,calc(var(--ware)*1.6));margin-bottom:6px}\n#phase .phase-stands[data-many] .phase-mate{margin-bottom:5px;padding-block:2px;font-size:14px}\n#phase .phase-stands[data-many] .phase-beam{bottom:90px}\n}\n#phase .phase-shelf>.phase-lower{position:absolute;left:0;right:0;bottom:0;display:grid;grid-template-columns:auto minmax(0,1fr) 300px;align-items:start;gap:16px clamp(20px,3vw,52px);min-height:var(--bar);padding-block:24px max(18px,env(safe-area-inset-bottom))}\n#phase .phase-shelf .phase-own{display:block}\n#phase .phase-own>p{margin-bottom:13px;font-size:17px;color:var(--quiet)}\n#phase .phase-shelf .phase-slots{grid-template-columns:repeat(var(--n),52px);gap:13px}\n#phase .phase-shelf .phase-slots small{position:absolute;left:auto;right:-7px;top:-9px;padding:0 4px;border-radius:4px;background:#000;color:var(--pick);font-size:14px;font-weight:600;line-height:18px}\n#phase .phase-shelf .phase-caption{display:flex;flex-direction:column;align-items:center;gap:5px;max-width:820px;justify-self:center;text-align:center}\n#phase .phase-caption h3{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;font-size:26px}\n#phase .phase-caption>p{font-size:20px;line-height:1.38;text-wrap:balance}\n#phase .phase-caption .phase-values{font-size:18px}\n#phase .phase-caption .phase-said{color:#ffe08a;font-size:18px}\n#phase .phase-caption .phase-said:only-child{margin-top:34px;font-size:23px}\n#phase .phase-caption .phase-said:not(:only-child){position:absolute;left:24.5%;right:1.4%;bottom:100%;margin-bottom:12px;text-shadow:0 1px 8px rgb(6 2 20)}\n#phase .phase-caption .phase-bond{margin-top:2px;font-size:17px}\n#phase .phase-caption em{font-size:17px;font-style:normal;font-weight:500}\n#phase .phase-caption .phase-change{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px;margin:0;font-size:17px;font-weight:500}\n#phase .phase-caption .phase-change div{gap:8px}\n#phase .phase-parts{display:flex;align-items:center;gap:8px}\n#phase .phase-parts img{width:28px;height:28px;border-radius:5px;opacity:.5}\n#phase .phase-parts [data-on]{opacity:1;box-shadow:0 0 0 2px var(--good)}\n#phase .phase-shard{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin-top:10px}\n#phase .phase-shelf .phase-deal{display:grid;grid-template-columns:1fr auto;gap:8px 20px}\n#phase .phase-deal .phase-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:50px;padding:0}\n#phase .phase-acts>*{flex:1 1 auto}\n#phase .phase-acts>:is(.phase-go,small){flex:1 1 100%;text-align:center}\n#phase .phase-acts .phase-edge{min-height:42px;padding:0 12px;font-size:17px;white-space:nowrap}\n#phase .phase-acts small{font-size:17px;color:#ffe9b0}\n#phase .phase-on{justify-content:end;font-size:20px;font-weight:600}\n#phase .phase-on svg{width:15px;height:15px;color:#fff}\n@media (min-width:1000px) and (max-width:1599px){\n#phase .phase-shelf>.phase-lower{grid-template-columns:auto minmax(0,1fr) 272px}\n#phase .phase-shelf .phase-slots{--n:4}\n#phase .phase-ware,#phase .phase-stands .sold b{font-size:18px}\n}\n@media (max-width:999px){ \n#phase .phase-shelf{--ware:clamp(64px,11.5vw,118px)}\n#phase .phase-floor{display:grid;grid-template-rows:auto auto 1fr;margin-bottom:0}\n#phase .phase-self{position:relative;width:auto;display:grid;grid-template:auto auto/minmax(0,34%) minmax(0,1fr);justify-items:center;align-items:center;gap:8px 12px;padding:14px max(var(--side),env(safe-area-inset-left)) 6px}\n#phase .phase-body{grid-row:1/3;justify-self:stretch;margin:0;min-height:clamp(100px,12.5vh,200px)}\n#phase :is(.phase-purse,.phase-purse[data-long]) strong{font-size:clamp(44px,12vw,92px)}\n#phase .phase-purse span{font-size:17px}\n#phase .phase-sips{position:relative;right:auto;top:auto;justify-items:stretch;grid-template-columns:1fr 1fr;align-items:start;padding:4px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-sips>.phase-edge{min-height:50px}\n#phase .phase-juices{grid-row:2;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}\n#phase .phase-stands{order:3;position:relative;left:auto;right:auto;grid-template:1fr 1fr/repeat(3,minmax(0,1fr));gap:4px;padding:4px 6px 10px}\n#phase .phase-stands article{padding-bottom:6px}\n#phase .phase-ware,#phase .phase-stands .sold b{font-size:16px}\n#phase .phase-block{margin-bottom:6px}\n#phase .phase-beam{bottom:70px}\n#phase .phase-mate{margin-bottom:7px;font-size:14px}\n#phase .phase-shelf>.phase-lower{position:sticky;grid-template-columns:minmax(0,1fr);gap:10px;min-height:0;padding-block:12px max(12px,env(safe-area-inset-bottom))}\n#phase .phase-shelf .phase-caption{order:-1;justify-self:stretch;max-width:none;gap:3px}\n#phase .phase-caption h3{font-size:20px}\n#phase .phase-caption>p{font-size:16px}\n#phase .phase-caption :is(.phase-values,.phase-change,.phase-said,.phase-bond,em){font-size:15.5px}\n#phase .phase-caption .phase-said:only-child{margin-top:0;font-size:18px}\n#phase .phase-caption .phase-said:not(:only-child){position:static;margin:0}\n#phase .phase-own>p{display:none}\n#phase .phase-shelf .phase-slots{grid-template-columns:repeat(var(--n),minmax(0,52px));justify-content:center;gap:10px}\n#phase .phase-shelf .phase-deal{gap:0 20px}\n}\n@media (min-width:560px) and (max-width:999px) and (min-height:641px){ \n#phase :is(.phase-purse,.phase-purse[data-long]) strong{font-size:clamp(44px,9.5vw,92px)}\n#phase .phase-shelf .phase-deal{grid-template-columns:minmax(0,1fr) auto auto;align-items:center}\n#phase .phase-deal .phase-acts{grid-column:1/2}\n}\n@media (max-height:640px) and (min-width:640px){ \n#phase .phase-shelf{--bar:122px;--ware:clamp(50px,7vw,76px)}\n#phase .phase-floor{display:block;margin-bottom:var(--bar)}\n#phase .phase-self{position:absolute;width:24.5%;display:flex;padding:8px 6px 10px;gap:0}\n#phase .phase-body{min-height:30px;margin:4px 0 6px}\n#phase :is(.phase-purse,.phase-purse[data-long]) strong{font-size:clamp(28px,4.4vw,44px)}\n#phase .phase-purse span{margin-top:0;font-size:14px}\n#phase .phase-self .phase-edge{min-height:40px;padding:0 10px;font-size:15px}\n#phase .phase-stands{position:absolute;left:24.5%;right:1.4%;padding:0;gap:0;grid-template:1fr/repeat(6,minmax(0,1fr))}\n#phase .phase-stands article{padding-bottom:8px}\n#phase .phase-ware,#phase .phase-stands .sold b{font-size:14px;line-height:1.15}\n#phase .phase-block{margin-bottom:3px}\n#phase .phase-beam{bottom:60px}\n#phase .phase-sips{position:absolute;right:max(var(--side),env(safe-area-inset-right));top:6px;grid-template-columns:auto auto;padding:0}\n#phase .phase-sips>:is(.phase-edge,.phase-sip){min-height:40px;padding-block:2px}\n#phase .phase-juices{position:absolute;right:0;top:46px;grid-template-columns:184px 184px;background:#0f0e14}\n#phase .phase-shelf>.phase-lower{position:absolute;grid-template-columns:auto minmax(0,1fr) 268px;gap:8px 16px;min-height:var(--bar);padding-block:8px max(6px,env(safe-area-inset-bottom))}\n#phase .phase-shelf .phase-caption{order:0;gap:1px}\n#phase .phase-caption h3{font-size:17px}\n#phase .phase-caption>p{font-size:14.5px;line-height:1.28}\n#phase .phase-caption :is(.phase-values,.phase-change,.phase-said,.phase-bond,em){font-size:14px}\n#phase .phase-parts img{width:20px;height:20px}\n#phase .phase-own>p{display:none}\n#phase .phase-shelf .phase-slots,#phase .phase-shelf .phase-slots[data-wide]{--n:4;grid-template-columns:repeat(4,38px);gap:10px;padding-top:4px}\n#phase .phase-deal .phase-acts{min-height:44px;gap:6px}\n#phase .phase-acts :is(.phase-go,.phase-edge){flex:1 1 auto;min-height:42px;padding:0 8px;font-size:14.5px}\n}\n#phase .phase-shop:has(>.phase-book){background:#15111f}\n#phase .phase-pages{display:grid;gap:clamp(20px,3vw,48px);align-items:start;padding:22px max(var(--side),env(safe-area-inset-right)) 28px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-list{min-width:0}\n#phase .phase-list h3{margin:26px 0 12px;font-size:19px}\n#phase .phase-list h3:first-child{margin-top:4px}\n#phase .phase-list h3 small{margin-left:8px;font-size:16px;font-weight:400;color:var(--quiet)}\n#phase .phase-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:12px;padding:3px}\n#phase .phase-tiles button{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:12%;background:rgb(255 255 255/.1);overflow:hidden}\n#phase .phase-tiles :is(img,svg){display:block;width:100%;height:100%}\n#phase .phase-tiles svg{width:82%;height:82%}\n#phase .phase-tiles button:hover{background:rgb(255 255 255/.2)}\n#phase .phase-tiles button[aria-pressed=true]{outline:3px solid var(--pick);outline-offset:2px}\n#phase .phase-blank{font-size:18px;color:var(--quiet)}\n#phase .phase-book ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin:0;padding:0;list-style:none}\n#phase .phase-book li{padding:14px 16px;border-radius:10px;background:rgb(255 255 255/.07);color:var(--quiet)}\n#phase .phase-book li[data-near]{border:1.5px solid var(--pick)}\n#phase .phase-book li p{font-size:16px;line-height:1.45}\n#phase .phase-book li[data-on] p{color:#fff}\n#phase .phase-book h4{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:17px;color:#fff}\n#phase .phase-book h4 svg{flex:none;width:20px;height:20px;fill:currentColor;color:var(--pick)}\n#phase .phase-book h4 img{width:34px;height:34px;border-radius:12%}\n#phase .phase-book .phase-pair{display:flex;align-items:center;gap:10px;margin:8px 0 10px;color:var(--quiet)}\n#phase .phase-pair img{width:42px;height:42px;border-radius:12%}\n#phase .phase-book aside{padding:20px;border:1px solid rgb(255 255 255/.16);border-radius:16px;background:#1d1928}\n#phase .phase-book aside article{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px 18px;padding:0;background:none;box-shadow:none;border-radius:0}\n#phase .phase-book aside article>img{width:64px;height:64px;margin:4px}\n#phase .phase-book aside article>p{grid-column:1/-1}\n#phase .phase-book aside h3{font-size:21px}\n#phase .phase-book aside p{font-size:16px;line-height:1.45}\n#phase .phase-book aside ul{grid-template-columns:minmax(0,1fr);margin-top:16px}\n#phase .phase-book .phase-hero{background:none}\n#phase .phase-scene nav{display:flex;flex-wrap:wrap;gap:4px 30px}\n#phase .phase-scene nav button{color:var(--quiet);border-bottom:2px solid transparent;border-radius:0}\n#phase .phase-scene nav [aria-pressed=true]{color:#fff;border-color:var(--pick)}\n#phase .phase-book>.phase-lower{min-height:64px;padding-block:8px max(8px,env(safe-area-inset-bottom))}\n#phase .phase-book:not(.phase-yard)>.phase-lower{justify-content:center}\n#phase .phase-book .phase-meter{display:block;height:6px;margin-top:10px;border-radius:3px;background:rgb(255 255 255/.14);box-shadow:none;overflow:hidden}\n#phase .phase-book .phase-meter u{display:block;height:100%;border-radius:3px;background:var(--pick);transform-origin:0 50%}\n@media (min-width:900px){\n#phase .phase-pages:has(aside){grid-template-columns:minmax(0,1fr) 390px}\n#phase .phase-book:not(.phase-yard){height:100%}\n#phase .phase-book:not(.phase-yard)>.phase-pages{min-height:0;height:100%;padding-block:0}\n#phase .phase-pages>*{max-height:100%;overflow:auto;overscroll-behavior:contain}\n#phase .phase-pages .phase-list{height:100%;padding:22px 16px 28px 3px}\n#phase .phase-pages aside{margin:22px 0;max-height:calc(100% - 44px)}\n}\n@media (max-width:899px){#phase .phase-book aside{position:sticky;bottom:72px;z-index:3;max-height:46dvh;overflow:auto}}\n@media (max-width:639px){\n#phase .phase-scene nav{gap:2px 18px}\n#phase .phase-book aside{padding:14px}\n}\n#phase[data-drill] :is(.phase-pace,.phase-rank){display:none}\n#phase[data-drill] .phase-head strong{margin-left:auto}\n#phase .phase-yard [type=search]{width:240px;min-width:0;height:40px;padding:0 14px;border:0;border-radius:5px;outline-offset:3px;background:#2b2638;color:#fff;font:500 17px/1.2 var(--face);user-select:text;-webkit-user-select:text;-webkit-appearance:none;appearance:none}\n#phase .phase-yard [type=search]::placeholder{color:var(--quiet);opacity:1}\n#phase .phase-yard>section{display:flex;flex-direction:column;align-items:center;gap:14px;min-width:0}\n#phase .phase-doll{position:relative;width:min(100%,36vh,370px)}\n#phase .phase-yard .phase-stand{width:100%;margin:0}\n#phase .phase-yard .phase-doll [data-do=clear]{position:absolute;right:3px;bottom:3px;display:grid;place-items:center;width:44px;height:44px;border-radius:22px;background:#2b2638;color:#fff}\n#phase .phase-yard .phase-doll [data-do=clear][hidden]{display:none}\n#phase .phase-doll [data-do=clear] svg{width:20px;height:20px}\n#phase .phase-yard .phase-row{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;width:min(100%,400px);margin:0;padding:0 3px}\n#phase .phase-yard .phase-row button{display:grid;place-items:center;aspect-ratio:1;min-height:0;border-radius:12%;background:rgb(255 255 255/.1);box-shadow:none}\n#phase .phase-yard .phase-row button:hover{background:rgb(255 255 255/.2)}\n#phase .phase-yard .phase-row button[aria-pressed=true]{background:rgb(255 255 255/.1);outline:3px solid var(--pick);outline-offset:2px;box-shadow:none}\n#phase .phase-yard .phase-ties:empty{display:none}\n#phase .phase-yard .phase-stats{width:min(100%,440px);gap:4px 26px;margin:0;font-size:15px;font-weight:500}\n#phase .phase-tune{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}\n#phase .phase-dial{display:flex;align-items:center}\n#phase .phase-dial button{width:44px;height:44px;font-size:24px;line-height:1;text-align:center;color:#fff}\n#phase .phase-dial button:hover{color:#dccaff}\n#phase .phase-dial button:disabled{color:#8f889f}\n#phase .phase-dial b{min-width:82px;text-align:center;font-size:17px;font-weight:500}\n#phase .phase-yard aside .phase-dial b{min-width:44px;color:var(--pick)}\n#phase .phase-yard aside .phase-tune{margin-top:14px}\n#phase .phase-yard aside .phase-tune>button{min-height:44px;padding:0 18px;border:1.5px solid rgb(255 255 255/.4);border-radius:5px;font-size:16px;font-weight:500}\n#phase .phase-yard aside .phase-tune>button:hover{background:rgb(255 255 255/.1)}\n#phase .phase-yard [data-near]:before{content:\"\";position:absolute;top:0;right:0;width:22px;height:22px;border-bottom-left-radius:9px;background:#000}\n#phase .phase-yard [data-near]:after{content:\"\";position:absolute;top:3px;right:4px;width:12px;height:16px;background:var(--gold);clip-path:polygon(62% 0,8% 58%,44% 58%,30% 100%,92% 38%,56% 38%)}\n#phase .phase-yard .phase-list>div+div{margin-top:22px}\n#phase .phase-yard li{padding:0;border:0;background:none}\n#phase .phase-yard li button{display:grid;gap:5px;align-content:start;width:100%;height:100%;padding:14px 16px;border-radius:10px;background:rgb(255 255 255/.07);color:#fff;text-align:left;font-size:16px;line-height:1.45}\n#phase .phase-yard li button:hover{background:rgb(255 255 255/.13)}\n#phase .phase-yard li button[aria-pressed=true]{outline:2px solid var(--pick);outline-offset:-2px}\n#phase .phase-yard li b{display:flex;align-items:center;gap:9px;font-size:17px}\n#phase .phase-yard li span{color:#e6e2f0}\n#phase .phase-yard .phase-pair{margin:4px 0 5px}\n#phase .phase-yard .phase-pair img{width:36px;height:36px}\n#phase .phase-yard .phase-pair i{font-style:normal}\n#phase .phase-left-over{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:15px;color:var(--quiet)}\n#phase .phase-left-over svg{flex:none;width:16px;height:16px;color:var(--gold)}\n#phase .phase-full{margin-top:10px;color:var(--gold)}\n#phase .phase-yard>.phase-lower{min-height:78px;padding-block:14px max(14px,env(safe-area-inset-bottom))}\n#phase .phase-yard>.phase-lower .phase-go{min-width:180px}\n@media (min-width:900px),(min-width:640px) and (max-height:510px){\n#phase .phase-yard{grid-template:auto minmax(0,1fr) auto/minmax(0,2.5fr) minmax(0,3.9fr) minmax(0,2.3fr);height:100%}\n#phase .phase-yard>:is(.phase-upper,.phase-lower){grid-column:1/-1}\n#phase .phase-yard>:is(section,.phase-list,aside){min-height:0;overflow:auto;overscroll-behavior:contain}\n#phase .phase-yard>section{padding:16px 10px 20px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-yard>.phase-list{padding:20px 20px 28px}\n#phase .phase-yard>aside{position:static;align-self:start;max-height:calc(100% - 40px);margin:20px max(var(--side),env(safe-area-inset-right)) 20px 0}\n}\n@media (max-width:1249px){#phase .phase-yard .phase-stats{grid-template-columns:minmax(0,1fr);width:min(100%,250px)}}\n@media (max-width:899px) and (min-height:511px){\n#phase .phase-yard{grid-template-rows:auto auto 1fr auto auto}\n#phase .phase-yard>section{padding:16px var(--side) 4px}\n#phase .phase-yard>.phase-list{padding:16px var(--side) 20px}\n#phase .phase-yard>aside{bottom:128px;margin:0 var(--side) 10px}\n#phase .phase-yard .phase-stats{display:none}\n#phase .phase-doll{width:min(100%,27vh,300px)}\n#phase .phase-yard>.phase-lower{flex-wrap:wrap;padding-block:8px max(8px,env(safe-area-inset-bottom));gap:4px 16px}\n#phase .phase-yard>.phase-lower .phase-go{min-width:120px;min-height:46px;margin-left:auto}\n#phase .phase-yard>.phase-lower .phase-tune{order:3;flex:1 0 100%;justify-content:space-between}\n#phase .phase-yard [type=search]{width:min(200px,34vw)}\n}\n@media (max-height:510px){\n#phase .phase-doll{width:min(100%,46vh)}\n#phase .phase-yard .phase-row{grid-template-columns:repeat(3,minmax(0,1fr));max-width:190px}\n#phase .phase-yard>.phase-lower{min-height:54px;padding-block:4px max(4px,env(safe-area-inset-bottom))}\n#phase .phase-yard>.phase-lower .phase-go{min-width:110px;min-height:44px}\n}\n#phase .phase-wrap{position:absolute;inset:0;isolation:isolate;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);touch-action:none}\n#phase [data-away]>*{visibility:hidden}\n#phase .phase-head,#phase .phase-foot{position:relative;z-index:1;display:flex;box-shadow:var(--rim);align-items:center;gap:clamp(10px,2vw,26px);background:var(--bar);padding-inline:max(clamp(12px,2vw,34px),env(safe-area-inset-left)) max(clamp(12px,2vw,34px),env(safe-area-inset-right))}\n#phase .phase-head{height:46px;white-space:nowrap}\n#phase .phase-head b{font-size:16px;font-weight:800;font-style:italic;letter-spacing:-.05em}\n#phase em{color:var(--lilac);font-style:inherit}\n#phase .phase-head small{font-size:14px;color:var(--soft)}\n#phase .phase-pace{display:flex;align-items:center;gap:9px}\n#phase .phase-pace i{width:clamp(52px,8vw,130px);height:8px;margin:0 3px;background:var(--deep);border-radius:3px;box-shadow:var(--rim);overflow:hidden}\n#phase .phase-head u{display:block;height:100%;background:var(--gold);transform-origin:0 50%}\n#phase .phase-pace small:last-child{color:var(--gold);min-width:2.2em}\n#phase .phase-rank{display:flex;align-items:center;gap:7px;margin-left:auto;color:var(--lilac)}\n#phase .phase-rank svg{width:30px;height:30px;margin-block:-4px}\n#phase .phase-head strong{font-weight:600;font-size:20px;color:var(--mint)}\n#phase .phase-head button{width:44px;height:44px;font-size:18px;margin-right:-10px}\n#phase .phase-head button:hover{background:#ffffff14}\n#phase .phase-foot{height:58px}\n#phase .phase-life{flex:1 1 200px;max-width:390px;min-width:0}\n#phase .phase-life p{display:flex;justify-content:space-between;gap:10px;margin:0 6px;font-size:14px;line-height:1;white-space:nowrap}\n#phase .phase-life b{color:#ffdc94}\n#phase .phase-life canvas{position:static;height:28px;cursor:inherit;pointer-events:none}\n#phase .phase-bag{position:relative;display:flex;gap:9px;margin-left:auto}\n#phase .phase-bag span{width:32px;height:32px;border-radius:7px;background:var(--deep);box-shadow:var(--rim);position:relative}\n#phase .phase-bag img{display:block;width:100%;height:100%;border-radius:7px;clip-path:inset(0 round 7px)}\n#phase .phase-glint{position:absolute;inset:1px;border-radius:8px;opacity:0;background:#ffe19e;pointer-events:none}\n#phase .phase-glint.loss{background:#ff7255}\n#phase .phase-glint.heart{background:#ff96a8}\n#phase .phase-glint.guard{background:#a2dfff}\n#phase .phase-glint.heal{background:#73ffcc}\n#phase .phase-glint.reset{background:#c9b8ff}\n#phase .phase-fill{position:absolute;left:4px;right:4px;bottom:3px;height:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--ink);overflow:hidden}\n#phase .phase-fill.first{right:17px}\n#phase .phase-fill.second{left:17px}\n#phase .phase-fill u{display:block;height:100%;background:var(--gold);transform-origin:0 50%}\n#phase .phase-fill u[data-full]{background:#ff96a8}\n#phase .phase-keys{display:flex;gap:11px}\n#phase .phase-keys button{position:relative;width:42px;height:42px;border-radius:9px;overflow:hidden;background:#17474a center/cover;color:#83ffe5;box-shadow:var(--rim);touch-action:none}\n#phase .phase-keys button:after{content:\"\";position:absolute;inset:0;border:2px solid;border-radius:inherit;pointer-events:none}\n#phase .phase-keys [data-skill=d]{background-color:#53401f;color:var(--gold)}\n#phase .phase-keys [data-skill=r]{background-color:#412f7a;color:#dccaff}\n#phase .phase-keys [data-tool]{color:#fff}\n#phase .phase-keys [data-tool]:after{border-color:#d9b566}\n#phase .phase-keys kbd{position:absolute;inset:0;display:grid;place-items:center;font-size:19px}\n#phase .phase-keys [data-tool] kbd{inset:auto 0 0 auto;width:21px;height:21px;padding:0 2px 2px 0;font-size:13px;background:var(--ink);border-radius:8px 0 0}\n#phase .phase-keys i{position:absolute;inset:0;background:#0b0c1cd9;transform-origin:50% 100%;transform:scaleY(0)}\n#phase .phase-keys span{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;font-size:17px}\n#phase .phase-keys button:has(span:not(:empty)) kbd{opacity:.001}\n#phase .phase-keys button:active{transform:scale(.95)}\n#phase .phase-keys em{position:absolute;inset:auto 0 5px;display:flex;justify-content:center;gap:3px}\n#phase .phase-keys em b{width:7px;height:7px;border-radius:50%;background:#7667b4;box-shadow:0 0 0 1.5px var(--ink)}\n#phase .phase-keys [data-rank=\"1\"] b:first-child,#phase .phase-keys [data-rank=\"2\"] b:not(:last-child),#phase .phase-keys [data-rank=\"3\"] b{background:var(--gold)}\n#phase .phase-keys [data-skill=r]:not([data-rank=\"0\"]) kbd{inset:0 auto auto 0;width:20px;height:20px;padding:0 2px 2px 0;font-size:13px;color:#fff;background:var(--ink);border-radius:0 0 8px}\n#phase .phase-keys [data-rank=\"0\"]{color:#c9c5e2;background-color:#2f2c55}\n#phase .phase-keys [data-rank=\"0\"] em{display:none}\n#phase .phase-keys button[data-skill][data-rank=\"0\"] kbd{inset:-14px 0 0;opacity:1}\n#phase .phase-keys [data-rank=\"0\"] span{inset:auto 0 5px;font-size:12px;color:inherit}\n#phase .phase-field{position:relative;overflow:hidden;background:#101226}\n#phase .phase-ground{position:absolute;inset:0;transform-origin:0 0;background-color:var(--edge);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),radial-gradient(ellipse at center,var(--glow),var(--edge));background-size:var(--cell) var(--cell),var(--cell) var(--cell),100% 100%}\n#phase canvas{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:crosshair;touch-action:none}\n#phase .phase-note{position:absolute;top:14px;width:100%;pointer-events:none;text-align:center;font-weight:800;font-size:clamp(18px,1.9vw,25px);padding-inline:16px;letter-spacing:-.01em;text-wrap:balance;text-shadow:var(--bold);opacity:0;transition:opacity .25s}\n#phase .phase-note[data-on]{opacity:1}\n#phase .phase-note[data-gift]{color:var(--gold)}\n#phase .phase-film{position:absolute;inset:0;pointer-events:none;overflow:hidden}\n#phase .phase-film u{position:absolute;inset:0;background:radial-gradient(ellipse 62% 78% at 64% 50%,rgb(6 4 14/0) 30%,rgb(6 4 14/.86));opacity:0;transition:opacity .6s}\n#phase .phase-film[data-two] u{background:radial-gradient(ellipse 80% 80% at 50% 50%,rgb(6 4 14/0) 40%,rgb(6 4 14/.86))}\n#phase .phase-film i{position:absolute;left:0;right:0;top:0;height:13%;background:#000;transform:scaleY(0);transform-origin:50% 0;transition:transform .6s cubic-bezier(.3,.1,.2,1)}\n#phase .phase-film i+i{top:auto;bottom:0;transform-origin:50% 100%}\n#phase .phase-film[data-on] u{opacity:1}\n#phase .phase-film[data-on] i{transform:none}\n#phase .phase-film p{position:absolute;left:clamp(20px,6vw,110px);right:20px;bottom:calc(13% + clamp(14px,3.5vh,34px));display:grid;gap:4px;opacity:0;transform:scale(1.3);transform-origin:0 100%;transition:opacity .35s,transform .35s;text-shadow:var(--bold)}\n#phase .phase-film[data-on] p{opacity:1;transform:none;transition:opacity .14s 1.1s,transform .5s 1.1s cubic-bezier(.1,.8,.2,1)}\n#phase .phase-film[data-on][data-kind=shift] p{transition-delay:.75s}\n#phase .phase-film[data-two] p{right:30%}\n#phase .phase-film[data-two] b{font-size:clamp(40px,5vw,88px)}\n#phase .phase-film small{font-size:24px;font-weight:600;color:var(--gold)}\n#phase .phase-film[data-foe] small{color:#ff9daa}\n#phase .phase-film b{font-size:clamp(48px,9vw,156px);line-height:.95;font-weight:800;letter-spacing:-.02em}\n#phase .phase-film[data-kind=shift] b{color:#ffb347}\n#phase .phase-film em{font-size:clamp(18px,2vw,30px);font-style:normal;font-weight:500;color:#fff;opacity:0;transition:opacity .3s}\n#phase .phase-film[data-on] em{opacity:1;transition:opacity .7s 1.8s}\n@media (prefers-reduced-motion:reduce){#phase .phase-film :is(i,p,em){transform:none!important;transition:opacity .3s!important}#phase .phase-film:not([data-on]) i{opacity:0}}\n#phase .phase-entry{position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .9s}\n#phase .phase-entry[data-on]{opacity:1;transition:opacity .5s}\n#phase .phase-entry u{position:absolute;left:0;right:0;top:0;height:230px;background:linear-gradient(rgb(6 4 14/.72),rgb(6 4 14/0))}\n#phase .phase-entry i{position:absolute;left:0;right:0;top:0;height:44px;background:#000}\n#phase .phase-entry i+i{top:auto;bottom:0}\n#phase .phase-entry p{position:absolute;left:0;right:0;top:78px;text-align:center;text-shadow:var(--bold)}\n#phase .phase-entry b{display:block;font-size:clamp(40px,4.2vw,74px);line-height:1.1;font-weight:700;letter-spacing:.02em}\n#phase .phase-entry span{display:block;margin-top:4px;font-size:clamp(18px,1.55vw,27px);font-weight:500}\n#phase .phase-strip{position:absolute;inset:0;overflow:hidden;pointer-events:none;visibility:hidden}\n#phase .phase-strip[data-on]{visibility:visible}\n#phase .phase-strip>div{position:absolute;left:-3%;width:106%;top:9%;height:clamp(78px,19%,158px);transform:rotate(-2deg)}\n#phase .phase-strip[data-low]>div{top:auto;bottom:9%}\n#phase .phase-strip>div>div{position:relative;height:100%;overflow:hidden;background:linear-gradient(var(--own) 50%,color-mix(in srgb,var(--own) 78%,#1b1740) 50%);border-block:7px solid var(--ink)}\n#phase .phase-strip svg{display:block;height:100%}\n#phase .phase-strip>div>div>svg{position:absolute;inset:0;width:100%}\n#phase .phase-strip p{position:absolute;left:50%;height:100%;aspect-ratio:60/9.8;margin:0}\n#phase .phase-strip p>svg{width:100%}\n#phase .phase-strip p>svg+svg{position:absolute;left:59%;top:18%;width:7.5%;height:46%}\n#phase .phase-pointer{position:absolute;top:0;left:0;width:24px;height:24px;pointer-events:none;will-change:transform}\n#phase .phase-cover{position:absolute;isolation:isolate;inset:0;overflow:hidden auto;overscroll-behavior:contain;background:#171226}\n#phase .phase-glass{border:1px solid rgb(255 255 255/.16);border-radius:16px;background:rgb(15 14 20/.86)}\n#phase .phase-view{position:relative;min-width:0}\n#phase .phase-upper h1,#phase .phase-view h1{font-weight:700;letter-spacing:.045em;line-height:.92;color:#fff}\n#phase .phase-tools>[data-act=renew]{color:var(--pick)}\n#phase :is(.phase-more,.phase-rules){position:absolute;z-index:3}\n#phase .phase-more{right:max(var(--side),env(safe-area-inset-right));top:14px;padding:10px 20px;background:#0f0e14}\n#phase [data-rules] .phase-halt :is(.phase-sheet,.phase-finish h1){visibility:hidden}\n#phase .phase-rules{left:50%;top:40px;width:min(760px,92%);margin-left:max(-380px,-46%);padding:22px 28px 24px;background:#0f0e14}\n#phase .phase-rules p{font-size:16px;line-height:1.5;color:#e6e2f0}\n#phase .phase-rules>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 10px;margin:14px -8px}\n#phase .phase-rules>div>span{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border-radius:8px;font-size:16px;font-weight:500}\n#phase .phase-rules>div>[data-on]{background:rgb(183 148 255/.24)}\n#phase .phase-rules>div svg{flex:none;width:34px;height:34px}\n#phase .phase-rules>div b{display:block;font-size:14px;line-height:1.25;color:var(--quiet)}\n#phase .phase-alert{position:absolute;z-index:3;left:50%;bottom:16px;width:min(560px,92%);margin-left:max(-280px,-46%);padding:12px 20px;border-radius:12px;background:#0f0e14;border:1px solid var(--gold);color:#fff;text-align:center}\n#phase .phase-medal{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}\n#phase .phase-crest{width:190px;height:190px;margin-bottom:6px}\n#phase .phase-crest svg{display:block;width:100%;height:100%}\n#phase .phase-medal h2{font-size:27px;font-weight:600;letter-spacing:0}\n#phase .phase-medal strong{display:block;font-size:60px;font-weight:600;line-height:1.05}\n#phase .phase-medal p{font-size:17px;line-height:1.4}\n#phase .phase-medal>.phase-word{margin-top:6px}\n#phase .phase-medal .phase-past{margin-top:4px;color:var(--quiet)}\n#phase .phase-past b{color:#fff}\n#phase .phase-news{display:grid;justify-items:center;gap:6px;margin-top:14px}\n#phase .phase-news p{color:var(--gold)}\n#phase .phase-news span{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:500;line-height:1.25}\n#phase .phase-news img{width:30px;height:30px;border-radius:5px}\n#phase .phase-news .phase-moon{flex:none;width:28px;height:28px}\n#phase .phase-cover:not([data-locker]) .phase-in,#phase [data-locker] .phase-out{display:none!important}\n#phase .phase-home{--film:#100d24;--pick:#c4a4ff;--arch:min(36vw,74vh)}\n#phase .phase-home>.phase-lower{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0 40px;min-height:min(24vh,208px);padding-top:12px;border-top:1px solid #806894}\n#phase .phase-home .phase-sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#120929bb,#22113900 44%,#22113900 56%,#12092988)}\n#phase .phase-moon-arch{position:absolute;pointer-events:none;top:0;left:50%;width:var(--arch);margin-left:calc(var(--arch)*-.5);height:calc(var(--arch)*.672)}\n#phase .phase-home h1{position:absolute;left:8%;top:23.6%;width:24%;font-size:min(12.2vh,5.95vw);text-align:center;line-height:.96;color:#fff4db;letter-spacing:.038em;text-shadow:0 4px 30px rgb(20 8 50/.55)}\n#phase .phase-home h1 b{display:block;color:var(--gold);font-weight:700;letter-spacing:.094em}\n#phase .phase-home .phase-flourish{display:block;width:min(12.4vw,25.4vh);height:min(2.26vw,4.6vh);margin:1.95vh auto 0}\n#phase .phase-home .phase-stand{position:absolute;left:35.5%;bottom:4.7vh;width:29%;height:43vh;margin:0;aspect-ratio:auto}\n#phase [data-locker] .phase-home .phase-stand{left:20%;bottom:17vh;height:31vh}\n#phase .phase-home .phase-stand>div>div{inset:0;width:auto;aspect-ratio:auto}\n#phase .phase-home .phase-stand>div>div svg{position:absolute;inset:0;width:100%;height:100%}\n#phase .phase-home .phase-portal{display:none}\n#phase .phase-home .phase-stand>div>i{inset:auto 18% -3%;height:12%;background:radial-gradient(closest-side,#0d082ab0,#0d082a00);opacity:1}\n#phase .phase-home:not([data-x]) .phase-medal{position:absolute;z-index:1;left:70%;top:15.4%;width:20%}\n#phase .phase-home .phase-medal:before{content:\"\";position:absolute;z-index:-1;left:-10%;right:-10%;bottom:-6%;height:66%;background:radial-gradient(closest-side,rgb(16 8 40/.94),rgb(16 8 40/.8) 48%,rgb(16 8 40/0))}\n#phase .phase-home .phase-medal p{display:none}\n#phase .phase-home .phase-crest{width:20.5vh;height:20.5vh}\n#phase .phase-home .phase-medal h2{color:#fff4dc;letter-spacing:2px;font-size:25px}\n#phase .phase-home .phase-medal strong{color:var(--gold);font-size:min(7.6vh,3.7vw);line-height:1}\n#phase .phase-who h2{color:#fff1d2;font-size:30px;font-weight:600;letter-spacing:0}\n#phase .phase-who>div{display:flex;flex-wrap:wrap;gap:0 30px;margin-top:10px}\n#phase .phase-moons{display:flex;align-items:start;gap:24px}\n#phase .phase-moons button{width:clamp(96px,9.4vw,122px);border-radius:4px;font-size:17px;font-weight:500;line-height:1.3;text-align:center;color:var(--quiet)}\n#phase .phase-moons button:hover{color:#fff}\n#phase .phase-moons [aria-pressed=true]{font-weight:600;color:var(--gold)}\n#phase .phase-moons small{display:block;font-size:15px}\n#phase .phase-still{position:relative;display:block;height:clamp(60px,5.85vw,75px);margin-bottom:9px;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#2a2061,#6d52b8);box-shadow:0 0 0 1px rgb(255 255 255/.28)}\n#phase .phase-moons [aria-pressed=true] .phase-still{box-shadow:0 0 0 3px var(--gold)}\n#phase .phase-still svg{position:absolute;left:0;bottom:0;width:100%;height:100%}\n#phase .phase-still .phase-moon{left:31%;top:8%;bottom:auto;width:38%;height:auto;aspect-ratio:1}\n#phase .phase-moons [data-locked] .phase-still>*{opacity:.45}\n#phase .phase-starts{display:grid;gap:12px;justify-self:end;width:min(100%,440px)}\n@media (min-width:900px) and (min-height:640px){\n#phase .phase-home .phase-go{min-height:69px;font-size:clamp(18px,1.55vw,24px)}\n}\n#phase .phase-about{position:absolute;right:max(var(--side),env(safe-area-inset-right));top:24px;width:min(420px,32vw);padding:22px 26px 24px}\n#phase .phase-about h2{font-size:26px;font-weight:600;letter-spacing:0}\n#phase .phase-about dl{display:grid;gap:12px;margin:14px 0 0;font-size:17px;font-weight:500}\n#phase .phase-about dl>div{display:grid;grid-template-columns:30px minmax(0,1fr);gap:14px;align-items:start}\n#phase .phase-about dd{font-weight:500;line-height:1.45}\n#phase .phase-about dd b{color:var(--gold)}\n#phase :is(.phase-about,.phase-grows) kbd{display:grid;place-items:center;width:30px;height:30px;border-radius:5px;background:#fff;color:#000;font-size:17px}\n#phase .phase-about dt svg{display:block;width:22px;height:22px;margin:3px 4px;color:var(--gold)}\n#phase .phase-about small,#phase .phase-trial small{display:block;margin-top:2px;font-size:15px;color:var(--quiet)}\n#phase .phase-two{display:flex;flex-wrap:wrap;gap:6px 22px;margin-bottom:8px}\n#phase .phase-two button{display:flex;align-items:center;gap:9px;min-height:44px;border-radius:0;border-bottom:2px solid transparent;color:var(--quiet);font-size:17px;font-weight:500}\n#phase .phase-two button:hover{color:#fff}\n#phase .phase-two [aria-pressed=true]{color:#fff;border-color:var(--pick)}\n#phase .phase-turns{grid-column:1/3;display:flex;align-items:center;gap:10px}\n#phase .phase-turns>.phase-word{justify-content:center;width:44px}\n#phase .phase-turns>.phase-word svg{width:24px;height:24px;color:#fff;transform:rotate(90deg)}\n#phase .phase-turns>.phase-row+.phase-word svg{transform:rotate(-90deg)}\n#phase .phase-row{display:grid;grid-template-columns:repeat(6,minmax(0,96px));gap:14px}\n#phase .phase-row button{display:grid;place-items:center;aspect-ratio:1;border-radius:10%;background:rgb(255 255 255/.1)}\n#phase .phase-row button:hover{background:rgb(255 255 255/.2)}\n#phase .phase-row [aria-pressed=true]{outline:3px solid var(--pick);outline-offset:2px}\n#phase .phase-row svg{width:84%;height:84%}\n#phase .phase-row [data-locked] svg{opacity:.32}\n#phase .phase-home>.phase-lower>.phase-go{justify-self:end;width:min(100%,240px)}\n#phase .phase-home .phase-view{overflow:hidden;background:linear-gradient(180deg,#221a55,#5a409f 62%)}\n#phase .phase-land,#phase .phase-land>svg{position:absolute;inset:0;width:100%;height:100%}\n#phase .phase-large-moon{position:absolute;left:78.4%;top:-4vh;width:42vh;height:42vh;margin-left:-21vh}\n#phase .phase-large-moon svg{display:block;width:100%;height:100%}\n#phase .phase-dim{position:fixed;inset:0;z-index:-1;width:100%;height:100%;opacity:.5}\n#phase .phase-halt .phase-view{display:grid;grid-template-columns:minmax(0,1.15fr) min(716px,42vw) minmax(0,1fr);gap:0 30px;align-items:start;padding:44px max(var(--side),env(safe-area-inset-right)) 32px max(var(--side),env(safe-area-inset-left))}\n#phase .phase-halt>.phase-lower{display:grid;grid-template-columns:260px minmax(0,980px) 260px;justify-content:space-between;gap:0 40px;min-height:132px}\n#phase .phase-halt>.phase-lower>.phase-edge{justify-self:start}\n#phase .phase-halt>.phase-lower>.phase-go{justify-self:end;width:100%}\n#phase .phase-lower :is(.phase-go,.phase-edge){white-space:nowrap}\n#phase .phase-halt [data-sure]{border-color:#ff9aa6;background:#ff9aa6;color:#241019}\n#phase .phase-halt [data-sure]:hover{background:#ffb4bd}\n#phase .phase-me{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center}\n#phase .phase-me h2{font-size:25px;font-weight:600;letter-spacing:0}\n#phase .phase-me h2 small{font-size:25px;font-weight:400}\n#phase .phase-halt .phase-stand{width:min(100%,51vh,443px);margin:0}\n#phase .phase-sheet{position:relative;padding:20px 32px 22px;font-size:16px}\n#phase .phase-halt .phase-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 52px;margin:0;font-size:16px;font-weight:400;line-height:25px}\n#phase .phase-halt :is(.phase-stats,.phase-grows) dt{color:var(--quiet)}\n#phase .phase-halt dl [data-on] dd{color:var(--good)}\n#phase .phase-grows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 52px;margin-top:20px;padding-top:20px;border-top:1px solid rgb(255 255 255/.16)}\n#phase .phase-grows h3{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:20px;font-weight:600}\n#phase .phase-grows h3 small{font-size:16px;font-weight:500;color:var(--quiet)}\n#phase .phase-grows h3 .phase-ult{width:30px;height:30px}\n#phase .phase-grows dl{gap:5px;margin-top:8px;font-size:16px;font-weight:400}\n#phase .phase-grows dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;line-height:22px}\n#phase .phase-halt .phase-grows dd+dd{grid-column:1/-1;font-size:14px;font-weight:400;line-height:19px;color:var(--quiet)}\n#phase .phase-halt .phase-grows dd+dd b{font-weight:400}\n#phase .phase-sheet .phase-trial{margin-top:16px;padding-top:14px;border-top:1px solid rgb(255 255 255/.16)}\n#phase .phase-trial{font-size:16px;line-height:1.4}\n#phase .phase-trial b{color:var(--gold)}\n#phase .phase-sheet .phase-facts>.phase-trial:first-child{margin-top:0;padding-top:0;border:0}\n#phase .phase-tell{position:absolute;left:32px;right:32px;top:24px}\n#phase .phase-tell:empty{display:none}\n#phase [data-told] .phase-facts{visibility:hidden}\n#phase .phase-tell h2{font-size:25px;font-weight:600;letter-spacing:0}\n#phase .phase-tell p{margin-top:9px;font-size:18px;line-height:1.45;color:#e6e2f0}\n#phase .phase-tell p.phase-values{color:var(--good)}\n#phase .phase-tell p.phase-done{color:#fff}\n#phase .phase-done span{white-space:nowrap}\n#phase .phase-done span+span{margin-left:10px}\n#phase .phase-tell .phase-bond{margin-top:14px;padding-top:14px;border-top:1px solid rgb(255 255 255/.16);font-size:18px;font-weight:500;line-height:1.45;color:#e6e2f0}\n#phase .phase-key{margin-top:4px;font-size:16px;color:var(--quiet)}\n#phase .phase-key svg{display:inline-block;width:13px;height:13px;vertical-align:-1px;color:#a9f1ff}\n#phase .phase-way{position:relative;width:100%;height:62px}\n#phase .phase-way>*{position:absolute}\n#phase .phase-way b{top:0;width:200px;margin-left:-100px;font-size:19px;font-weight:600;text-align:center}\n#phase .phase-way i{left:0;right:0;top:43px;height:6px;border-radius:3px;background:#4a4358;overflow:hidden}\n#phase .phase-way u{display:block;width:100%;height:100%;background:var(--pick);transform-origin:0 50%}\n#phase .phase-way span{top:39px;width:14px;height:14px;margin-left:-7px;background:#fff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}\n#phase .phase-way [data-on]{background:var(--pick)}\n#phase .phase-way em{top:36px;width:20px;height:20px;margin-left:-10px;border-radius:10px;background:#fff}\n#phase .phase-facts>:first-child{margin-top:0}\n#phase .phase-won{font-size:22px;text-align:center;color:var(--gold)}\n#phase .phase-words{gap:0 30px}\n#phase .phase-sworn{display:flex;align-items:center;gap:14px;margin-top:16px;padding-top:16px;border-top:1px solid rgb(255 255 255/.16);font-size:17px;line-height:1.4;color:#ffc4cc}\n#phase .phase-sworn svg{flex:none;width:46px;height:46px}\n#phase .phase-grudge{margin-top:8px;color:#ff9daa}\n#phase .phase-recap h2{font-size:22px;font-weight:600;letter-spacing:0}\n#phase .phase-recap p{margin-top:2px;font-size:17px;color:var(--quiet)}\n#phase .phase-recap p b{color:var(--gold)}\n#phase .phase-recap ul{display:grid;gap:12px;margin:18px 0 0;padding:0;list-style:none}\n#phase .phase-recap li{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:16px;font-size:18px;line-height:1.3}\n#phase .phase-recap li>span{display:block;width:46px;height:46px}\n#phase .phase-recap li>span :is(svg,img){display:block;width:100%;height:100%}\n#phase .phase-recap li>span>svg:only-child{color:var(--lilac)}\n#phase .phase-recap li small{font-size:16px;color:var(--quiet)}\n#phase .phase-recap li em{float:right;margin-left:10px;font-size:15px;line-height:1.5}\n#phase .phase-recap li i{display:block;height:6px;margin-top:7px;border-radius:3px;background:#4a4358;overflow:hidden}\n#phase .phase-recap li u{display:block;height:100%;background:#ff8f9c;transform-origin:0 50%}\n#phase .phase-recap li[data-last] u{background:var(--gold)}\n#phase .phase-recap li strong{min-width:3.2em;text-align:right;font-size:20px;font-weight:600}\n#phase .volume{display:flex;align-items:center;gap:4px;min-height:44px}\n#phase .volume button{display:grid;place-items:center;width:44px;height:44px}\n#phase .volume button:hover{color:#dccaff}\n#phase .volume[data-small] button{display:flex;align-items:center;gap:8px;width:auto;font-size:17px;font-weight:500}\n#phase .volume-horn{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}\n#phase .volume-horn path+path,#phase .volume-bars rect{transition:opacity .16s}\n#phase [data-loud=\"0\"] path:nth-child(2),#phase [data-loud]:not([data-loud=\"2\"]) path:nth-child(3),#phase [data-loud]:not([data-loud=\"0\"]) path:nth-child(4){opacity:0}\n#phase .volume-bars{position:relative;width:176px;height:44px;padding:9px 0;border-radius:8px;cursor:pointer;touch-action:pan-y}\n#phase .volume-bars svg{display:block;width:100%;height:26px;fill:var(--pick);pointer-events:none}\n#phase .volume-bars rect:not([data-on]){opacity:.3}\n#phase .volume-bars input{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none}\n#phase .volume-bars:has(:focus-visible){outline:3px solid var(--mint);outline-offset:2px}\n#phase .volume>output{width:2.6em;text-align:right;font-weight:600}\n#phase input{width:18px;height:18px;margin:0;accent-color:#c9afff;cursor:pointer}\n@media (max-width:1249px){\n#phase .phase-home>.phase-lower{gap:0 24px}\n#phase .phase-moons{gap:14px}\n#phase .phase-who>div{gap:0 20px}\n#phase .phase-halt .phase-view{grid-template-columns:minmax(0,1fr) min(500px,44vw) minmax(0,.8fr);gap:0 16px}\n#phase .phase-halt>.phase-lower{grid-template-columns:auto minmax(0,980px) 180px;gap:0 32px}\n#phase .phase-sheet{padding:16px 20px 18px}\n#phase .phase-tell{left:20px;right:20px;top:18px}\n#phase .phase-halt :is(.phase-stats,.phase-grows){column-gap:24px}\n#phase .phase-medal strong{font-size:44px}\n#phase .phase-crest{width:140px;height:140px}\n}\n@media (min-width:900px) and (max-width:1119px){\n#phase .phase-starts .phase-go{padding:0 10px;font-size:16px;gap:6px}\n#phase .phase-who>div{gap:0 13px}\n}\n@media (max-width:899px) and (min-height:511px){ \n#phase .phase-view{display:flex;flex-direction:column}\n#phase .phase-home .phase-stand{left:14%;width:72%;height:min(30vh,300px);bottom:4vh}\n#phase .phase-home h1{left:var(--side);top:20px;width:50%;font-size:min(13.5vw,92px)}\n#phase .phase-home .phase-flourish{width:30vw;height:5.5vw}\n#phase .phase-moon-arch{top:auto;bottom:2vh;left:4%;margin-left:0;width:92%;height:min(41vh,61vw)}\n#phase .phase-home:not([data-x]) .phase-medal{left:auto;right:var(--side);top:16px;width:34%}\n#phase .phase-home .phase-crest{width:min(22vw,150px);height:min(22vw,150px)}\n#phase .phase-home .phase-medal strong{font-size:min(8vw,52px)}\n#phase .phase-medal h2,#phase .phase-home .phase-medal h2{font-size:21px}\n#phase .phase-large-moon{left:83%;top:-20px;width:54vw;height:54vw;margin-left:-27vw}\n#phase .phase-home>.phase-lower{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}\n#phase .phase-who{flex-wrap:wrap;justify-content:space-between}\n#phase .phase-who h2{font-size:22px}\n#phase .phase-who>div{margin:0;gap:0 16px}\n#phase .phase-who .phase-word{gap:7px;font-size:16px}\n#phase [data-locker] .phase-home>.phase-lower{min-height:0}\n#phase [data-locker] .phase-home .phase-stand{left:20%;width:60%;bottom:62px;height:min(31vh,100vh - 520px)}\n#phase .phase-moons button{flex:1 1 0;width:auto;font-size:16px}\n#phase .phase-still{height:clamp(56px,13vw,104px)}\n#phase .phase-starts{width:100%;gap:10px;display:flex}\n#phase .phase-starts>.phase-go{flex:1 1 auto}\n#phase .phase-about{right:var(--side);left:var(--side);top:12px;width:auto;padding:14px 18px 16px;background:#0f0e14}\n#phase .phase-about dl{gap:8px;font-size:16px}\n#phase .phase-home>.phase-lower>.phase-go{width:100%}\n#phase .phase-turns{grid-column:auto}\n#phase .phase-row{flex:1;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}\n#phase .phase-halt .phase-view{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px 12px;padding:18px var(--side) 24px}\n#phase .phase-halt .phase-sheet{grid-column:1/-1;grid-row:2}\n#phase .phase-finish .phase-sheet{margin:0}\n#phase .phase-halt .phase-stand{width:min(100%,34vh)}\n#phase :is(.phase-me h2,.phase-me h2 small){font-size:19px}\n#phase .phase-halt .phase-crest{width:min(26vw,150px);height:min(26vw,150px)}\n#phase .phase-halt>.phase-lower{grid-template-columns:auto minmax(0,1fr);gap:6px 14px}\n#phase .phase-halt .phase-way{grid-column:1/-1;grid-row:1;justify-self:center;width:94%}\n#phase .phase-halt>.phase-lower>.phase-go{width:min(100%,320px)}\n#phase .phase-rules{top:12px;padding:16px 18px}\n}\n@media (max-width:559px){\n#phase .phase-tools [data-act] span{display:none} \n#phase .phase-tools>[data-act=renew] span{display:block}\n#phase .phase-tools{gap:18px}\n#phase .phase-halt :is(.phase-stats,.phase-grows){column-gap:16px;font-size:14.5px}\n#phase .phase-grows{grid-template-columns:minmax(0,1fr)}\n#phase .phase-medal :is(p,.phase-news span){font-size:15px}\n#phase .phase-medal strong{font-size:32px}\n#phase .phase-medal>.phase-word{gap:6px;font-size:15px}\n#phase .phase-home:not([data-x]) .phase-medal{right:8px;width:38%}\n#phase .phase-ties button{font-size:15px}\n#phase .phase-words{gap:0 16px}\n}\n@media (max-width:439px){#phase .phase-starts{display:grid}}\n@media (max-height:510px) and (min-width:560px){ \n#phase .phase-home>.phase-lower{min-height:0;padding-top:10px;gap:0 16px}\n#phase .phase-who h2{font-size:19px}\n#phase .phase-who>div{margin:0;gap:0 14px}\n#phase .phase-who .phase-word{gap:6px;font-size:15px}\n#phase .phase-moons{gap:8px}\n#phase .phase-moons button{width:82px;font-size:14px}\n#phase .phase-moons small{font-size:12.5px}\n#phase .phase-still{height:50px;margin-bottom:5px}\n#phase .phase-starts{gap:6px}\n#phase .phase-starts :is(.phase-go,.phase-edge){min-height:40px;font-size:15px;padding:0 8px}\n#phase .phase-row{grid-template-columns:repeat(6,58px);gap:10px}\n#phase .phase-about{top:8px;width:min(400px,46vw);padding:10px 14px 12px}\n#phase .phase-about h2{font-size:18px}\n#phase .phase-about dl{gap:5px;margin-top:6px;font-size:14px}\n#phase .phase-about small{font-size:13px}\n#phase .phase-two{margin-bottom:2px}\n#phase .phase-two button{min-height:36px;font-size:14px}\n#phase :is(.phase-about,.phase-grows) kbd{width:24px;height:24px;font-size:14px}\n#phase .phase-home .phase-medal h2{font-size:17px}\n#phase .phase-home .phase-medal>.phase-word{min-height:36px;margin:0;font-size:14px}\n#phase .phase-halt .phase-view{padding-top:14px}\n#phase .phase-halt .phase-stand{width:min(100%,46vh)}\n#phase :is(.phase-me h2,.phase-me h2 small){font-size:17px}\n#phase .phase-crest{width:84px;height:84px;margin:0}\n#phase .phase-medal h2{font-size:19px}\n#phase .phase-medal strong{font-size:30px}\n#phase .phase-medal :is(p,.phase-news span){font-size:14px}\n#phase .phase-halt :is(.phase-stats,.phase-grows dl){font-size:14px;line-height:20px}\n#phase .phase-tell :is(p,.phase-bond){font-size:15px}\n#phase .phase-halt>.phase-lower{grid-template-columns:auto minmax(0,1fr) 150px;gap:0 24px;min-height:64px}\n#phase .phase-way{height:44px}\n#phase .phase-way b{font-size:15px}\n#phase .phase-way i{top:31px}\n#phase .phase-way span{top:27px}\n#phase .phase-way em{top:24px}\n}\n#phase :is(.phase-goods article>img,.phase-shot img,.phase-slots img,.phase-juices img,.phase-pot img){display:block;border-radius:8px;box-shadow:0 0 0 2px #d9b566,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .teil>img,.teil>.phase-shot img,.phase-slots .teil>img,.phase-juices button>img){box-shadow:0 0 0 2px #a19cc9,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .klein>img,.klein>.phase-shot img,.phase-slots .klein>img){box-shadow:0 0 0 2px #d0885a,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .mittel>img,.mittel>.phase-shot img,.phase-slots .mittel>img,.phase-pot .mittel>img){box-shadow:0 0 0 2px #dfe5f6,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .trophaee>img,.trophaee>.phase-shot img,.phase-slots .trophaee>img,.phase-pot .trophaee>img){box-shadow:0 0 0 2px #63e2a4,0 0 0 5px var(--ink)}\n#phase :is(.phase-goods .prisma>img,.prisma>.phase-shot img,.phase-slots .prisma>img,.phase-bag .prisma>img,.phase-pot .prisma>img){box-shadow:0 0 0 1px #ff9ed2,0 0 0 2px #b98cff,0 0 0 3px #a9f1ff,0 0 0 6px var(--ink)}\n#phase .phase-shop{position:absolute;isolation:isolate;inset:0;overflow:auto;overscroll-behavior:contain;background:var(--ground);touch-action:pan-y}\n#phase h2{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1.2;outline:0}\n#phase .phase-goods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,258px),1fr));gap:14px}\n#phase .phase-goods article{display:grid;grid-template-columns:64px minmax(0,1fr);grid-template-rows:auto 1fr auto;gap:10px 16px;padding:14px;border-radius:13px;background:var(--card);box-shadow:var(--rim)}\n#phase .phase-goods :is(article>img,.phase-shot){width:60px;height:60px;margin:3px}\n#phase .phase-shot{position:relative;display:block}\n#phase .phase-star{position:absolute;z-index:1;left:-7px;top:-11px;width:34px;height:34px}\n#phase .phase-star svg{display:block;width:100%;height:100%;overflow:visible}\n#phase .phase-shot img{width:100%;height:100%}\n#phase .phase-fits img{width:28px;height:28px;border-radius:6px}\n#phase .phase-fits[style] img{box-shadow:0 0 0 2px var(--tie)}\n#phase .phase-tie{position:absolute;inset:-9px;border:3px solid var(--tie);border-radius:15px;pointer-events:none}\n#phase .phase-goods .prisma{background:#3a2f70}\n#phase :is(.phase-goods .fluch>img,.fluch>.phase-shot img,.phase-slots .fluch>img,.phase-bag .fluch>img,.phase-pot .fluch>img){box-shadow:0 0 0 2px #ff5470,0 0 0 5px var(--ink)}\n#phase .phase-goods .fluch{background:#4a1c3a}\n#phase .phase-curse{display:block;margin-top:4px;color:#ffa9b6}\n#phase .phase-curse[data-free]{color:var(--soft);text-decoration:line-through}\n#phase .phase-half{position:absolute!important;inset:0;clip-path:polygon(100% 0,100% 100%,0 100%)!important;box-shadow:none!important}\n#phase .phase-seam{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;border-radius:0!important;box-shadow:none!important;opacity:1!important;background:linear-gradient(to bottom right,transparent 48.4%,#fff3d0 49.2%,#fff3d0 50.8%,transparent 51.6%)!important;pointer-events:none}\n#phase .phase-awake{position:absolute!important;inset:-5px;border:2.5px solid #ffe9b0;border-radius:24%;box-shadow:0 0 12px 1px #ffd36b;pointer-events:none;animation:phase-breathe 2.8s ease-in-out infinite alternate}\n@keyframes phase-breathe{from{opacity:.5}to{opacity:1}}\n#phase .phase-wakes{display:block;margin-top:5px}\n#phase .phase-wakes b{color:#ffe9b0}\n#phase h3{font-size:17px;line-height:1.25;font-weight:800;letter-spacing:-.01em}\n#phase .phase-values{font-size:14px;line-height:1.4;color:var(--mint);margin-top:3px}\n#phase .phase-values span{display:inline-block}\n#phase .phase-goods article>p{grid-column:1/-1;font-size:15px;line-height:1.45;font-weight:600;color:#e8e6f6}\n#phase .phase-bond{margin-top:9px;font-size:14px;line-height:1.4;font-weight:600;color:#e8e6f6}\n#phase .phase-bond b{color:#fff;color:color-mix(in srgb,var(--tie) 60%,#fff);font-weight:800}\n#phase :is(.phase-bond,.phase-ties) svg{flex:none;width:17px;height:17px;color:var(--tie);stroke:var(--ink);stroke-width:5;stroke-linejoin:round;paint-order:stroke}\n#phase .phase-bond svg{display:inline-block;margin:0 6px -3px 1px}\n#phase :is(.phase-prize,.phase-caption) em{display:block;color:var(--gold);font-weight:700}\n#phase .phase-slots{--n:7;display:grid;grid-template-columns:repeat(var(--n),minmax(0,60px));gap:clamp(12px,1.3vw,15px)}\n#phase .phase-slots[data-wide]{--n:8} \n#phase .phase-slots :is(button,span){position:relative;aspect-ratio:1;border-radius:8px;background:none}\n#phase .phase-slots span{background:var(--deep);box-shadow:0 0 0 3.5px var(--ink)}\n#phase .phase-slots img{width:100%;height:100%}\n#phase .phase-slots button[aria-pressed=true]{outline:3px solid var(--mint);outline-offset:5px}\n#phase .phase-slots kbd{position:absolute;right:-5px;bottom:-5px;padding:3px 5px;background:var(--ink);border-radius:6px;font-size:13px}\n#phase .phase-acts{grid-column:1/-1;display:grid;gap:13px;padding:0 3px 5px}\n#phase .phase-hero{height:128px;display:grid;place-items:end center;background:radial-gradient(ellipse 74px 13px at 50% calc(100% - 8px),#1f1c40 98%,#0000)}\n#phase .phase-hero svg{width:64px;height:64px;margin-bottom:8px;transform-origin:50% 92%}\n#phase dl{display:grid;gap:3px;margin-top:14px;font-size:15px;font-weight:600}\n#phase dl div{display:flex;justify-content:space-between;gap:12px}\n#phase dt{color:var(--soft)}\n#phase dd{font-weight:800}\n#phase dl :is([data-on],[data-better]) dd{color:#8df58a}\n#phase dl [data-worse] dd{color:#ffa3ae}\n#phase dl [data-other] dd{color:var(--gold)}\n#phase dl :is([data-better],[data-worse],[data-other]) dd{white-space:nowrap}\n#phase .phase-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 26px;margin:16px 0 10px;text-align:left;font-size:14px}\n@media (max-width:420px){#phase .phase-stats{gap:5px 14px}#phase .phase-stats div{gap:4px}}\n@media (min-width:1000px){\n#phase .phase-hero{height:100px}\n#phase .phase-goods{grid-template-columns:repeat(3,minmax(0,1fr))}\n#phase .phase-slots{grid-template-columns:repeat(var(--n),54px);gap:17px}\n}\n#phase .phase-stand{position:relative;flex:none;width:min(100%,56vh,460px);aspect-ratio:1/1.06}\n#phase .phase-stand>div{position:absolute;inset:0}\n#phase .phase-stand>div>*{position:absolute}\n#phase .phase-stand i{inset:-8% -14% 4%;background:radial-gradient(closest-side,currentColor,transparent);opacity:.16}\n#phase .phase-portal{left:3%;bottom:0;width:94%;transform-origin:50% 50%}\n#phase .phase-stand>div>div{left:9%;bottom:6%;width:82%;aspect-ratio:1}\n#phase .phase-stand span,#phase .phase-stand div>svg:not(.phase-portal){position:absolute;inset:0;width:100%;height:100%}\n#phase .phase-stand [data-dim]>div{opacity:.42}\n#phase .phase-stand[data-ring] i{inset:8% 4%}\n#phase .phase-stand[data-ring] .phase-portal{left:20%;width:60%;bottom:5%}\n#phase .phase-stand[data-ring]>div>div{left:24%;width:52%;bottom:9.5%}\n#phase .phase-stand[data-ring]{isolation:isolate}\n#phase .phase-stand[data-ring]>:not(.phase-ring){pointer-events:none}\n#phase .phase-stand .phase-ring{z-index:-1;inset:auto;left:0;top:3%;width:100%;aspect-ratio:1}\n#phase .phase-ring>*{position:absolute}\n#phase .phase-ring>svg{inset:0;width:100%;height:100%}\n#phase .phase-stand .phase-ring i{inset:auto;width:13%;height:13%;margin:-6.5%;border-radius:12%;background:#16141f;border:1.5px dashed rgb(255 255 255/.35);opacity:1}\n#phase .phase-ring button{width:max(32px,13.5%);aspect-ratio:1;translate:-50% -50%;border-radius:12%}\n#phase .phase-ring button:after{content:\"\";position:absolute;inset:-6px}\n#phase .phase-ring img{display:block;width:100%;height:100%;border-radius:12%;box-shadow:0 0 0 2px #d9b566,0 0 0 4px var(--ink)}\n#phase .phase-ring .teil img{box-shadow:0 0 0 2px #a19cc9,0 0 0 4px var(--ink)}\n#phase .phase-ring .prisma img{box-shadow:0 0 0 1px #ff9ed2,0 0 0 2px #b98cff,0 0 0 3px #a9f1ff,0 0 0 5px var(--ink)}\n#phase .phase-ring .fluch img{box-shadow:0 0 0 2px #ff5470,0 0 0 4px var(--ink)}\n#phase .phase-ring [data-on]>img{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ink)}\n#phase .phase-part{position:absolute;left:50%;bottom:0;translate:-50% 62%;display:flex;align-items:center;gap:3px;padding:1px 6px;border-radius:7px;background:#000;color:#fff;font-size:14px;font-style:normal;font-weight:600;line-height:1.3;white-space:nowrap}\n#phase .phase-scene .phase-part{display:flex;color:#fff}\n#phase .phase-part svg{width:12px;height:12px;color:#a9f1ff}\n@media (max-width:899px),(max-height:510px){\n#phase .phase-part{translate:-50% 30%;gap:1px;padding:0 3px;font-size:11px;line-height:1.2}\n#phase .phase-part svg{width:8px;height:8px}\n}\n#phase .phase-ring g{transition:opacity .2s}\n#phase .phase-ring[data-tied] g:not([data-on]){opacity:.15}\n#phase .phase-ties{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 18px;width:min(100%,460px);margin-top:8px}\n#phase .phase-ties button{position:relative;display:flex;align-items:center;gap:6px;min-height:36px;border-radius:5px;font-size:17px;font-weight:500;line-height:1.2}\n#phase .phase-ties button:after{content:\"\";position:absolute;inset:-4px -6px}\n#phase .phase-ties img{width:26px;height:26px;border-radius:4px}\n#phase .phase-ties :is(button:hover,[data-on]){color:#dccaff}\n#phase .phase-moon{display:block;overflow:visible}\n#phase .phase-go .phase-moon{width:24px;height:24px}\n#phase .phase-book h4 .phase-moon{flex:none;width:24px;height:24px}\n#phase .phase-ult{display:block;flex:none;width:30px;height:30px;border-radius:8px;box-shadow:0 0 0 2.5px var(--ink)}\n#phase .phase-learn h3:has(.phase-ult){display:flex;align-items:center;gap:12px}\n#phase .phase-learn .phase-ult{width:44px;height:44px;border-radius:11px}\n#phase .phase-yard li b:has(.phase-ult){display:flex;align-items:center;gap:10px}\n#phase .phase-meter{display:block;height:6px;margin:9px 0 3px;border-radius:3px;background:rgb(255 255 255/.14);overflow:hidden}\n#phase .phase-meter u{display:block;height:100%;background:var(--pick);transform-origin:0 50%}\n#phase .phase-list>.phase-meter{margin-bottom:14px}\n#phase .phase-cores{color:var(--lilac);font-size:15px}\n#phase .phase-cores b{font-size:20px;font-weight:800}\n#phase .phase-acts small{font-size:14px;color:var(--gold)}\n#phase .phase-slots button>small{position:absolute;left:-5px;top:-5px;padding:2px 5px;border-radius:6px;background:var(--ink);color:var(--lilac);font-size:13px;line-height:1.2}\n#phase .phase-give .phase-slots button>small{position:static;background:none;color:var(--gold)}\n#phase .phase-slots{position:relative}\n#phase .phase-bolts{position:absolute;left:-25%;top:-25%;width:150%;aspect-ratio:1;pointer-events:none}\n#phase .phase-bolts svg{position:absolute;inset:0;width:100%!important;height:100%!important;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round;opacity:0;animation:phase-bolt 3.6s linear infinite}\n@keyframes phase-bolt{0%{opacity:0}5%{opacity:1}28%{opacity:.85}48%{opacity:0}100%{opacity:0}}\n@media (prefers-reduced-motion:reduce){#phase .phase-awake{animation:none}#phase .phase-bolts svg{animation:none}#phase .phase-bolts svg:first-child{opacity:1}}\n#phase .phase-about dd p{margin:3px 0 0}\n#phase .phase-chart{height:100%;grid-template-rows:auto minmax(0,1fr) auto}\n#phase .phase-have{font-size:20px;color:var(--quiet)}\n#phase .phase-have b{color:#fff;white-space:nowrap}\n#phase .phase-have .phase-cores{font-size:inherit;color:var(--pick)}\n#phase .phase-road{position:relative;overflow:hidden;touch-action:manipulation}\n#phase .phase-plan{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0} \n#phase .phase-plan>svg{position:absolute;left:0;top:0;overflow:visible}\n#phase .phase-dark{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}\n#phase .phase-plan .rim{fill:#d9a24c;stroke:var(--ink);stroke-width:5}\n#phase .phase-plan .floor{fill:var(--glow)}\n#phase .phase-plan .tiles{fill:none;stroke:rgb(255 255 255/.06);stroke-width:2}\n#phase .phase-plan line{stroke-linecap:round;stroke:#c9b8ff}\n#phase .phase-plan line[data-ink]{stroke:var(--ink)}\n#phase .phase-plan line[data-look=next]{stroke:#fff}\n#phase .phase-plan line[data-look=off]{stroke:#4d4768}\n#phase .phase-plan line[data-look=been]{stroke:#5cc9b2}\n#phase .phase-plan line[data-on]{stroke:var(--pick)}\n#phase .phase-plan g{--ring:#8f7bff}\n#phase .phase-plan g[data-boss]{--ring:#ff6f8b}\n#phase .phase-plan g[data-look=open]{--ring:#fff}\n#phase .phase-plan g[data-look=been]{--ring:#3f9c8a}\n#phase .phase-plan g[data-look=off]{--ring:#4d4768}\n#phase .phase-plan g[data-look=here]{--ring:#7ff0d8}\n#phase .phase-plan g ellipse{fill:var(--ink)}\n#phase .phase-plan g .a{fill:#d9a24c}\n#phase .phase-plan g .b{fill:var(--ring)}\n#phase .phase-plan g .c{fill:#4b3c8c}\n#phase .phase-plan g[data-strange] .c{fill:#05050c}\n#phase .phase-plan :is(button,i){position:absolute;display:grid;place-items:center;border-radius:50%;color:#fff}\n#phase .phase-plan button{outline-offset:2px}\n#phase .phase-plan button svg{width:52%;height:65%;fill:currentColor;overflow:visible}\n#phase .phase-plan button:not([data-who]) svg{stroke:var(--ink);stroke-width:4;stroke-linejoin:round;paint-order:stroke}\n#phase .phase-plan [data-who] svg{width:96%;height:120%;margin-top:-52%}\n#phase .phase-plan button:hover:not([data-look=off],[data-look=been]){background:rgb(255 255 255/.16)}\n#phase .phase-plan button[aria-pressed=true]{box-shadow:0 0 0 3px var(--pick),0 0 0 6px var(--ink)}\n#phase .phase-plan .warm{color:#ffb98a}\n#phase .phase-plan .gold{color:var(--gold)}\n#phase .phase-plan .lilac{color:var(--lilac)}\n#phase .phase-plan .mint{color:var(--mint)}\n#phase .phase-plan .red{color:#ff8d9d}\n#phase .phase-plan :is([data-look=off],[data-look=been]){color:#9a93b8}\n#phase .phase-plan [data-look=off][data-who] svg{opacity:.45}\n#phase .phase-walker{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;pointer-events:none}\n#phase .phase-walker svg{position:absolute;left:-58px;top:-106px;width:116px;height:116px}\n#phase .phase-chart>.phase-lower{display:grid;grid-template-columns:240px minmax(0,1fr) 240px;min-height:124px;padding-block:12px max(12px,env(safe-area-inset-bottom))}\n#phase .phase-answer{grid-column:2;text-align:center;line-height:1.35}\n#phase .phase-answer h3{font-size:25px}\n#phase .phase-answer p{font-size:20px}\n#phase .phase-answer .phase-values{font-size:17px}\n#phase .phase-chart>.phase-lower>.phase-go{width:100%;grid-column:3}\n@media (max-width:899px){\n#phase .phase-have{font-size:16px}\n#phase .phase-chart>.phase-lower{grid-template-columns:minmax(0,1fr) 180px}\n#phase .phase-chart .phase-answer{grid-column:1;text-align:left}\n#phase .phase-chart>.phase-lower>.phase-go{grid-column:2}\n#phase .phase-answer h3{font-size:21px}\n#phase .phase-answer :is(p,.phase-values){font-size:16px}\n}\n@media (max-width:559px){\n#phase .phase-chart>.phase-upper{flex-wrap:wrap;gap:0 16px;padding-block:8px}\n#phase .phase-chart>.phase-upper h2{flex-basis:100%}\n#phase .phase-chart .phase-have{width:100%;justify-content:space-between;gap:12px;font-size:15px}\n#phase .phase-chart>.phase-lower{grid-template-columns:minmax(0,1fr);align-content:space-between;min-height:176px}\n#phase .phase-chart>.phase-lower>.phase-go{grid-column:1}\n}\n@media (max-height:510px){\n#phase .phase-chart>.phase-lower{grid-template-columns:minmax(0,1fr) 150px;min-height:78px;padding-block:6px}\n#phase .phase-chart .phase-answer{grid-column:1;text-align:left;line-height:1.25}\n#phase .phase-chart>.phase-lower>.phase-go{grid-column:2}\n#phase .phase-answer h3{font-size:17px}\n#phase .phase-answer :is(p,.phase-values){font-size:14px}\n}\n#phase .phase-stop{align-content:center;justify-items:center;display:grid;gap:22px;max-width:760px;margin:auto;padding:28px var(--side);text-align:center}\n#phase .phase-stop>p{font-size:23px;line-height:1.45;text-wrap:balance}\n#phase .phase-choices{display:grid;gap:12px;width:min(100%,620px)}\n#phase .phase-choices button{display:flex;align-items:center;gap:14px;min-height:60px;padding:10px 20px;text-align:left;font-size:19px;line-height:1.35;border-radius:12px;border:1px solid rgb(255 255 255/.16);background:rgb(15 14 20/.86)}\n#phase .phase-choices button:not(:disabled):hover{border-color:var(--pick)}\n#phase .phase-choices button:disabled{color:#a8a2bb;background:rgb(15 14 20/.6)}\n#phase .phase-choices img{width:44px;height:44px;border-radius:8px}\n#phase .phase-choices button:disabled img{opacity:.45}\n#phase .phase-halted>.phase-lower{justify-content:center}\n#phase .phase-halted .phase-go{width:min(100%,300px)}\n@media (max-width:559px),(max-height:510px){\n#phase .phase-stop{gap:14px;padding-block:16px}\n#phase .phase-stop>p{font-size:18px}\n#phase .phase-choices button{min-height:52px;font-size:16px}\n}\n@media (max-width:1100px){#phase .phase-bag{display:none}#phase .phase-keys{margin-left:auto}}\n@media (max-width:720px){\n#phase .phase-head b,#phase .phase-pace small:first-child,#phase .phase-rank span{display:none}\n#phase .phase-foot{flex-wrap:wrap;height:auto;gap:10px;padding-block:10px max(10px,env(safe-area-inset-bottom))}\n#phase .phase-life{flex-basis:100%;max-width:none;display:flex;align-items:center;gap:10px}\n#phase .phase-life p{margin:0;order:1}\n#phase .phase-life canvas{flex:1;min-width:0;width:0}\n#phase .phase-keys{margin:auto;min-width:0;gap:5px}\n#phase .phase-keys button{flex:0 1 54px;width:54px;min-width:0;height:54px}\n}\n@media (max-height:510px){\n#phase .phase-head{height:42px}\n#phase .phase-foot{height:56px;flex-wrap:nowrap;padding-block:4px max(4px,env(safe-area-inset-bottom))}\n#phase .phase-life{flex-basis:200px}\n#phase .phase-keys{margin-left:auto;margin-right:0}\n#phase .phase-keys button{width:46px;height:46px}\n}\n@media (max-width:380px){#phase .phase-slots{gap:4px}}\n@media (min-width:1000px) and (max-width:1199px){#phase .phase-slots[data-wide]{grid-template-columns:repeat(8,46px);gap:13px}}\n@media (max-width:639px){#phase .phase-slots[data-wide]{--n:4;gap:14px}} \n@media (prefers-reduced-motion:reduce){#phase .phase-note{transition:none}}\n#phase .phase-over{--unit:min(.055vw,.105vh,calc((100vh - 164px)/760));--film:#0d0a20}\n#phase .phase-over .phase-view{display:flex;align-items:center;justify-content:center;gap:0;padding:0;overflow:hidden;background:radial-gradient(ellipse at 27% 53%,#503686,#241c50 45%,#100d2b)}\n#phase .phase-over>.phase-lower{display:flex;justify-content:space-between;align-items:center;min-height:96px}\n#phase .phase-over .phase-go{max-width:275px}\n#phase .phase-over .phase-word[aria-expanded=true]{color:var(--gold)}\n#phase .phase-starlight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.38}\n#phase .phase-portrait{position:relative;z-index:1;flex:none;width:calc(var(--unit)*944);height:calc(var(--unit)*760)}\n#phase .phase-portrait>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\n#phase .phase-portrait .phase-corona{transform-origin:50% 47.63%}\n#phase .phase-portrait .phase-sprig{inset:auto;width:52.54%;height:39.48%;transform-origin:50% 94.67%}\n#phase .phase-portrait .phase-stand{position:absolute;left:31%;top:18%;width:38%;height:47.2%;aspect-ratio:auto}\n#phase .phase-portrait .phase-stand>div>div{inset:0;width:100%;height:100%}\n#phase .phase-portrait .phase-slots{position:absolute;top:81.4%;left:21.7%;width:56.6%;display:flex;align-items:center;justify-content:center;gap:calc(var(--unit)*12)}\n#phase .phase-portrait .phase-slots button{flex:none;width:calc(var(--unit)*55);border-radius:12%}\n#phase .phase-portrait .phase-slots[data-short] button{width:calc(var(--unit)*65)}\n#phase .phase-portrait .phase-slots button[data-on]{outline:2px solid var(--gold);outline-offset:3px}\n#phase .phase-finish{position:relative;z-index:1;flex:none;width:calc(var(--unit)*794);height:calc(var(--unit)*760);margin-right:calc(var(--unit)*54)}\n#phase .phase-summary{position:absolute;inset:0;text-align:center}\n#phase .phase-summary h1{position:absolute;left:0;top:12%;width:100%;display:flex;align-items:center;justify-content:center;gap:calc(var(--unit)*40);line-height:1.1;letter-spacing:0;font-size:calc(var(--unit)*83);font-weight:600;color:#fff4d8}\n#phase .phase-flourish{width:18%;height:calc(var(--unit)*32)}\n#phase .phase-total{position:absolute;left:0;top:26%;width:100%;text-align:center}\n#phase .phase-total strong{display:block;color:var(--gold);line-height:calc(var(--unit)*156);font-weight:700}\n#phase .phase-total p{font-size:calc(var(--unit)*25);letter-spacing:calc(var(--unit)*6);color:#fff1cf}\n#phase .phase-highs{position:absolute;left:3%;top:60%;width:94%;display:flex;border-top:2px solid #d5b689}\n#phase .phase-award{position:relative;flex:1;display:flex;justify-content:center}\n#phase .phase-peak{position:relative;flex:none;width:calc(var(--unit)*200);height:calc(var(--unit)*233);color:var(--gold)}\n#phase .peak-1{color:#adeaff}\n#phase .peak-2{color:#d2b7ff}\n#phase .phase-pennant{position:absolute;left:0;top:calc(var(--unit)*-50);width:100%;height:calc(var(--unit)*285)}\n#phase .phase-peak b,#phase .phase-peak span,#phase .phase-peak small{position:absolute;left:0;width:100%;text-align:center}\n#phase .phase-peak b{top:22%;line-height:calc(var(--unit)*70);font-weight:700}\n#phase .phase-peak span{left:6%;width:88%;top:54%;font-size:calc(var(--unit)*21);line-height:1.05;font-weight:500;color:#fff1db}\n#phase .phase-peak small{top:74%;font-size:calc(var(--unit)*15);letter-spacing:1.5px;font-weight:600;color:var(--gold)}\n#phase .phase-finish :is(.phase-details,.phase-tell){position:absolute;top:4%;left:3%;right:3%;max-height:92%;overflow:auto;background:#18132f;padding:22px 28px}\n#phase .phase-finish .phase-tell[data-combo]{left:-99%;right:115%;top:19%;z-index:2}\n#phase .phase-details nav{margin-bottom:16px}\n#phase .phase-details nav button{min-height:40px;font-size:18px}\n#phase .phase-details .phase-medal{margin:12px auto 20px}\n#phase .phase-details .phase-crest{width:82px;height:82px}\n#phase .phase-details .phase-medal strong{font-size:40px}\n#phase .phase-outcome>h2{text-align:center;margin-bottom:12px}\n#phase .phase-details .phase-ties{margin:12px auto}\n#phase .phase-records>div{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid #ffffff20}\n#phase .phase-records b{text-align:right}\n#phase .phase-records>div>b:first-child{text-align:left}\n#phase .phase-records [data-best] b{color:var(--gold)}\n@media (max-width:899px) and (min-height:511px){\n#phase .phase-over{--unit:min(.104vw,calc((100vh - 206px)/1520))}\n#phase .phase-over .phase-view{flex-direction:column}\n#phase .phase-over .phase-finish{margin-right:0;width:95%}\n#phase .phase-finish .phase-tell[data-combo]{left:4%;right:4%;top:-85%}\n#phase .phase-over>.phase-lower{flex-wrap:wrap;justify-content:center;gap:4px}\n}\n#phase .phase-reveal{position:absolute;inset:-28%;border-radius:50%;background:radial-gradient(circle,#fff6cb66 25%,#ffda82ad 45%,transparent 70%);opacity:0;pointer-events:none}\n#phase .phase-reveal.prisma{background:radial-gradient(circle,#f9f4ff77 25%,#b1e6ffba 40%,#ea91ff80 53%,transparent 70%)}\n#phase .phase-reveal.fluch{background:radial-gradient(circle,#ffb2b344 25%,#ff6076aa 44%,transparent 70%)}\n#phase .phase-sigil{width:128px;height:110px;margin-bottom:8px}\n#phase .phase-boons .phase-deck article{background:#1d1938;border:2px solid #554980;border-radius:22px;gap:18px;padding:24px}\n#phase .phase-boons .phase-deck h3{color:#ffe0a2;font-size:26px}\n#phase .phase-boons .phase-deck article:has(button:hover){border-color:#ffdc94}\n#phase .phase-boons .phase-deck article>p{max-width:320px;justify-self:center}\n#phase .phase-shelf .phase-stars{color:#ffdc94}\n#phase .phase-stars:disabled{opacity:.7}\n#phase .phase-passive{font-size:16px;line-height:1.4;margin:12px 0}\n#phase .phase-passive b{color:#ffdc94}\n@media (max-width:800px),(max-height:640px){\n#phase .phase-sigil{width:62px;height:54px;margin:0}\n#phase .phase-boons .phase-deck article{gap:9px;padding:12px}\n#phase .phase-boons .phase-deck h3{font-size:18px}\n}\n#phase .phase-boons .phase-slots{display:grid;grid-template-columns:repeat(var(--n),52px);gap:14px}\n#phase .phase-boons .phase-slots :disabled{opacity:.42}\n#phase .phase-boons .phase-lower{gap:26px}\n#phase .phase-boons .phase-slots small{color:var(--gold)}\n@media (max-width:760px),(max-height:620px){\n#phase .phase-boons .phase-slots{display:grid;grid-template-columns:repeat(var(--n),38px);gap:12px}\n}\n#phase .phase-boons article>p em{margin-top:12px;font-size:15px;line-height:1.35}\n", extra = "\n#phase{--rim:0 0 0 4px var(--ink);--key:0 0 0 4px var(--ink),0 5px 0 4px var(--ink);--board:0 0 0 6px var(--ink),0 9px 0 6px var(--ink);--slab:#392d70;--sun:#ffcf6e;--lav:#5746a8;--lav2:#6350b5;--dent:#221b47}\n#phase .phase-field{background:none;overflow:visible}\n#phase .phase-ground{display:none}\n#phase .phase-head{background:none;box-shadow:none;height:54px;padding-top:2px;text-shadow:var(--bold)}\n#phase .phase-head b{font-size:18px}\n#phase .phase-head [data-hud=wave]{font-size:17px;font-weight:600}\n#phase .phase-head small{color:#fff;font-weight:600}\n#phase .phase-pace i{width:clamp(56px,8vw,132px);height:13px;padding:0;border-radius:7px;background:var(--dent);clay:dent;box-shadow:0 0 0 3.5px var(--ink)}\n#phase .phase-head u{background:#ffb83d;clay:roll;border-radius:7px}\n#phase .phase-pace small:last-child{font-size:15px;color:#ffdc94}\n#phase .phase-head .phase-fps{min-width:4.6em;margin-left:14px;font-size:15px;white-space:nowrap}\n#phase .phase-rank{color:#fff;font-weight:600}\n#phase .phase-rank svg{width:34px;height:34px;margin-block:-5px}\n#phase .phase-head strong{font-size:22px}\n#phase .phase-head button{width:38px;height:36px;margin:0 0 0 2px;border-radius:13px;font-size:15px;background:var(--lav);color:#fff;box-shadow:var(--key);text-shadow:none}\n#phase .phase-head button:hover{background:var(--lav2)}\n#phase .phase-foot{background:none;box-shadow:none}\n@media (min-width:721px) and (min-height:511px){#phase .phase-foot{height:66px;padding-bottom:6px}#phase .phase-keys button{width:44px;height:42px}#phase .phase-keys{gap:12px}}\n#phase .phase-life p{font-size:15px;font-weight:600;text-shadow:var(--bold)}\n@media (max-width:720px){#phase .phase-life p{flex:0 0 164px;padding:7px 8px;border-radius:12px;background:#1a1035e0;font-size:13.5px}}\n#phase .phase-life canvas{height:32px}\n#phase .phase-bag{gap:12px}\n#phase .phase-bag span{width:35px;height:35px;border-radius:12px;background:var(--dent);clay:dent;box-shadow:0 0 0 3.5px var(--ink)}\n#phase .phase-bag img{border-radius:11px;clip-path:inset(0 round 11px)}\n#phase .phase-keys button{border-radius:14px;background-color:#1f6f6a;box-shadow:var(--key)}\n#phase .phase-keys button:after{display:none}\n#phase .phase-keys [data-skill=d]{background-color:#75551d}\n#phase .phase-keys [data-skill=r]{background-color:var(--lav)}\n#phase .phase-keys [data-rank=\"0\"]{background-color:var(--dent)}\n#phase .phase-keys [data-tool]{background-color:#392d70}\n#phase .phase-keys kbd{font-size:19px}\n#phase .phase-keys [data-tool] kbd{background:var(--ink);border-radius:9px 0 0}\n#phase .phase-keys [data-skill=r]:not([data-rank=\"0\"]) kbd{width:26px;height:26px;padding:4px 0 0 5px;border-radius:16px 0 10px}\n#phase .phase-keys i{background:#0b0c1cd0;border-radius:14px}\n#phase .phase-keys span{font-size:17px;text-shadow:var(--bold)}\n#phase .phase-keys [data-rank=\"0\"] span{font-size:12px;text-shadow:none}\n#phase :is(.phase-head,.phase-foot){transition:opacity .4s}\n#phase:has(.phase-cover:not([hidden])) .phase-shop{opacity:0}\n#phase:is([data-film],[data-entry]) :is(.phase-head,.phase-foot){opacity:0}\n#phase :is(.phase-film,.phase-entry){position:fixed}\n#phase:not([data-title]) .phase-film i{transform:scaleY(0)}\n#phase:not([data-title]) .phase-film :is(u,em){opacity:0}\n#phase:not([data-title]) .phase-film p{opacity:0;transform:scale(1.3)}\n#phase .phase-cover{background:none}\n#phase .phase-home .phase-view{background:none}\n#phase .phase-land,#phase .phase-dim,#phase .phase-portal{display:none}\n@media (min-width:900px){\n#phase [data-locker] .phase-home>.phase-lower{align-items:center;padding-block:0}\n#phase [data-locker] .phase-row{grid-template-columns:repeat(6,minmax(0,112px))}\n}\n#phase .phase-home .phase-stand>div>i,#phase .phase-halt .phase-stand>div:not(.phase-ring)>i{display:none}\n#phase .phase-halt .phase-stand[data-ring]>div>div{left:20%;width:60%;bottom:12%}\n#phase .phase-meter u{background:#ffb83d}\n#phase .phase-shop{--card:#392d70;--ground:#261e4e;--deep:#221b47;clay:table}\n#phase .phase-goods article{border-radius:22px;box-shadow:var(--key)}\n#phase .phase-news span{border-radius:14px;box-shadow:var(--key)}\n#phase .phase-chart,#phase .phase-road{background:none}\n#phase .phase-plan>svg,#phase .phase-walker{visibility:hidden}\n#phase .phase-plan button svg{visibility:hidden} \n#phase .phase-plan button:hover{background:none!important}\n#phase .phase-plan button[aria-pressed=true]{box-shadow:none}\n#phase .phase-shop:has(>.phase-scene){background:rgb(20 14 38/.3);clay:flat}\n#phase .phase-shop:has(>.phase-book){background:rgb(14 11 22/.86);clay:flat}\n#phase .phase-shop:is(:has(>.phase-shelf),:has(>.phase-chart)){background:none;clay:flat}\n#phase .phase-block:before{display:none}\n#phase .phase-block:after{display:none}\n#phase .phase-body:before{display:none}\n#phase .phase-body svg{visibility:hidden}\n"
 const letters = JSON.parse("{\"400\":{\"one\":{\"0\":580,\"1\":580,\"2\":580,\"3\":580,\"4\":580,\"5\":580,\"6\":580,\"7\":580,\"8\":580,\"9\":580,\" \":300,\"!\":300,\"\\\"\":465,\"#\":605,\"$\":580,\"%\":751,\"&\":675,\"'\":285,\"(\":310,\")\":310,\"*\":592,\"+\":615,\",\":308,\"-\":210,\".\":300,\"/\":515,\":\":300,\";\":330,\"<\":640,\"=\":615,\">\":640,\"?\":557,\"@\":770,\"A\":660,\"B\":558,\"C\":685,\"D\":680,\"E\":550,\"F\":500,\"G\":775,\"H\":715,\"I\":245,\"J\":240,\"K\":565,\"L\":450,\"M\":810,\"N\":775,\"O\":790,\"P\":548,\"Q\":790,\"R\":560,\"S\":548,\"T\":465,\"U\":626,\"V\":660,\"W\":990,\"X\":555,\"Y\":561,\"Z\":545,\"[\":300,\"\\\\\":515,\"]\":300,\"^\":510,\"_\":500,\"`\":375,\"a\":481,\"b\":570,\"c\":478,\"d\":570,\"e\":515,\"f\":286,\"g\":570,\"h\":525,\"i\":260,\"j\":250,\"k\":440,\"l\":230,\"m\":780,\"n\":525,\"o\":546,\"p\":570,\"q\":570,\"r\":343,\"s\":403,\"t\":240,\"u\":525,\"v\":440,\"w\":680,\"x\":420,\"y\":440,\"z\":460,\"{\":311,\"|\":274,\"}\":311,\"~\":575,\" \":300,\"Ä\":660,\"Ö\":790,\"Ü\":626,\"ä\":485,\"ö\":546,\"ü\":525,\"ß\":565,\"é\":515,\"è\":515,\"á\":485,\"à\":485,\"ó\":546,\"í\":260,\"ç\":478,\"ñ\":525,\"„\":475,\"“\":475,\"”\":475,\"‚\":275,\"‘\":275,\"’\":275,\"–\":740,\"—\":890,\"…\":900,\"·\":300,\"•\":300,\"×\":596,\"→\":1001,\"←\":1001,\"↑\":709.5,\"↓\":709.5,\"✓\":884.3,\"★\":1044.9,\"♥\":593.8,\"°\":278,\"€\":580,\"«\":510,\"»\":510,\"−\":590,\"±\":615,\"≥\":750,\"≤\":750,\"⁄\":705,\"½\":819,\"¼\":754,\"¾\":820,\"‰\":1318,\"‑\":420},\"pairs\":{\"\\\",\":-150,\"\\\".\":-150,\"\\\"/\":-150,\"\\\"A\":-150,\"\\\"C\":-30,\"\\\"G\":-30,\"\\\"O\":-30,\"\\\"Q\":-30,\"\\\"a\":-100,\"\\\"c\":-50,\"\\\"e\":-50,\"\\\"g\":-50,\"\\\"m\":-50,\"\\\"n\":-50,\"\\\"o\":-50,\"\\\"p\":-50,\"\\\"q\":-50,\"\\\"r\":-50,\"\\\"s\":-100,\"\\\"u\":-50,\"\\\"Ä\":-150,\"\\\"Ö\":-30,\"\\\"ö\":-50,\"',\":-150,\"'.\":-150,\"'/\":-150,\"'A\":-150,\"'C\":-30,\"'G\":-30,\"'O\":-30,\"'Q\":-30,\"'a\":-100,\"'c\":-50,\"'e\":-50,\"'g\":-50,\"'m\":-50,\"'n\":-50,\"'o\":-50,\"'p\":-50,\"'q\":-50,\"'r\":-50,\"'s\":-100,\"'u\":-50,\"'Ä\":-150,\"'Ö\":-30,\"'ö\":-50,\"/,\":-100,\"/.\":-100,\"//\":-100,\"/A\":-100,\"/C\":-15,\"/G\":-15,\"/O\":-15,\"/Q\":-15,\"/T\":40,\"/V\":30,\"/W\":30,\"/Y\":40,\"/a\":-100,\"/c\":-80,\"/e\":-80,\"/g\":-80,\"/m\":-70,\"/n\":-70,\"/o\":-80,\"/p\":-70,\"/q\":-80,\"/r\":-70,\"/s\":-100,\"/u\":-70,\"/x\":-50,\"/z\":-50,\"/Ä\":-100,\"/Ö\":-15,\"/ö\":-80,\"A\\\"\":-90,\"A'\":-90,\"A,\":30,\"A.\":30,\"A/\":30,\"AA\":30,\"AC\":-30,\"AG\":-30,\"AO\":-30,\"AQ\":-30,\"AT\":-70,\"AV\":-100,\"AW\":-100,\"AY\":-70,\"Au\":-20,\"Av\":-50,\"Aw\":-50,\"Ax\":50,\"Ay\":-50,\"Az\":50,\"AÄ\":30,\"AÖ\":-30,\"A“\":-90,\"A’\":-90,\"B,\":-15,\"B.\":-15,\"B/\":-15,\"BA\":-15,\"BT\":-30,\"BV\":-15,\"BW\":-15,\"BX\":-15,\"BY\":-30,\"BZ\":-15,\"BÄ\":-15,\"C,\":-15,\"C.\":-15,\"C/\":-15,\"CA\":-15,\"CT\":-30,\"CV\":-15,\"CW\":-15,\"CX\":-15,\"CY\":-30,\"CZ\":-15,\"CÄ\":-15,\"D,\":-30,\"D.\":-30,\"D/\":-30,\"DA\":-30,\"DT\":-30,\"DV\":-30,\"DW\":-30,\"DX\":-30,\"DY\":-30,\"DZ\":-30,\"Dv\":15,\"Dw\":15,\"Dy\":15,\"DÄ\":-30,\"F,\":-70,\"F.\":-70,\"F/\":-70,\"FA\":-70,\"FT\":-30,\"FX\":-30,\"FY\":-30,\"FZ\":-30,\"Fa\":-30,\"Fc\":-30,\"Fe\":-30,\"Fg\":-30,\"Fm\":-20,\"Fn\":-20,\"Fo\":-30,\"Fp\":-20,\"Fq\":-30,\"Fr\":-20,\"Fs\":-30,\"Fu\":-20,\"FÄ\":-70,\"Fö\":-30,\"G,\":-30,\"G.\":-30,\"G/\":-30,\"GA\":-30,\"GT\":-30,\"GV\":-30,\"GW\":-30,\"GX\":-30,\"GY\":-30,\"GZ\":-30,\"Gv\":15,\"Gw\":15,\"Gy\":15,\"GÄ\":-30,\"JJ\":60,\"Jj\":60,\"KC\":-50,\"KG\":-50,\"KO\":-50,\"KQ\":-50,\"KT\":30,\"KV\":30,\"KW\":30,\"KY\":30,\"Kc\":-30,\"Ke\":-30,\"Kg\":-30,\"Ko\":-30,\"Kq\":-30,\"Ku\":-30,\"Kv\":-50,\"Kw\":-50,\"Kx\":15,\"Ky\":-50,\"Kz\":15,\"KÖ\":-50,\"Kö\":-30,\"L\\\"\":-90,\"L'\":-90,\"L,\":30,\"L.\":30,\"L/\":30,\"LA\":30,\"LC\":-30,\"LG\":-30,\"LO\":-30,\"LQ\":-30,\"LT\":-70,\"LV\":-100,\"LW\":-100,\"LY\":-70,\"Lu\":-20,\"Lv\":-50,\"Lw\":-50,\"Lx\":50,\"Ly\":-50,\"Lz\":50,\"LÄ\":30,\"LÖ\":-30,\"L“\":-90,\"L’\":-90,\"O,\":-30,\"O.\":-30,\"O/\":-30,\"OA\":-30,\"OT\":-30,\"OV\":-30,\"OW\":-30,\"OX\":-30,\"OY\":-30,\"OZ\":-30,\"Ov\":15,\"Ow\":15,\"Oy\":15,\"OÄ\":-30,\"P,\":-70,\"P.\":-70,\"P/\":-70,\"PA\":-70,\"PT\":-30,\"PX\":-30,\"PY\":-30,\"PZ\":-30,\"Pa\":-30,\"Pc\":-30,\"Pe\":-30,\"Pg\":-30,\"Pm\":-20,\"Pn\":-20,\"Po\":-30,\"Pp\":-20,\"Pq\":-30,\"Pr\":-20,\"Ps\":-30,\"Pu\":-20,\"PÄ\":-70,\"Pö\":-30,\"T,\":-100,\"T.\":-100,\"T/\":-100,\"TA\":-100,\"TC\":-50,\"TG\":-50,\"TO\":-50,\"TQ\":-50,\"TT\":30,\"TV\":30,\"TW\":30,\"TX\":30,\"TY\":30,\"TZ\":30,\"Ta\":-100,\"Tc\":-100,\"Te\":-100,\"Tg\":-100,\"Tm\":-80,\"Tn\":-80,\"To\":-100,\"Tp\":-80,\"Tq\":-100,\"Tr\":-80,\"Ts\":-100,\"Tu\":-80,\"Tv\":-30,\"Tw\":-30,\"Tx\":-30,\"Ty\":-30,\"Tz\":-30,\"TÄ\":-100,\"TÖ\":-50,\"Tö\":-100,\"V,\":-100,\"V.\":-100,\"V/\":-100,\"VA\":-100,\"VC\":-15,\"VG\":-15,\"VO\":-15,\"VQ\":-15,\"VT\":40,\"VV\":30,\"VW\":30,\"VY\":40,\"Va\":-100,\"Vc\":-80,\"Ve\":-80,\"Vg\":-80,\"Vm\":-70,\"Vn\":-70,\"Vo\":-80,\"Vp\":-70,\"Vq\":-80,\"Vr\":-70,\"Vs\":-100,\"Vu\":-70,\"Vx\":-50,\"Vz\":-50,\"VÄ\":-100,\"VÖ\":-15,\"Vö\":-80,\"W,\":-100,\"W.\":-100,\"W/\":-100,\"WA\":-100,\"WC\":-15,\"WG\":-15,\"WO\":-15,\"WQ\":-15,\"WT\":40,\"WV\":30,\"WW\":30,\"WY\":40,\"Wa\":-100,\"Wc\":-80,\"We\":-80,\"Wg\":-80,\"Wm\":-70,\"Wn\":-70,\"Wo\":-80,\"Wp\":-70,\"Wq\":-80,\"Wr\":-70,\"Ws\":-100,\"Wu\":-70,\"Wx\":-50,\"Wz\":-50,\"WÄ\":-100,\"WÖ\":-15,\"Wö\":-80,\"XC\":-50,\"XG\":-50,\"XO\":-50,\"XQ\":-50,\"XT\":30,\"XV\":30,\"XW\":30,\"XY\":30,\"Xc\":-30,\"Xe\":-30,\"Xg\":-30,\"Xo\":-30,\"Xq\":-30,\"Xu\":-30,\"Xv\":-50,\"Xw\":-50,\"Xx\":15,\"Xy\":-50,\"Xz\":15,\"XÖ\":-50,\"Xö\":-30,\"Y,\":-100,\"Y.\":-100,\"Y/\":-100,\"YA\":-100,\"YC\":-50,\"YG\":-50,\"YO\":-50,\"YQ\":-50,\"YT\":30,\"YV\":30,\"YW\":30,\"YX\":30,\"YY\":30,\"YZ\":30,\"Ya\":-100,\"Yc\":-100,\"Ye\":-100,\"Yg\":-100,\"Ym\":-80,\"Yn\":-80,\"Yo\":-100,\"Yp\":-80,\"Yq\":-100,\"Yr\":-80,\"Ys\":-100,\"Yu\":-80,\"Yv\":-30,\"Yw\":-30,\"Yx\":-30,\"Yy\":-30,\"Yz\":-30,\"YÄ\":-100,\"YÖ\":-50,\"Yö\":-100,\"ZC\":-50,\"ZG\":-50,\"ZO\":-50,\"ZQ\":-50,\"ZT\":30,\"ZV\":30,\"ZW\":30,\"ZY\":30,\"Zc\":-30,\"Ze\":-30,\"Zg\":-30,\"Zo\":-30,\"Zq\":-30,\"Zu\":-30,\"Zv\":-50,\"Zw\":-50,\"Zx\":15,\"Zy\":-50,\"Zz\":15,\"ZÖ\":-50,\"Zö\":-30,\"a\\\"\":-30,\"a'\":-30,\"aT\":-100,\"aV\":-80,\"aW\":-80,\"aY\":-100,\"av\":-5,\"aw\":-5,\"ay\":-5,\"a“\":-30,\"a’\":-30,\"b\\\"\":-30,\"b'\":-30,\"b,\":-50,\"b.\":-50,\"b/\":-50,\"bA\":-50,\"bT\":-100,\"bV\":-80,\"bW\":-80,\"bY\":-100,\"bv\":-15,\"bw\":-15,\"bx\":-15,\"by\":-15,\"bz\":-15,\"bÄ\":-50,\"b“\":-30,\"b’\":-30,\"c\\\"\":-30,\"c'\":-30,\"cT\":-80,\"cV\":-50,\"cW\":-50,\"cY\":-80,\"c“\":-30,\"c’\":-30,\"e\\\"\":-30,\"e'\":-30,\"e,\":-50,\"e.\":-50,\"e/\":-50,\"eA\":-50,\"eT\":-100,\"eV\":-80,\"eW\":-80,\"eY\":-100,\"ev\":-15,\"ew\":-15,\"ex\":-15,\"ey\":-15,\"ez\":-15,\"eÄ\":-50,\"e“\":-30,\"e’\":-30,\"g\\\"\":-30,\"g'\":-30,\"gJ\":60,\"gT\":-80,\"gV\":-50,\"gW\":-50,\"gY\":-80,\"gj\":60,\"g“\":-30,\"g’\":-30,\"h\\\"\":-30,\"h'\":-30,\"hT\":-100,\"hV\":-80,\"hW\":-80,\"hY\":-100,\"hv\":-5,\"hw\":-5,\"hy\":-5,\"h“\":-30,\"h’\":-30,\"jJ\":60,\"jj\":60,\"k,\":30,\"k.\":30,\"k/\":30,\"kA\":30,\"kT\":-15,\"kV\":-15,\"kW\":-15,\"kY\":-15,\"kc\":-15,\"ke\":-15,\"kg\":-15,\"ko\":-15,\"kq\":-15,\"ku\":-10,\"kv\":15,\"kw\":15,\"kx\":30,\"ky\":15,\"kz\":30,\"kÄ\":30,\"kö\":-15,\"m\\\"\":-30,\"m'\":-30,\"mT\":-100,\"mV\":-80,\"mW\":-80,\"mY\":-100,\"mv\":-5,\"mw\":-5,\"my\":-5,\"m“\":-30,\"m’\":-30,\"n\\\"\":-30,\"n'\":-30,\"nT\":-100,\"nV\":-80,\"nW\":-80,\"nY\":-100,\"nv\":-5,\"nw\":-5,\"ny\":-5,\"n“\":-30,\"n’\":-30,\"o\\\"\":-30,\"o'\":-30,\"o,\":-50,\"o.\":-50,\"o/\":-50,\"oA\":-50,\"oT\":-100,\"oV\":-80,\"oW\":-80,\"oY\":-100,\"ov\":-15,\"ow\":-15,\"ox\":-15,\"oy\":-15,\"oz\":-15,\"oÄ\":-50,\"o“\":-30,\"o’\":-30,\"p\\\"\":-30,\"p'\":-30,\"p,\":-50,\"p.\":-50,\"p/\":-50,\"pA\":-50,\"pT\":-100,\"pV\":-80,\"pW\":-80,\"pY\":-100,\"pv\":-15,\"pw\":-15,\"px\":-15,\"py\":-15,\"pz\":-15,\"pÄ\":-50,\"p“\":-30,\"p’\":-30,\"q\\\"\":-30,\"q'\":-30,\"qJ\":60,\"qT\":-80,\"qV\":-50,\"qW\":-50,\"qY\":-80,\"qj\":60,\"q“\":-30,\"q’\":-30,\"r,\":-60,\"r.\":-60,\"r/\":-60,\"rA\":-60,\"rC\":15,\"rG\":15,\"rO\":15,\"rQ\":15,\"rT\":-30,\"rV\":-30,\"rW\":-30,\"rX\":-80,\"rY\":-30,\"rZ\":-80,\"rc\":-15,\"re\":-15,\"rg\":-15,\"ro\":-15,\"rq\":-15,\"rv\":30,\"rw\":30,\"rx\":30,\"ry\":30,\"rz\":30,\"rÄ\":-60,\"rÖ\":15,\"rö\":-15,\"s\\\"\":-30,\"s'\":-30,\"sT\":-100,\"sV\":-80,\"sW\":-80,\"sY\":-100,\"sv\":-5,\"sw\":-5,\"sy\":-5,\"s“\":-30,\"s’\":-30,\"u\\\"\":-30,\"u'\":-30,\"uT\":-80,\"uV\":-50,\"uW\":-50,\"uY\":-80,\"u“\":-30,\"u’\":-30,\"v,\":-60,\"v.\":-60,\"v/\":-60,\"vA\":-60,\"vC\":15,\"vG\":15,\"vO\":15,\"vQ\":15,\"vT\":-30,\"vV\":-30,\"vW\":-30,\"vX\":-80,\"vY\":-30,\"vZ\":-80,\"vc\":-15,\"ve\":-15,\"vg\":-15,\"vo\":-15,\"vq\":-15,\"vv\":30,\"vw\":30,\"vx\":30,\"vy\":30,\"vz\":30,\"vÄ\":-60,\"vÖ\":15,\"vö\":-15,\"w,\":-60,\"w.\":-60,\"w/\":-60,\"wA\":-60,\"wC\":15,\"wG\":15,\"wO\":15,\"wQ\":15,\"wT\":-30,\"wV\":-30,\"wW\":-30,\"wX\":-80,\"wY\":-30,\"wZ\":-80,\"wc\":-15,\"we\":-15,\"wg\":-15,\"wo\":-15,\"wq\":-15,\"wv\":30,\"ww\":30,\"wx\":30,\"wy\":30,\"wz\":30,\"wÄ\":-60,\"wÖ\":15,\"wö\":-15,\"x,\":30,\"x.\":30,\"x/\":30,\"xA\":30,\"xT\":-15,\"xV\":-15,\"xW\":-15,\"xY\":-15,\"xc\":-15,\"xe\":-15,\"xg\":-15,\"xo\":-15,\"xq\":-15,\"xu\":-10,\"xv\":15,\"xw\":15,\"xx\":30,\"xy\":15,\"xz\":30,\"xÄ\":30,\"xö\":-15,\"y,\":-60,\"y.\":-60,\"y/\":-60,\"yA\":-60,\"yC\":15,\"yG\":15,\"yO\":15,\"yQ\":15,\"yT\":-30,\"yV\":-30,\"yW\":-30,\"yX\":-80,\"yY\":-30,\"yZ\":-80,\"yc\":-15,\"ye\":-15,\"yg\":-15,\"yo\":-15,\"yq\":-15,\"yv\":30,\"yw\":30,\"yx\":30,\"yy\":30,\"yz\":30,\"yÄ\":-60,\"yÖ\":15,\"yö\":-15,\"z,\":30,\"z.\":30,\"z/\":30,\"zA\":30,\"zT\":-15,\"zV\":-15,\"zW\":-15,\"zY\":-15,\"zc\":-15,\"ze\":-15,\"zg\":-15,\"zo\":-15,\"zq\":-15,\"zu\":-10,\"zv\":15,\"zw\":15,\"zx\":30,\"zy\":15,\"zz\":30,\"zÄ\":30,\"zö\":-15,\"Ä\\\"\":-90,\"Ä'\":-90,\"Ä,\":30,\"Ä.\":30,\"Ä/\":30,\"ÄA\":30,\"ÄC\":-30,\"ÄG\":-30,\"ÄO\":-30,\"ÄQ\":-30,\"ÄT\":-70,\"ÄV\":-100,\"ÄW\":-100,\"ÄY\":-70,\"Äu\":-20,\"Äv\":-50,\"Äw\":-50,\"Äx\":50,\"Äy\":-50,\"Äz\":50,\"ÄÄ\":30,\"ÄÖ\":-30,\"Ä“\":-90,\"Ä’\":-90,\"Ö,\":-30,\"Ö.\":-30,\"Ö/\":-30,\"ÖA\":-30,\"ÖT\":-30,\"ÖV\":-30,\"ÖW\":-30,\"ÖX\":-30,\"ÖY\":-30,\"ÖZ\":-30,\"Öv\":15,\"Öw\":15,\"Öy\":15,\"ÖÄ\":-30,\"ä\\\"\":-30,\"ä'\":-30,\"äT\":-100,\"äV\":-80,\"äW\":-80,\"äY\":-100,\"äv\":-5,\"äw\":-5,\"äy\":-5,\"ä“\":-30,\"ä’\":-30,\"ö\\\"\":-30,\"ö'\":-30,\"ö,\":-50,\"ö.\":-50,\"ö/\":-50,\"öA\":-50,\"öT\":-100,\"öV\":-80,\"öW\":-80,\"öY\":-100,\"öv\":-15,\"öw\":-15,\"öx\":-15,\"öy\":-15,\"öz\":-15,\"öÄ\":-50,\"ö“\":-30,\"ö’\":-30,\"ß,\":-15,\"ß.\":-15,\"ß/\":-15,\"ßA\":-15,\"ßT\":-30,\"ßV\":-15,\"ßW\":-15,\"ßX\":-15,\"ßY\":-30,\"ßZ\":-15,\"ßÄ\":-15,\"“,\":-150,\"“.\":-150,\"“/\":-150,\"“A\":-150,\"“C\":-30,\"“G\":-30,\"“O\":-30,\"“Q\":-30,\"“a\":-100,\"“c\":-50,\"“e\":-50,\"“g\":-50,\"“m\":-50,\"“n\":-50,\"“o\":-50,\"“p\":-50,\"“q\":-50,\"“r\":-50,\"“s\":-100,\"“u\":-50,\"“Ä\":-150,\"“Ö\":-30,\"“ö\":-50,\"’,\":-150,\"’.\":-150,\"’/\":-150,\"’A\":-150,\"’C\":-30,\"’G\":-30,\"’O\":-30,\"’Q\":-30,\"’a\":-100,\"’c\":-50,\"’e\":-50,\"’g\":-50,\"’m\":-50,\"’n\":-50,\"’o\":-50,\"’p\":-50,\"’q\":-50,\"’r\":-50,\"’s\":-100,\"’u\":-50,\"’Ä\":-150,\"’Ö\":-30,\"’ö\":-50}},\"500\":{\"one\":{\"0\":600,\"1\":600,\"2\":600,\"3\":600,\"4\":600,\"5\":600,\"6\":600,\"7\":600,\"8\":600,\"9\":600,\" \":300,\"!\":318,\"\\\"\":486,\"#\":630,\"$\":597,\"%\":819,\"&\":706,\"'\":294,\"(\":323,\")\":323,\"*\":592,\"+\":639,\",\":314,\"-\":215,\".\":309,\"/\":553,\":\":309,\";\":355,\"<\":640,\"=\":620,\">\":640,\"?\":585,\"@\":770,\"A\":690,\"B\":601,\"C\":691,\"D\":701,\"E\":571,\"F\":521,\"G\":791,\"H\":744,\"I\":275,\"J\":276,\"K\":619,\"L\":481,\"M\":843,\"N\":783,\"O\":803,\"P\":578,\"Q\":820,\"R\":595,\"S\":579,\"T\":504,\"U\":656,\"V\":690,\"W\":1020,\"X\":608,\"Y\":601,\"Z\":575,\"[\":325,\"\\\\\":528,\"]\":325,\"^\":510,\"_\":513,\"`\":375,\"a\":504,\"b\":589,\"c\":484,\"d\":589,\"e\":539,\"f\":309,\"g\":586,\"h\":543,\"i\":267,\"j\":259,\"k\":495,\"l\":246,\"m\":796,\"n\":545,\"o\":564,\"p\":589,\"q\":589,\"r\":371,\"s\":424,\"t\":271,\"u\":545,\"v\":475,\"w\":713,\"x\":465,\"y\":473,\"z\":485,\"{\":346,\"|\":306,\"}\":346,\"~\":575,\" \":300,\"Ä\":690,\"Ö\":803,\"Ü\":656,\"ä\":509,\"ö\":564,\"ü\":545,\"ß\":580,\"é\":539,\"è\":539,\"á\":509,\"à\":509,\"ó\":564,\"í\":267,\"ç\":484,\"ñ\":545,\"„\":510,\"“\":510,\"”\":510,\"‚\":298,\"‘\":298,\"’\":298,\"–\":758,\"—\":910,\"…\":910,\"·\":309,\"•\":300,\"×\":596,\"→\":1004.5,\"←\":1004.5,\"↑\":713,\"↓\":713,\"✓\":884.3,\"★\":1044.9,\"♥\":593.8,\"°\":286,\"€\":610,\"«\":523,\"»\":523,\"−\":591,\"±\":623,\"≥\":750,\"≤\":750,\"⁄\":715,\"½\":849,\"¼\":782,\"¾\":844,\"‰\":1316,\"‑\":420},\"pairs\":{\"\\\",\":-150,\"\\\".\":-150,\"\\\"/\":-150,\"\\\"A\":-150,\"\\\"C\":-30,\"\\\"G\":-30,\"\\\"O\":-30,\"\\\"Q\":-30,\"\\\"a\":-100,\"\\\"c\":-50,\"\\\"e\":-50,\"\\\"g\":-50,\"\\\"m\":-50,\"\\\"n\":-50,\"\\\"o\":-50,\"\\\"p\":-50,\"\\\"q\":-50,\"\\\"r\":-50,\"\\\"s\":-100,\"\\\"u\":-50,\"\\\"Ä\":-150,\"\\\"Ö\":-30,\"\\\"ö\":-50,\"',\":-150,\"'.\":-150,\"'/\":-150,\"'A\":-150,\"'C\":-30,\"'G\":-30,\"'O\":-30,\"'Q\":-30,\"'a\":-100,\"'c\":-50,\"'e\":-50,\"'g\":-50,\"'m\":-50,\"'n\":-50,\"'o\":-50,\"'p\":-50,\"'q\":-50,\"'r\":-50,\"'s\":-100,\"'u\":-50,\"'Ä\":-150,\"'Ö\":-30,\"'ö\":-50,\"/,\":-100,\"/.\":-100,\"//\":-100,\"/A\":-100,\"/C\":-15,\"/G\":-15,\"/O\":-15,\"/Q\":-15,\"/T\":40,\"/V\":30,\"/W\":30,\"/Y\":40,\"/a\":-100,\"/c\":-80,\"/e\":-80,\"/g\":-80,\"/m\":-70,\"/n\":-70,\"/o\":-80,\"/p\":-70,\"/q\":-80,\"/r\":-70,\"/s\":-100,\"/u\":-70,\"/x\":-50,\"/z\":-50,\"/Ä\":-100,\"/Ö\":-15,\"/ö\":-80,\"A\\\"\":-90,\"A'\":-90,\"A,\":30,\"A.\":30,\"A/\":30,\"AA\":30,\"AC\":-30,\"AG\":-30,\"AO\":-30,\"AQ\":-30,\"AT\":-70,\"AV\":-100,\"AW\":-100,\"AY\":-70,\"Au\":-20,\"Av\":-50,\"Aw\":-50,\"Ax\":50,\"Ay\":-50,\"Az\":50,\"AÄ\":30,\"AÖ\":-30,\"A“\":-90,\"A’\":-90,\"B,\":-15,\"B.\":-15,\"B/\":-15,\"BA\":-15,\"BT\":-30,\"BV\":-15,\"BW\":-15,\"BX\":-15,\"BY\":-30,\"BZ\":-15,\"BÄ\":-15,\"C,\":-15,\"C.\":-15,\"C/\":-15,\"CA\":-15,\"CT\":-30,\"CV\":-15,\"CW\":-15,\"CX\":-15,\"CY\":-30,\"CZ\":-15,\"CÄ\":-15,\"D,\":-30,\"D.\":-30,\"D/\":-30,\"DA\":-30,\"DT\":-30,\"DV\":-30,\"DW\":-30,\"DX\":-30,\"DY\":-30,\"DZ\":-30,\"Dv\":15,\"Dw\":15,\"Dy\":15,\"DÄ\":-30,\"F,\":-70,\"F.\":-70,\"F/\":-70,\"FA\":-70,\"FT\":-30,\"FX\":-30,\"FY\":-30,\"FZ\":-30,\"Fa\":-30,\"Fc\":-30,\"Fe\":-30,\"Fg\":-30,\"Fm\":-20,\"Fn\":-20,\"Fo\":-30,\"Fp\":-20,\"Fq\":-30,\"Fr\":-20,\"Fs\":-30,\"Fu\":-20,\"FÄ\":-70,\"Fö\":-30,\"G,\":-30,\"G.\":-30,\"G/\":-30,\"GA\":-30,\"GT\":-30,\"GV\":-30,\"GW\":-30,\"GX\":-30,\"GY\":-30,\"GZ\":-30,\"Gv\":15,\"Gw\":15,\"Gy\":15,\"GÄ\":-30,\"JJ\":60,\"Jj\":60,\"KC\":-50,\"KG\":-50,\"KO\":-50,\"KQ\":-50,\"KT\":30,\"KV\":30,\"KW\":30,\"KY\":30,\"Kc\":-30,\"Ke\":-30,\"Kg\":-30,\"Ko\":-30,\"Kq\":-30,\"Ku\":-30,\"Kv\":-50,\"Kw\":-50,\"Kx\":15,\"Ky\":-50,\"Kz\":15,\"KÖ\":-50,\"Kö\":-30,\"L\\\"\":-90,\"L'\":-90,\"L,\":30,\"L.\":30,\"L/\":30,\"LA\":30,\"LC\":-30,\"LG\":-30,\"LO\":-30,\"LQ\":-30,\"LT\":-70,\"LV\":-100,\"LW\":-100,\"LY\":-70,\"Lu\":-20,\"Lv\":-50,\"Lw\":-50,\"Lx\":50,\"Ly\":-50,\"Lz\":50,\"LÄ\":30,\"LÖ\":-30,\"L“\":-90,\"L’\":-90,\"O,\":-30,\"O.\":-30,\"O/\":-30,\"OA\":-30,\"OT\":-30,\"OV\":-30,\"OW\":-30,\"OX\":-30,\"OY\":-30,\"OZ\":-30,\"Ov\":15,\"Ow\":15,\"Oy\":15,\"OÄ\":-30,\"P,\":-70,\"P.\":-70,\"P/\":-70,\"PA\":-70,\"PT\":-30,\"PX\":-30,\"PY\":-30,\"PZ\":-30,\"Pa\":-30,\"Pc\":-30,\"Pe\":-30,\"Pg\":-30,\"Pm\":-20,\"Pn\":-20,\"Po\":-30,\"Pp\":-20,\"Pq\":-30,\"Pr\":-20,\"Ps\":-30,\"Pu\":-20,\"PÄ\":-70,\"Pö\":-30,\"T,\":-100,\"T.\":-100,\"T/\":-100,\"TA\":-100,\"TC\":-50,\"TG\":-50,\"TO\":-50,\"TQ\":-50,\"TT\":30,\"TV\":30,\"TW\":30,\"TX\":30,\"TY\":30,\"TZ\":30,\"Ta\":-100,\"Tc\":-100,\"Te\":-100,\"Tg\":-100,\"Tm\":-80,\"Tn\":-80,\"To\":-100,\"Tp\":-80,\"Tq\":-100,\"Tr\":-80,\"Ts\":-100,\"Tu\":-80,\"Tv\":-30,\"Tw\":-30,\"Tx\":-30,\"Ty\":-30,\"Tz\":-30,\"TÄ\":-100,\"TÖ\":-50,\"Tö\":-100,\"V,\":-100,\"V.\":-100,\"V/\":-100,\"VA\":-100,\"VC\":-15,\"VG\":-15,\"VO\":-15,\"VQ\":-15,\"VT\":40,\"VV\":30,\"VW\":30,\"VY\":40,\"Va\":-100,\"Vc\":-80,\"Ve\":-80,\"Vg\":-80,\"Vm\":-70,\"Vn\":-70,\"Vo\":-80,\"Vp\":-70,\"Vq\":-80,\"Vr\":-70,\"Vs\":-100,\"Vu\":-70,\"Vx\":-50,\"Vz\":-50,\"VÄ\":-100,\"VÖ\":-15,\"Vö\":-80,\"W,\":-100,\"W.\":-100,\"W/\":-100,\"WA\":-100,\"WC\":-15,\"WG\":-15,\"WO\":-15,\"WQ\":-15,\"WT\":40,\"WV\":30,\"WW\":30,\"WY\":40,\"Wa\":-100,\"Wc\":-80,\"We\":-80,\"Wg\":-80,\"Wm\":-70,\"Wn\":-70,\"Wo\":-80,\"Wp\":-70,\"Wq\":-80,\"Wr\":-70,\"Ws\":-100,\"Wu\":-70,\"Wx\":-50,\"Wz\":-50,\"WÄ\":-100,\"WÖ\":-15,\"Wö\":-80,\"XC\":-50,\"XG\":-50,\"XO\":-50,\"XQ\":-50,\"XT\":30,\"XV\":30,\"XW\":30,\"XY\":30,\"Xc\":-30,\"Xe\":-30,\"Xg\":-30,\"Xo\":-30,\"Xq\":-30,\"Xu\":-30,\"Xv\":-50,\"Xw\":-50,\"Xx\":15,\"Xy\":-50,\"Xz\":15,\"XÖ\":-50,\"Xö\":-30,\"Y,\":-100,\"Y.\":-100,\"Y/\":-100,\"YA\":-100,\"YC\":-50,\"YG\":-50,\"YO\":-50,\"YQ\":-50,\"YT\":30,\"YV\":30,\"YW\":30,\"YX\":30,\"YY\":30,\"YZ\":30,\"Ya\":-100,\"Yc\":-100,\"Ye\":-100,\"Yg\":-100,\"Ym\":-80,\"Yn\":-80,\"Yo\":-100,\"Yp\":-80,\"Yq\":-100,\"Yr\":-80,\"Ys\":-100,\"Yu\":-80,\"Yv\":-30,\"Yw\":-30,\"Yx\":-30,\"Yy\":-30,\"Yz\":-30,\"YÄ\":-100,\"YÖ\":-50,\"Yö\":-100,\"ZC\":-50,\"ZG\":-50,\"ZO\":-50,\"ZQ\":-50,\"ZT\":30,\"ZV\":30,\"ZW\":30,\"ZY\":30,\"Zc\":-30,\"Ze\":-30,\"Zg\":-30,\"Zo\":-30,\"Zq\":-30,\"Zu\":-30,\"Zv\":-50,\"Zw\":-50,\"Zx\":15,\"Zy\":-50,\"Zz\":15,\"ZÖ\":-50,\"Zö\":-30,\"a\\\"\":-30,\"a'\":-30,\"aT\":-100,\"aV\":-80,\"aW\":-80,\"aY\":-100,\"av\":-5,\"aw\":-5,\"ay\":-5,\"a“\":-30,\"a’\":-30,\"b\\\"\":-30,\"b'\":-30,\"b,\":-50,\"b.\":-50,\"b/\":-50,\"bA\":-50,\"bT\":-100,\"bV\":-80,\"bW\":-80,\"bY\":-100,\"bv\":-15,\"bw\":-15,\"bx\":-15,\"by\":-15,\"bz\":-15,\"bÄ\":-50,\"b“\":-30,\"b’\":-30,\"c\\\"\":-30,\"c'\":-30,\"cT\":-80,\"cV\":-50,\"cW\":-50,\"cY\":-80,\"c“\":-30,\"c’\":-30,\"e\\\"\":-30,\"e'\":-30,\"e,\":-50,\"e.\":-50,\"e/\":-50,\"eA\":-50,\"eT\":-100,\"eV\":-80,\"eW\":-80,\"eY\":-100,\"ev\":-15,\"ew\":-15,\"ex\":-15,\"ey\":-15,\"ez\":-15,\"eÄ\":-50,\"e“\":-30,\"e’\":-30,\"g\\\"\":-30,\"g'\":-30,\"gJ\":60,\"gT\":-80,\"gV\":-50,\"gW\":-50,\"gY\":-80,\"gj\":60,\"g“\":-30,\"g’\":-30,\"h\\\"\":-30,\"h'\":-30,\"hT\":-100,\"hV\":-80,\"hW\":-80,\"hY\":-100,\"hv\":-5,\"hw\":-5,\"hy\":-5,\"h“\":-30,\"h’\":-30,\"jJ\":60,\"jj\":60,\"k,\":30,\"k.\":30,\"k/\":30,\"kA\":30,\"kT\":-15,\"kV\":-15,\"kW\":-15,\"kY\":-15,\"kc\":-15,\"ke\":-15,\"kg\":-15,\"ko\":-15,\"kq\":-15,\"ku\":-10,\"kv\":15,\"kw\":15,\"kx\":30,\"ky\":15,\"kz\":30,\"kÄ\":30,\"kö\":-15,\"m\\\"\":-30,\"m'\":-30,\"mT\":-100,\"mV\":-80,\"mW\":-80,\"mY\":-100,\"mv\":-5,\"mw\":-5,\"my\":-5,\"m“\":-30,\"m’\":-30,\"n\\\"\":-30,\"n'\":-30,\"nT\":-100,\"nV\":-80,\"nW\":-80,\"nY\":-100,\"nv\":-5,\"nw\":-5,\"ny\":-5,\"n“\":-30,\"n’\":-30,\"o\\\"\":-30,\"o'\":-30,\"o,\":-50,\"o.\":-50,\"o/\":-50,\"oA\":-50,\"oT\":-100,\"oV\":-80,\"oW\":-80,\"oY\":-100,\"ov\":-15,\"ow\":-15,\"ox\":-15,\"oy\":-15,\"oz\":-15,\"oÄ\":-50,\"o“\":-30,\"o’\":-30,\"p\\\"\":-30,\"p'\":-30,\"p,\":-50,\"p.\":-50,\"p/\":-50,\"pA\":-50,\"pT\":-100,\"pV\":-80,\"pW\":-80,\"pY\":-100,\"pv\":-15,\"pw\":-15,\"px\":-15,\"py\":-15,\"pz\":-15,\"pÄ\":-50,\"p“\":-30,\"p’\":-30,\"q\\\"\":-30,\"q'\":-30,\"qJ\":60,\"qT\":-80,\"qV\":-50,\"qW\":-50,\"qY\":-80,\"qj\":60,\"q“\":-30,\"q’\":-30,\"r,\":-60,\"r.\":-60,\"r/\":-60,\"rA\":-60,\"rC\":15,\"rG\":15,\"rO\":15,\"rQ\":15,\"rT\":-30,\"rV\":-30,\"rW\":-30,\"rX\":-80,\"rY\":-30,\"rZ\":-80,\"rc\":-15,\"re\":-15,\"rg\":-15,\"ro\":-15,\"rq\":-15,\"rv\":30,\"rw\":30,\"rx\":30,\"ry\":30,\"rz\":30,\"rÄ\":-60,\"rÖ\":15,\"rö\":-15,\"s\\\"\":-30,\"s'\":-30,\"sT\":-100,\"sV\":-80,\"sW\":-80,\"sY\":-100,\"sv\":-5,\"sw\":-5,\"sy\":-5,\"s“\":-30,\"s’\":-30,\"u\\\"\":-30,\"u'\":-30,\"uT\":-80,\"uV\":-50,\"uW\":-50,\"uY\":-80,\"u“\":-30,\"u’\":-30,\"v,\":-60,\"v.\":-60,\"v/\":-60,\"vA\":-60,\"vC\":15,\"vG\":15,\"vO\":15,\"vQ\":15,\"vT\":-30,\"vV\":-30,\"vW\":-30,\"vX\":-80,\"vY\":-30,\"vZ\":-80,\"vc\":-15,\"ve\":-15,\"vg\":-15,\"vo\":-15,\"vq\":-15,\"vv\":30,\"vw\":30,\"vx\":30,\"vy\":30,\"vz\":30,\"vÄ\":-60,\"vÖ\":15,\"vö\":-15,\"w,\":-60,\"w.\":-60,\"w/\":-60,\"wA\":-60,\"wC\":15,\"wG\":15,\"wO\":15,\"wQ\":15,\"wT\":-30,\"wV\":-30,\"wW\":-30,\"wX\":-80,\"wY\":-30,\"wZ\":-80,\"wc\":-15,\"we\":-15,\"wg\":-15,\"wo\":-15,\"wq\":-15,\"wv\":30,\"ww\":30,\"wx\":30,\"wy\":30,\"wz\":30,\"wÄ\":-60,\"wÖ\":15,\"wö\":-15,\"x,\":30,\"x.\":30,\"x/\":30,\"xA\":30,\"xT\":-15,\"xV\":-15,\"xW\":-15,\"xY\":-15,\"xc\":-15,\"xe\":-15,\"xg\":-15,\"xo\":-15,\"xq\":-15,\"xu\":-10,\"xv\":15,\"xw\":15,\"xx\":30,\"xy\":15,\"xz\":30,\"xÄ\":30,\"xö\":-15,\"y,\":-60,\"y.\":-60,\"y/\":-60,\"yA\":-60,\"yC\":15,\"yG\":15,\"yO\":15,\"yQ\":15,\"yT\":-30,\"yV\":-30,\"yW\":-30,\"yX\":-80,\"yY\":-30,\"yZ\":-80,\"yc\":-15,\"ye\":-15,\"yg\":-15,\"yo\":-15,\"yq\":-15,\"yv\":30,\"yw\":30,\"yx\":30,\"yy\":30,\"yz\":30,\"yÄ\":-60,\"yÖ\":15,\"yö\":-15,\"z,\":30,\"z.\":30,\"z/\":30,\"zA\":30,\"zT\":-15,\"zV\":-15,\"zW\":-15,\"zY\":-15,\"zc\":-15,\"ze\":-15,\"zg\":-15,\"zo\":-15,\"zq\":-15,\"zu\":-10,\"zv\":15,\"zw\":15,\"zx\":30,\"zy\":15,\"zz\":30,\"zÄ\":30,\"zö\":-15,\"Ä\\\"\":-90,\"Ä'\":-90,\"Ä,\":30,\"Ä.\":30,\"Ä/\":30,\"ÄA\":30,\"ÄC\":-30,\"ÄG\":-30,\"ÄO\":-30,\"ÄQ\":-30,\"ÄT\":-70,\"ÄV\":-100,\"ÄW\":-100,\"ÄY\":-70,\"Äu\":-20,\"Äv\":-50,\"Äw\":-50,\"Äx\":50,\"Äy\":-50,\"Äz\":50,\"ÄÄ\":30,\"ÄÖ\":-30,\"Ä“\":-90,\"Ä’\":-90,\"Ö,\":-30,\"Ö.\":-30,\"Ö/\":-30,\"ÖA\":-30,\"ÖT\":-30,\"ÖV\":-30,\"ÖW\":-30,\"ÖX\":-30,\"ÖY\":-30,\"ÖZ\":-30,\"Öv\":15,\"Öw\":15,\"Öy\":15,\"ÖÄ\":-30,\"ä\\\"\":-30,\"ä'\":-30,\"äT\":-100,\"äV\":-80,\"äW\":-80,\"äY\":-100,\"äv\":-5,\"äw\":-5,\"äy\":-5,\"ä“\":-30,\"ä’\":-30,\"ö\\\"\":-30,\"ö'\":-30,\"ö,\":-50,\"ö.\":-50,\"ö/\":-50,\"öA\":-50,\"öT\":-100,\"öV\":-80,\"öW\":-80,\"öY\":-100,\"öv\":-15,\"öw\":-15,\"öx\":-15,\"öy\":-15,\"öz\":-15,\"öÄ\":-50,\"ö“\":-30,\"ö’\":-30,\"ß,\":-15,\"ß.\":-15,\"ß/\":-15,\"ßA\":-15,\"ßT\":-30,\"ßV\":-15,\"ßW\":-15,\"ßX\":-15,\"ßY\":-30,\"ßZ\":-15,\"ßÄ\":-15,\"“,\":-150,\"“.\":-150,\"“/\":-150,\"“A\":-150,\"“C\":-30,\"“G\":-30,\"“O\":-30,\"“Q\":-30,\"“a\":-100,\"“c\":-50,\"“e\":-50,\"“g\":-50,\"“m\":-50,\"“n\":-50,\"“o\":-50,\"“p\":-50,\"“q\":-50,\"“r\":-50,\"“s\":-100,\"“u\":-50,\"“Ä\":-150,\"“Ö\":-30,\"“ö\":-50,\"’,\":-150,\"’.\":-150,\"’/\":-150,\"’A\":-150,\"’C\":-30,\"’G\":-30,\"’O\":-30,\"’Q\":-30,\"’a\":-100,\"’c\":-50,\"’e\":-50,\"’g\":-50,\"’m\":-50,\"’n\":-50,\"’o\":-50,\"’p\":-50,\"’q\":-50,\"’r\":-50,\"’s\":-100,\"’u\":-50,\"’Ä\":-150,\"’Ö\":-30,\"’ö\":-50}},\"600\":{\"one\":{\"0\":614,\"1\":614,\"2\":614,\"3\":614,\"4\":614,\"5\":614,\"6\":614,\"7\":614,\"8\":614,\"9\":614,\" \":300,\"!\":330,\"\\\"\":501,\"#\":648,\"$\":609,\"%\":867,\"&\":728,\"'\":300,\"(\":331,\")\":331,\"*\":592,\"+\":656,\",\":319,\"-\":219,\".\":315,\"/\":579,\":\":315,\";\":373,\"<\":640,\"=\":623,\">\":640,\"?\":605,\"@\":770,\"A\":711,\"B\":631,\"C\":696,\"D\":716,\"E\":586,\"F\":536,\"G\":802,\"H\":764,\"I\":296,\"J\":302,\"K\":658,\"L\":504,\"M\":866,\"N\":788,\"O\":811,\"P\":599,\"Q\":841,\"R\":620,\"S\":601,\"T\":531,\"U\":677,\"V\":711,\"W\":1041,\"X\":645,\"Y\":629,\"Z\":596,\"[\":343,\"\\\\\":536,\"]\":343,\"^\":510,\"_\":521,\"`\":375,\"a\":521,\"b\":602,\"c\":489,\"d\":602,\"e\":555,\"f\":326,\"g\":598,\"h\":555,\"i\":271,\"j\":265,\"k\":534,\"l\":258,\"m\":808,\"n\":559,\"o\":576,\"p\":602,\"q\":602,\"r\":390,\"s\":439,\"t\":294,\"u\":559,\"v\":500,\"w\":736,\"x\":497,\"y\":496,\"z\":503,\"{\":371,\"|\":328,\"}\":371,\"~\":575,\" \":300,\"Ä\":711,\"Ö\":811,\"Ü\":677,\"ä\":526,\"ö\":576,\"ü\":559,\"ß\":591,\"é\":555,\"è\":555,\"á\":526,\"à\":526,\"ó\":576,\"í\":271,\"ç\":489,\"ñ\":559,\"„\":535,\"“\":535,\"”\":535,\"‚\":314,\"‘\":314,\"’\":314,\"–\":770,\"—\":924,\"…\":917,\"·\":315,\"•\":300,\"×\":596,\"→\":1008,\"←\":1008,\"↑\":716.5,\"↓\":716.5,\"✓\":884.3,\"★\":1044.9,\"♥\":593.8,\"°\":291,\"€\":631,\"«\":531,\"»\":531,\"−\":592,\"±\":628,\"≥\":750,\"≤\":750,\"⁄\":722,\"½\":870,\"¼\":801,\"¾\":861,\"‰\":1314,\"‑\":420},\"pairs\":{\"\\\",\":-150,\"\\\".\":-150,\"\\\"/\":-150,\"\\\"A\":-150,\"\\\"C\":-30,\"\\\"G\":-30,\"\\\"O\":-30,\"\\\"Q\":-30,\"\\\"a\":-100,\"\\\"c\":-50,\"\\\"e\":-50,\"\\\"g\":-50,\"\\\"m\":-50,\"\\\"n\":-50,\"\\\"o\":-50,\"\\\"p\":-50,\"\\\"q\":-50,\"\\\"r\":-50,\"\\\"s\":-100,\"\\\"u\":-50,\"\\\"Ä\":-150,\"\\\"Ö\":-30,\"\\\"ö\":-50,\"',\":-150,\"'.\":-150,\"'/\":-150,\"'A\":-150,\"'C\":-30,\"'G\":-30,\"'O\":-30,\"'Q\":-30,\"'a\":-100,\"'c\":-50,\"'e\":-50,\"'g\":-50,\"'m\":-50,\"'n\":-50,\"'o\":-50,\"'p\":-50,\"'q\":-50,\"'r\":-50,\"'s\":-100,\"'u\":-50,\"'Ä\":-150,\"'Ö\":-30,\"'ö\":-50,\"/,\":-100,\"/.\":-100,\"//\":-100,\"/A\":-100,\"/C\":-15,\"/G\":-15,\"/O\":-15,\"/Q\":-15,\"/T\":40,\"/V\":30,\"/W\":30,\"/Y\":40,\"/a\":-100,\"/c\":-80,\"/e\":-80,\"/g\":-80,\"/m\":-70,\"/n\":-70,\"/o\":-80,\"/p\":-70,\"/q\":-80,\"/r\":-70,\"/s\":-100,\"/u\":-70,\"/x\":-50,\"/z\":-50,\"/Ä\":-100,\"/Ö\":-15,\"/ö\":-80,\"A\\\"\":-90,\"A'\":-90,\"A,\":30,\"A.\":30,\"A/\":30,\"AA\":30,\"AC\":-30,\"AG\":-30,\"AO\":-30,\"AQ\":-30,\"AT\":-70,\"AV\":-100,\"AW\":-100,\"AY\":-70,\"Au\":-20,\"Av\":-50,\"Aw\":-50,\"Ax\":50,\"Ay\":-50,\"Az\":50,\"AÄ\":30,\"AÖ\":-30,\"A“\":-90,\"A’\":-90,\"B,\":-15,\"B.\":-15,\"B/\":-15,\"BA\":-15,\"BT\":-30,\"BV\":-15,\"BW\":-15,\"BX\":-15,\"BY\":-30,\"BZ\":-15,\"BÄ\":-15,\"C,\":-15,\"C.\":-15,\"C/\":-15,\"CA\":-15,\"CT\":-30,\"CV\":-15,\"CW\":-15,\"CX\":-15,\"CY\":-30,\"CZ\":-15,\"CÄ\":-15,\"D,\":-30,\"D.\":-30,\"D/\":-30,\"DA\":-30,\"DT\":-30,\"DV\":-30,\"DW\":-30,\"DX\":-30,\"DY\":-30,\"DZ\":-30,\"Dv\":15,\"Dw\":15,\"Dy\":15,\"DÄ\":-30,\"F,\":-70,\"F.\":-70,\"F/\":-70,\"FA\":-70,\"FT\":-30,\"FX\":-30,\"FY\":-30,\"FZ\":-30,\"Fa\":-30,\"Fc\":-30,\"Fe\":-30,\"Fg\":-30,\"Fm\":-20,\"Fn\":-20,\"Fo\":-30,\"Fp\":-20,\"Fq\":-30,\"Fr\":-20,\"Fs\":-30,\"Fu\":-20,\"FÄ\":-70,\"Fö\":-30,\"G,\":-30,\"G.\":-30,\"G/\":-30,\"GA\":-30,\"GT\":-30,\"GV\":-30,\"GW\":-30,\"GX\":-30,\"GY\":-30,\"GZ\":-30,\"Gv\":15,\"Gw\":15,\"Gy\":15,\"GÄ\":-30,\"JJ\":60,\"Jj\":60,\"KC\":-50,\"KG\":-50,\"KO\":-50,\"KQ\":-50,\"KT\":30,\"KV\":30,\"KW\":30,\"KY\":30,\"Kc\":-30,\"Ke\":-30,\"Kg\":-30,\"Ko\":-30,\"Kq\":-30,\"Ku\":-30,\"Kv\":-50,\"Kw\":-50,\"Kx\":15,\"Ky\":-50,\"Kz\":15,\"KÖ\":-50,\"Kö\":-30,\"L\\\"\":-90,\"L'\":-90,\"L,\":30,\"L.\":30,\"L/\":30,\"LA\":30,\"LC\":-30,\"LG\":-30,\"LO\":-30,\"LQ\":-30,\"LT\":-70,\"LV\":-100,\"LW\":-100,\"LY\":-70,\"Lu\":-20,\"Lv\":-50,\"Lw\":-50,\"Lx\":50,\"Ly\":-50,\"Lz\":50,\"LÄ\":30,\"LÖ\":-30,\"L“\":-90,\"L’\":-90,\"O,\":-30,\"O.\":-30,\"O/\":-30,\"OA\":-30,\"OT\":-30,\"OV\":-30,\"OW\":-30,\"OX\":-30,\"OY\":-30,\"OZ\":-30,\"Ov\":15,\"Ow\":15,\"Oy\":15,\"OÄ\":-30,\"P,\":-70,\"P.\":-70,\"P/\":-70,\"PA\":-70,\"PT\":-30,\"PX\":-30,\"PY\":-30,\"PZ\":-30,\"Pa\":-30,\"Pc\":-30,\"Pe\":-30,\"Pg\":-30,\"Pm\":-20,\"Pn\":-20,\"Po\":-30,\"Pp\":-20,\"Pq\":-30,\"Pr\":-20,\"Ps\":-30,\"Pu\":-20,\"PÄ\":-70,\"Pö\":-30,\"T,\":-100,\"T.\":-100,\"T/\":-100,\"TA\":-100,\"TC\":-50,\"TG\":-50,\"TO\":-50,\"TQ\":-50,\"TT\":30,\"TV\":30,\"TW\":30,\"TX\":30,\"TY\":30,\"TZ\":30,\"Ta\":-100,\"Tc\":-100,\"Te\":-100,\"Tg\":-100,\"Tm\":-80,\"Tn\":-80,\"To\":-100,\"Tp\":-80,\"Tq\":-100,\"Tr\":-80,\"Ts\":-100,\"Tu\":-80,\"Tv\":-30,\"Tw\":-30,\"Tx\":-30,\"Ty\":-30,\"Tz\":-30,\"TÄ\":-100,\"TÖ\":-50,\"Tö\":-100,\"V,\":-100,\"V.\":-100,\"V/\":-100,\"VA\":-100,\"VC\":-15,\"VG\":-15,\"VO\":-15,\"VQ\":-15,\"VT\":40,\"VV\":30,\"VW\":30,\"VY\":40,\"Va\":-100,\"Vc\":-80,\"Ve\":-80,\"Vg\":-80,\"Vm\":-70,\"Vn\":-70,\"Vo\":-80,\"Vp\":-70,\"Vq\":-80,\"Vr\":-70,\"Vs\":-100,\"Vu\":-70,\"Vx\":-50,\"Vz\":-50,\"VÄ\":-100,\"VÖ\":-15,\"Vö\":-80,\"W,\":-100,\"W.\":-100,\"W/\":-100,\"WA\":-100,\"WC\":-15,\"WG\":-15,\"WO\":-15,\"WQ\":-15,\"WT\":40,\"WV\":30,\"WW\":30,\"WY\":40,\"Wa\":-100,\"Wc\":-80,\"We\":-80,\"Wg\":-80,\"Wm\":-70,\"Wn\":-70,\"Wo\":-80,\"Wp\":-70,\"Wq\":-80,\"Wr\":-70,\"Ws\":-100,\"Wu\":-70,\"Wx\":-50,\"Wz\":-50,\"WÄ\":-100,\"WÖ\":-15,\"Wö\":-80,\"XC\":-50,\"XG\":-50,\"XO\":-50,\"XQ\":-50,\"XT\":30,\"XV\":30,\"XW\":30,\"XY\":30,\"Xc\":-30,\"Xe\":-30,\"Xg\":-30,\"Xo\":-30,\"Xq\":-30,\"Xu\":-30,\"Xv\":-50,\"Xw\":-50,\"Xx\":15,\"Xy\":-50,\"Xz\":15,\"XÖ\":-50,\"Xö\":-30,\"Y,\":-100,\"Y.\":-100,\"Y/\":-100,\"YA\":-100,\"YC\":-50,\"YG\":-50,\"YO\":-50,\"YQ\":-50,\"YT\":30,\"YV\":30,\"YW\":30,\"YX\":30,\"YY\":30,\"YZ\":30,\"Ya\":-100,\"Yc\":-100,\"Ye\":-100,\"Yg\":-100,\"Ym\":-80,\"Yn\":-80,\"Yo\":-100,\"Yp\":-80,\"Yq\":-100,\"Yr\":-80,\"Ys\":-100,\"Yu\":-80,\"Yv\":-30,\"Yw\":-30,\"Yx\":-30,\"Yy\":-30,\"Yz\":-30,\"YÄ\":-100,\"YÖ\":-50,\"Yö\":-100,\"ZC\":-50,\"ZG\":-50,\"ZO\":-50,\"ZQ\":-50,\"ZT\":30,\"ZV\":30,\"ZW\":30,\"ZY\":30,\"Zc\":-30,\"Ze\":-30,\"Zg\":-30,\"Zo\":-30,\"Zq\":-30,\"Zu\":-30,\"Zv\":-50,\"Zw\":-50,\"Zx\":15,\"Zy\":-50,\"Zz\":15,\"ZÖ\":-50,\"Zö\":-30,\"a\\\"\":-30,\"a'\":-30,\"aT\":-100,\"aV\":-80,\"aW\":-80,\"aY\":-100,\"av\":-5,\"aw\":-5,\"ay\":-5,\"a“\":-30,\"a’\":-30,\"b\\\"\":-30,\"b'\":-30,\"b,\":-50,\"b.\":-50,\"b/\":-50,\"bA\":-50,\"bT\":-100,\"bV\":-80,\"bW\":-80,\"bY\":-100,\"bv\":-15,\"bw\":-15,\"bx\":-15,\"by\":-15,\"bz\":-15,\"bÄ\":-50,\"b“\":-30,\"b’\":-30,\"c\\\"\":-30,\"c'\":-30,\"cT\":-80,\"cV\":-50,\"cW\":-50,\"cY\":-80,\"c“\":-30,\"c’\":-30,\"e\\\"\":-30,\"e'\":-30,\"e,\":-50,\"e.\":-50,\"e/\":-50,\"eA\":-50,\"eT\":-100,\"eV\":-80,\"eW\":-80,\"eY\":-100,\"ev\":-15,\"ew\":-15,\"ex\":-15,\"ey\":-15,\"ez\":-15,\"eÄ\":-50,\"e“\":-30,\"e’\":-30,\"g\\\"\":-30,\"g'\":-30,\"gJ\":60,\"gT\":-80,\"gV\":-50,\"gW\":-50,\"gY\":-80,\"gj\":60,\"g“\":-30,\"g’\":-30,\"h\\\"\":-30,\"h'\":-30,\"hT\":-100,\"hV\":-80,\"hW\":-80,\"hY\":-100,\"hv\":-5,\"hw\":-5,\"hy\":-5,\"h“\":-30,\"h’\":-30,\"jJ\":60,\"jj\":60,\"k,\":30,\"k.\":30,\"k/\":30,\"kA\":30,\"kT\":-15,\"kV\":-15,\"kW\":-15,\"kY\":-15,\"kc\":-15,\"ke\":-15,\"kg\":-15,\"ko\":-15,\"kq\":-15,\"ku\":-10,\"kv\":15,\"kw\":15,\"kx\":30,\"ky\":15,\"kz\":30,\"kÄ\":30,\"kö\":-15,\"m\\\"\":-30,\"m'\":-30,\"mT\":-100,\"mV\":-80,\"mW\":-80,\"mY\":-100,\"mv\":-5,\"mw\":-5,\"my\":-5,\"m“\":-30,\"m’\":-30,\"n\\\"\":-30,\"n'\":-30,\"nT\":-100,\"nV\":-80,\"nW\":-80,\"nY\":-100,\"nv\":-5,\"nw\":-5,\"ny\":-5,\"n“\":-30,\"n’\":-30,\"o\\\"\":-30,\"o'\":-30,\"o,\":-50,\"o.\":-50,\"o/\":-50,\"oA\":-50,\"oT\":-100,\"oV\":-80,\"oW\":-80,\"oY\":-100,\"ov\":-15,\"ow\":-15,\"ox\":-15,\"oy\":-15,\"oz\":-15,\"oÄ\":-50,\"o“\":-30,\"o’\":-30,\"p\\\"\":-30,\"p'\":-30,\"p,\":-50,\"p.\":-50,\"p/\":-50,\"pA\":-50,\"pT\":-100,\"pV\":-80,\"pW\":-80,\"pY\":-100,\"pv\":-15,\"pw\":-15,\"px\":-15,\"py\":-15,\"pz\":-15,\"pÄ\":-50,\"p“\":-30,\"p’\":-30,\"q\\\"\":-30,\"q'\":-30,\"qJ\":60,\"qT\":-80,\"qV\":-50,\"qW\":-50,\"qY\":-80,\"qj\":60,\"q“\":-30,\"q’\":-30,\"r,\":-60,\"r.\":-60,\"r/\":-60,\"rA\":-60,\"rC\":15,\"rG\":15,\"rO\":15,\"rQ\":15,\"rT\":-30,\"rV\":-30,\"rW\":-30,\"rX\":-80,\"rY\":-30,\"rZ\":-80,\"rc\":-15,\"re\":-15,\"rg\":-15,\"ro\":-15,\"rq\":-15,\"rv\":30,\"rw\":30,\"rx\":30,\"ry\":30,\"rz\":30,\"rÄ\":-60,\"rÖ\":15,\"rö\":-15,\"s\\\"\":-30,\"s'\":-30,\"sT\":-100,\"sV\":-80,\"sW\":-80,\"sY\":-100,\"sv\":-5,\"sw\":-5,\"sy\":-5,\"s“\":-30,\"s’\":-30,\"u\\\"\":-30,\"u'\":-30,\"uT\":-80,\"uV\":-50,\"uW\":-50,\"uY\":-80,\"u“\":-30,\"u’\":-30,\"v,\":-60,\"v.\":-60,\"v/\":-60,\"vA\":-60,\"vC\":15,\"vG\":15,\"vO\":15,\"vQ\":15,\"vT\":-30,\"vV\":-30,\"vW\":-30,\"vX\":-80,\"vY\":-30,\"vZ\":-80,\"vc\":-15,\"ve\":-15,\"vg\":-15,\"vo\":-15,\"vq\":-15,\"vv\":30,\"vw\":30,\"vx\":30,\"vy\":30,\"vz\":30,\"vÄ\":-60,\"vÖ\":15,\"vö\":-15,\"w,\":-60,\"w.\":-60,\"w/\":-60,\"wA\":-60,\"wC\":15,\"wG\":15,\"wO\":15,\"wQ\":15,\"wT\":-30,\"wV\":-30,\"wW\":-30,\"wX\":-80,\"wY\":-30,\"wZ\":-80,\"wc\":-15,\"we\":-15,\"wg\":-15,\"wo\":-15,\"wq\":-15,\"wv\":30,\"ww\":30,\"wx\":30,\"wy\":30,\"wz\":30,\"wÄ\":-60,\"wÖ\":15,\"wö\":-15,\"x,\":30,\"x.\":30,\"x/\":30,\"xA\":30,\"xT\":-15,\"xV\":-15,\"xW\":-15,\"xY\":-15,\"xc\":-15,\"xe\":-15,\"xg\":-15,\"xo\":-15,\"xq\":-15,\"xu\":-10,\"xv\":15,\"xw\":15,\"xx\":30,\"xy\":15,\"xz\":30,\"xÄ\":30,\"xö\":-15,\"y,\":-60,\"y.\":-60,\"y/\":-60,\"yA\":-60,\"yC\":15,\"yG\":15,\"yO\":15,\"yQ\":15,\"yT\":-30,\"yV\":-30,\"yW\":-30,\"yX\":-80,\"yY\":-30,\"yZ\":-80,\"yc\":-15,\"ye\":-15,\"yg\":-15,\"yo\":-15,\"yq\":-15,\"yv\":30,\"yw\":30,\"yx\":30,\"yy\":30,\"yz\":30,\"yÄ\":-60,\"yÖ\":15,\"yö\":-15,\"z,\":30,\"z.\":30,\"z/\":30,\"zA\":30,\"zT\":-15,\"zV\":-15,\"zW\":-15,\"zY\":-15,\"zc\":-15,\"ze\":-15,\"zg\":-15,\"zo\":-15,\"zq\":-15,\"zu\":-10,\"zv\":15,\"zw\":15,\"zx\":30,\"zy\":15,\"zz\":30,\"zÄ\":30,\"zö\":-15,\"Ä\\\"\":-90,\"Ä'\":-90,\"Ä,\":30,\"Ä.\":30,\"Ä/\":30,\"ÄA\":30,\"ÄC\":-30,\"ÄG\":-30,\"ÄO\":-30,\"ÄQ\":-30,\"ÄT\":-70,\"ÄV\":-100,\"ÄW\":-100,\"ÄY\":-70,\"Äu\":-20,\"Äv\":-50,\"Äw\":-50,\"Äx\":50,\"Äy\":-50,\"Äz\":50,\"ÄÄ\":30,\"ÄÖ\":-30,\"Ä“\":-90,\"Ä’\":-90,\"Ö,\":-30,\"Ö.\":-30,\"Ö/\":-30,\"ÖA\":-30,\"ÖT\":-30,\"ÖV\":-30,\"ÖW\":-30,\"ÖX\":-30,\"ÖY\":-30,\"ÖZ\":-30,\"Öv\":15,\"Öw\":15,\"Öy\":15,\"ÖÄ\":-30,\"ä\\\"\":-30,\"ä'\":-30,\"äT\":-100,\"äV\":-80,\"äW\":-80,\"äY\":-100,\"äv\":-5,\"äw\":-5,\"äy\":-5,\"ä“\":-30,\"ä’\":-30,\"ö\\\"\":-30,\"ö'\":-30,\"ö,\":-50,\"ö.\":-50,\"ö/\":-50,\"öA\":-50,\"öT\":-100,\"öV\":-80,\"öW\":-80,\"öY\":-100,\"öv\":-15,\"öw\":-15,\"öx\":-15,\"öy\":-15,\"öz\":-15,\"öÄ\":-50,\"ö“\":-30,\"ö’\":-30,\"ß,\":-15,\"ß.\":-15,\"ß/\":-15,\"ßA\":-15,\"ßT\":-30,\"ßV\":-15,\"ßW\":-15,\"ßX\":-15,\"ßY\":-30,\"ßZ\":-15,\"ßÄ\":-15,\"“,\":-150,\"“.\":-150,\"“/\":-150,\"“A\":-150,\"“C\":-30,\"“G\":-30,\"“O\":-30,\"“Q\":-30,\"“a\":-100,\"“c\":-50,\"“e\":-50,\"“g\":-50,\"“m\":-50,\"“n\":-50,\"“o\":-50,\"“p\":-50,\"“q\":-50,\"“r\":-50,\"“s\":-100,\"“u\":-50,\"“Ä\":-150,\"“Ö\":-30,\"“ö\":-50,\"’,\":-150,\"’.\":-150,\"’/\":-150,\"’A\":-150,\"’C\":-30,\"’G\":-30,\"’O\":-30,\"’Q\":-30,\"’a\":-100,\"’c\":-50,\"’e\":-50,\"’g\":-50,\"’m\":-50,\"’n\":-50,\"’o\":-50,\"’p\":-50,\"’q\":-50,\"’r\":-50,\"’s\":-100,\"’u\":-50,\"’Ä\":-150,\"’Ö\":-30,\"’ö\":-50}},\"700\":{\"one\":{\"0\":630,\"1\":630,\"2\":630,\"3\":630,\"4\":630,\"5\":630,\"6\":630,\"7\":630,\"8\":630,\"9\":630,\" \":300,\"!\":344,\"\\\"\":518,\"#\":667,\"$\":622,\"%\":919,\"&\":752,\"'\":307,\"(\":341,\")\":341,\"*\":592,\"+\":674,\",\":324,\"-\":222,\".\":322,\"/\":608,\":\":322,\";\":393,\"<\":640,\"=\":626,\">\":640,\"?\":627,\"@\":770,\"A\":735,\"B\":664,\"C\":701,\"D\":733,\"E\":603,\"F\":553,\"G\":814,\"H\":786,\"I\":320,\"J\":330,\"K\":699,\"L\":528,\"M\":891,\"N\":794,\"O\":821,\"P\":623,\"Q\":863,\"R\":647,\"S\":625,\"T\":561,\"U\":701,\"V\":735,\"W\":1065,\"X\":686,\"Y\":660,\"Z\":620,\"[\":362,\"\\\\\":546,\"]\":362,\"^\":510,\"_\":531,\"`\":375,\"a\":539,\"b\":617,\"c\":494,\"d\":617,\"e\":573,\"f\":344,\"g\":610,\"h\":569,\"i\":276,\"j\":272,\"k\":577,\"l\":270,\"m\":820,\"n\":575,\"o\":590,\"p\":617,\"q\":617,\"r\":411,\"s\":456,\"t\":318,\"u\":575,\"v\":527,\"w\":761,\"x\":532,\"y\":521,\"z\":522,\"{\":398,\"|\":352,\"}\":398,\"~\":575,\" \":300,\"Ä\":735,\"Ö\":821,\"Ü\":701,\"ä\":544,\"ö\":590,\"ü\":575,\"ß\":603,\"é\":573,\"è\":573,\"á\":544,\"à\":544,\"ó\":590,\"í\":276,\"ç\":494,\"ñ\":575,\"„\":562,\"“\":562,\"”\":562,\"‚\":331,\"‘\":331,\"’\":331,\"–\":784,\"—\":940,\"…\":925,\"·\":322,\"•\":300,\"×\":596,\"→\":1011.5,\"←\":1011.5,\"↑\":720.5,\"↓\":720.5,\"✓\":884.3,\"★\":1044.9,\"♥\":593.8,\"°\":297,\"€\":655,\"«\":541,\"»\":541,\"−\":593,\"±\":634,\"≥\":750,\"≤\":750,\"⁄\":730,\"½\":894,\"¼\":822,\"¾\":879,\"‰\":1312,\"‑\":420},\"pairs\":{\"\\\",\":-150,\"\\\".\":-150,\"\\\"/\":-150,\"\\\"A\":-150,\"\\\"C\":-30,\"\\\"G\":-30,\"\\\"O\":-30,\"\\\"Q\":-30,\"\\\"a\":-100,\"\\\"c\":-50,\"\\\"e\":-50,\"\\\"g\":-50,\"\\\"m\":-50,\"\\\"n\":-50,\"\\\"o\":-50,\"\\\"p\":-50,\"\\\"q\":-50,\"\\\"r\":-50,\"\\\"s\":-100,\"\\\"u\":-50,\"\\\"Ä\":-150,\"\\\"Ö\":-30,\"\\\"ö\":-50,\"',\":-150,\"'.\":-150,\"'/\":-150,\"'A\":-150,\"'C\":-30,\"'G\":-30,\"'O\":-30,\"'Q\":-30,\"'a\":-100,\"'c\":-50,\"'e\":-50,\"'g\":-50,\"'m\":-50,\"'n\":-50,\"'o\":-50,\"'p\":-50,\"'q\":-50,\"'r\":-50,\"'s\":-100,\"'u\":-50,\"'Ä\":-150,\"'Ö\":-30,\"'ö\":-50,\"/,\":-100,\"/.\":-100,\"//\":-100,\"/A\":-100,\"/C\":-15,\"/G\":-15,\"/O\":-15,\"/Q\":-15,\"/T\":40,\"/V\":30,\"/W\":30,\"/Y\":40,\"/a\":-100,\"/c\":-80,\"/e\":-80,\"/g\":-80,\"/m\":-70,\"/n\":-70,\"/o\":-80,\"/p\":-70,\"/q\":-80,\"/r\":-70,\"/s\":-100,\"/u\":-70,\"/x\":-50,\"/z\":-50,\"/Ä\":-100,\"/Ö\":-15,\"/ö\":-80,\"A\\\"\":-90,\"A'\":-90,\"A,\":30,\"A.\":30,\"A/\":30,\"AA\":30,\"AC\":-30,\"AG\":-30,\"AO\":-30,\"AQ\":-30,\"AT\":-70,\"AV\":-100,\"AW\":-100,\"AY\":-70,\"Au\":-20,\"Av\":-50,\"Aw\":-50,\"Ax\":50,\"Ay\":-50,\"Az\":50,\"AÄ\":30,\"AÖ\":-30,\"A“\":-90,\"A’\":-90,\"B,\":-15,\"B.\":-15,\"B/\":-15,\"BA\":-15,\"BT\":-30,\"BV\":-15,\"BW\":-15,\"BX\":-15,\"BY\":-30,\"BZ\":-15,\"BÄ\":-15,\"C,\":-15,\"C.\":-15,\"C/\":-15,\"CA\":-15,\"CT\":-30,\"CV\":-15,\"CW\":-15,\"CX\":-15,\"CY\":-30,\"CZ\":-15,\"CÄ\":-15,\"D,\":-30,\"D.\":-30,\"D/\":-30,\"DA\":-30,\"DT\":-30,\"DV\":-30,\"DW\":-30,\"DX\":-30,\"DY\":-30,\"DZ\":-30,\"Dv\":15,\"Dw\":15,\"Dy\":15,\"DÄ\":-30,\"F,\":-70,\"F.\":-70,\"F/\":-70,\"FA\":-70,\"FT\":-30,\"FX\":-30,\"FY\":-30,\"FZ\":-30,\"Fa\":-30,\"Fc\":-30,\"Fe\":-30,\"Fg\":-30,\"Fm\":-20,\"Fn\":-20,\"Fo\":-30,\"Fp\":-20,\"Fq\":-30,\"Fr\":-20,\"Fs\":-30,\"Fu\":-20,\"FÄ\":-70,\"Fö\":-30,\"G,\":-30,\"G.\":-30,\"G/\":-30,\"GA\":-30,\"GT\":-30,\"GV\":-30,\"GW\":-30,\"GX\":-30,\"GY\":-30,\"GZ\":-30,\"Gv\":15,\"Gw\":15,\"Gy\":15,\"GÄ\":-30,\"JJ\":60,\"Jj\":60,\"KC\":-50,\"KG\":-50,\"KO\":-50,\"KQ\":-50,\"KT\":30,\"KV\":30,\"KW\":30,\"KY\":30,\"Kc\":-30,\"Ke\":-30,\"Kg\":-30,\"Ko\":-30,\"Kq\":-30,\"Ku\":-30,\"Kv\":-50,\"Kw\":-50,\"Kx\":15,\"Ky\":-50,\"Kz\":15,\"KÖ\":-50,\"Kö\":-30,\"L\\\"\":-90,\"L'\":-90,\"L,\":30,\"L.\":30,\"L/\":30,\"LA\":30,\"LC\":-30,\"LG\":-30,\"LO\":-30,\"LQ\":-30,\"LT\":-70,\"LV\":-100,\"LW\":-100,\"LY\":-70,\"Lu\":-20,\"Lv\":-50,\"Lw\":-50,\"Lx\":50,\"Ly\":-50,\"Lz\":50,\"LÄ\":30,\"LÖ\":-30,\"L“\":-90,\"L’\":-90,\"O,\":-30,\"O.\":-30,\"O/\":-30,\"OA\":-30,\"OT\":-30,\"OV\":-30,\"OW\":-30,\"OX\":-30,\"OY\":-30,\"OZ\":-30,\"Ov\":15,\"Ow\":15,\"Oy\":15,\"OÄ\":-30,\"P,\":-70,\"P.\":-70,\"P/\":-70,\"PA\":-70,\"PT\":-30,\"PX\":-30,\"PY\":-30,\"PZ\":-30,\"Pa\":-30,\"Pc\":-30,\"Pe\":-30,\"Pg\":-30,\"Pm\":-20,\"Pn\":-20,\"Po\":-30,\"Pp\":-20,\"Pq\":-30,\"Pr\":-20,\"Ps\":-30,\"Pu\":-20,\"PÄ\":-70,\"Pö\":-30,\"T,\":-100,\"T.\":-100,\"T/\":-100,\"TA\":-100,\"TC\":-50,\"TG\":-50,\"TO\":-50,\"TQ\":-50,\"TT\":30,\"TV\":30,\"TW\":30,\"TX\":30,\"TY\":30,\"TZ\":30,\"Ta\":-100,\"Tc\":-100,\"Te\":-100,\"Tg\":-100,\"Tm\":-80,\"Tn\":-80,\"To\":-100,\"Tp\":-80,\"Tq\":-100,\"Tr\":-80,\"Ts\":-100,\"Tu\":-80,\"Tv\":-30,\"Tw\":-30,\"Tx\":-30,\"Ty\":-30,\"Tz\":-30,\"TÄ\":-100,\"TÖ\":-50,\"Tö\":-100,\"V,\":-100,\"V.\":-100,\"V/\":-100,\"VA\":-100,\"VC\":-15,\"VG\":-15,\"VO\":-15,\"VQ\":-15,\"VT\":40,\"VV\":30,\"VW\":30,\"VY\":40,\"Va\":-100,\"Vc\":-80,\"Ve\":-80,\"Vg\":-80,\"Vm\":-70,\"Vn\":-70,\"Vo\":-80,\"Vp\":-70,\"Vq\":-80,\"Vr\":-70,\"Vs\":-100,\"Vu\":-70,\"Vx\":-50,\"Vz\":-50,\"VÄ\":-100,\"VÖ\":-15,\"Vö\":-80,\"W,\":-100,\"W.\":-100,\"W/\":-100,\"WA\":-100,\"WC\":-15,\"WG\":-15,\"WO\":-15,\"WQ\":-15,\"WT\":40,\"WV\":30,\"WW\":30,\"WY\":40,\"Wa\":-100,\"Wc\":-80,\"We\":-80,\"Wg\":-80,\"Wm\":-70,\"Wn\":-70,\"Wo\":-80,\"Wp\":-70,\"Wq\":-80,\"Wr\":-70,\"Ws\":-100,\"Wu\":-70,\"Wx\":-50,\"Wz\":-50,\"WÄ\":-100,\"WÖ\":-15,\"Wö\":-80,\"XC\":-50,\"XG\":-50,\"XO\":-50,\"XQ\":-50,\"XT\":30,\"XV\":30,\"XW\":30,\"XY\":30,\"Xc\":-30,\"Xe\":-30,\"Xg\":-30,\"Xo\":-30,\"Xq\":-30,\"Xu\":-30,\"Xv\":-50,\"Xw\":-50,\"Xx\":15,\"Xy\":-50,\"Xz\":15,\"XÖ\":-50,\"Xö\":-30,\"Y,\":-100,\"Y.\":-100,\"Y/\":-100,\"YA\":-100,\"YC\":-50,\"YG\":-50,\"YO\":-50,\"YQ\":-50,\"YT\":30,\"YV\":30,\"YW\":30,\"YX\":30,\"YY\":30,\"YZ\":30,\"Ya\":-100,\"Yc\":-100,\"Ye\":-100,\"Yg\":-100,\"Ym\":-80,\"Yn\":-80,\"Yo\":-100,\"Yp\":-80,\"Yq\":-100,\"Yr\":-80,\"Ys\":-100,\"Yu\":-80,\"Yv\":-30,\"Yw\":-30,\"Yx\":-30,\"Yy\":-30,\"Yz\":-30,\"YÄ\":-100,\"YÖ\":-50,\"Yö\":-100,\"ZC\":-50,\"ZG\":-50,\"ZO\":-50,\"ZQ\":-50,\"ZT\":30,\"ZV\":30,\"ZW\":30,\"ZY\":30,\"Zc\":-30,\"Ze\":-30,\"Zg\":-30,\"Zo\":-30,\"Zq\":-30,\"Zu\":-30,\"Zv\":-50,\"Zw\":-50,\"Zx\":15,\"Zy\":-50,\"Zz\":15,\"ZÖ\":-50,\"Zö\":-30,\"a\\\"\":-30,\"a'\":-30,\"aT\":-100,\"aV\":-80,\"aW\":-80,\"aY\":-100,\"av\":-5,\"aw\":-5,\"ay\":-5,\"a“\":-30,\"a’\":-30,\"b\\\"\":-30,\"b'\":-30,\"b,\":-50,\"b.\":-50,\"b/\":-50,\"bA\":-50,\"bT\":-100,\"bV\":-80,\"bW\":-80,\"bY\":-100,\"bv\":-15,\"bw\":-15,\"bx\":-15,\"by\":-15,\"bz\":-15,\"bÄ\":-50,\"b“\":-30,\"b’\":-30,\"c\\\"\":-30,\"c'\":-30,\"cT\":-80,\"cV\":-50,\"cW\":-50,\"cY\":-80,\"c“\":-30,\"c’\":-30,\"e\\\"\":-30,\"e'\":-30,\"e,\":-50,\"e.\":-50,\"e/\":-50,\"eA\":-50,\"eT\":-100,\"eV\":-80,\"eW\":-80,\"eY\":-100,\"ev\":-15,\"ew\":-15,\"ex\":-15,\"ey\":-15,\"ez\":-15,\"eÄ\":-50,\"e“\":-30,\"e’\":-30,\"g\\\"\":-30,\"g'\":-30,\"gJ\":60,\"gT\":-80,\"gV\":-50,\"gW\":-50,\"gY\":-80,\"gj\":60,\"g“\":-30,\"g’\":-30,\"h\\\"\":-30,\"h'\":-30,\"hT\":-100,\"hV\":-80,\"hW\":-80,\"hY\":-100,\"hv\":-5,\"hw\":-5,\"hy\":-5,\"h“\":-30,\"h’\":-30,\"jJ\":60,\"jj\":60,\"k,\":30,\"k.\":30,\"k/\":30,\"kA\":30,\"kT\":-15,\"kV\":-15,\"kW\":-15,\"kY\":-15,\"kc\":-15,\"ke\":-15,\"kg\":-15,\"ko\":-15,\"kq\":-15,\"ku\":-10,\"kv\":15,\"kw\":15,\"kx\":30,\"ky\":15,\"kz\":30,\"kÄ\":30,\"kö\":-15,\"m\\\"\":-30,\"m'\":-30,\"mT\":-100,\"mV\":-80,\"mW\":-80,\"mY\":-100,\"mv\":-5,\"mw\":-5,\"my\":-5,\"m“\":-30,\"m’\":-30,\"n\\\"\":-30,\"n'\":-30,\"nT\":-100,\"nV\":-80,\"nW\":-80,\"nY\":-100,\"nv\":-5,\"nw\":-5,\"ny\":-5,\"n“\":-30,\"n’\":-30,\"o\\\"\":-30,\"o'\":-30,\"o,\":-50,\"o.\":-50,\"o/\":-50,\"oA\":-50,\"oT\":-100,\"oV\":-80,\"oW\":-80,\"oY\":-100,\"ov\":-15,\"ow\":-15,\"ox\":-15,\"oy\":-15,\"oz\":-15,\"oÄ\":-50,\"o“\":-30,\"o’\":-30,\"p\\\"\":-30,\"p'\":-30,\"p,\":-50,\"p.\":-50,\"p/\":-50,\"pA\":-50,\"pT\":-100,\"pV\":-80,\"pW\":-80,\"pY\":-100,\"pv\":-15,\"pw\":-15,\"px\":-15,\"py\":-15,\"pz\":-15,\"pÄ\":-50,\"p“\":-30,\"p’\":-30,\"q\\\"\":-30,\"q'\":-30,\"qJ\":60,\"qT\":-80,\"qV\":-50,\"qW\":-50,\"qY\":-80,\"qj\":60,\"q“\":-30,\"q’\":-30,\"r,\":-60,\"r.\":-60,\"r/\":-60,\"rA\":-60,\"rC\":15,\"rG\":15,\"rO\":15,\"rQ\":15,\"rT\":-30,\"rV\":-30,\"rW\":-30,\"rX\":-80,\"rY\":-30,\"rZ\":-80,\"rc\":-15,\"re\":-15,\"rg\":-15,\"ro\":-15,\"rq\":-15,\"rv\":30,\"rw\":30,\"rx\":30,\"ry\":30,\"rz\":30,\"rÄ\":-60,\"rÖ\":15,\"rö\":-15,\"s\\\"\":-30,\"s'\":-30,\"sT\":-100,\"sV\":-80,\"sW\":-80,\"sY\":-100,\"sv\":-5,\"sw\":-5,\"sy\":-5,\"s“\":-30,\"s’\":-30,\"u\\\"\":-30,\"u'\":-30,\"uT\":-80,\"uV\":-50,\"uW\":-50,\"uY\":-80,\"u“\":-30,\"u’\":-30,\"v,\":-60,\"v.\":-60,\"v/\":-60,\"vA\":-60,\"vC\":15,\"vG\":15,\"vO\":15,\"vQ\":15,\"vT\":-30,\"vV\":-30,\"vW\":-30,\"vX\":-80,\"vY\":-30,\"vZ\":-80,\"vc\":-15,\"ve\":-15,\"vg\":-15,\"vo\":-15,\"vq\":-15,\"vv\":30,\"vw\":30,\"vx\":30,\"vy\":30,\"vz\":30,\"vÄ\":-60,\"vÖ\":15,\"vö\":-15,\"w,\":-60,\"w.\":-60,\"w/\":-60,\"wA\":-60,\"wC\":15,\"wG\":15,\"wO\":15,\"wQ\":15,\"wT\":-30,\"wV\":-30,\"wW\":-30,\"wX\":-80,\"wY\":-30,\"wZ\":-80,\"wc\":-15,\"we\":-15,\"wg\":-15,\"wo\":-15,\"wq\":-15,\"wv\":30,\"ww\":30,\"wx\":30,\"wy\":30,\"wz\":30,\"wÄ\":-60,\"wÖ\":15,\"wö\":-15,\"x,\":30,\"x.\":30,\"x/\":30,\"xA\":30,\"xT\":-15,\"xV\":-15,\"xW\":-15,\"xY\":-15,\"xc\":-15,\"xe\":-15,\"xg\":-15,\"xo\":-15,\"xq\":-15,\"xu\":-10,\"xv\":15,\"xw\":15,\"xx\":30,\"xy\":15,\"xz\":30,\"xÄ\":30,\"xö\":-15,\"y,\":-60,\"y.\":-60,\"y/\":-60,\"yA\":-60,\"yC\":15,\"yG\":15,\"yO\":15,\"yQ\":15,\"yT\":-30,\"yV\":-30,\"yW\":-30,\"yX\":-80,\"yY\":-30,\"yZ\":-80,\"yc\":-15,\"ye\":-15,\"yg\":-15,\"yo\":-15,\"yq\":-15,\"yv\":30,\"yw\":30,\"yx\":30,\"yy\":30,\"yz\":30,\"yÄ\":-60,\"yÖ\":15,\"yö\":-15,\"z,\":30,\"z.\":30,\"z/\":30,\"zA\":30,\"zT\":-15,\"zV\":-15,\"zW\":-15,\"zY\":-15,\"zc\":-15,\"ze\":-15,\"zg\":-15,\"zo\":-15,\"zq\":-15,\"zu\":-10,\"zv\":15,\"zw\":15,\"zx\":30,\"zy\":15,\"zz\":30,\"zÄ\":30,\"zö\":-15,\"Ä\\\"\":-90,\"Ä'\":-90,\"Ä,\":30,\"Ä.\":30,\"Ä/\":30,\"ÄA\":30,\"ÄC\":-30,\"ÄG\":-30,\"ÄO\":-30,\"ÄQ\":-30,\"ÄT\":-70,\"ÄV\":-100,\"ÄW\":-100,\"ÄY\":-70,\"Äu\":-20,\"Äv\":-50,\"Äw\":-50,\"Äx\":50,\"Äy\":-50,\"Äz\":50,\"ÄÄ\":30,\"ÄÖ\":-30,\"Ä“\":-90,\"Ä’\":-90,\"Ö,\":-30,\"Ö.\":-30,\"Ö/\":-30,\"ÖA\":-30,\"ÖT\":-30,\"ÖV\":-30,\"ÖW\":-30,\"ÖX\":-30,\"ÖY\":-30,\"ÖZ\":-30,\"Öv\":15,\"Öw\":15,\"Öy\":15,\"ÖÄ\":-30,\"ä\\\"\":-30,\"ä'\":-30,\"äT\":-100,\"äV\":-80,\"äW\":-80,\"äY\":-100,\"äv\":-5,\"äw\":-5,\"äy\":-5,\"ä“\":-30,\"ä’\":-30,\"ö\\\"\":-30,\"ö'\":-30,\"ö,\":-50,\"ö.\":-50,\"ö/\":-50,\"öA\":-50,\"öT\":-100,\"öV\":-80,\"öW\":-80,\"öY\":-100,\"öv\":-15,\"öw\":-15,\"öx\":-15,\"öy\":-15,\"öz\":-15,\"öÄ\":-50,\"ö“\":-30,\"ö’\":-30,\"ß,\":-15,\"ß.\":-15,\"ß/\":-15,\"ßA\":-15,\"ßT\":-30,\"ßV\":-15,\"ßW\":-15,\"ßX\":-15,\"ßY\":-30,\"ßZ\":-15,\"ßÄ\":-15,\"“,\":-150,\"“.\":-150,\"“/\":-150,\"“A\":-150,\"“C\":-30,\"“G\":-30,\"“O\":-30,\"“Q\":-30,\"“a\":-100,\"“c\":-50,\"“e\":-50,\"“g\":-50,\"“m\":-50,\"“n\":-50,\"“o\":-50,\"“p\":-50,\"“q\":-50,\"“r\":-50,\"“s\":-100,\"“u\":-50,\"“Ä\":-150,\"“Ö\":-30,\"“ö\":-50,\"’,\":-150,\"’.\":-150,\"’/\":-150,\"’A\":-150,\"’C\":-30,\"’G\":-30,\"’O\":-30,\"’Q\":-30,\"’a\":-100,\"’c\":-50,\"’e\":-50,\"’g\":-50,\"’m\":-50,\"’n\":-50,\"’o\":-50,\"’p\":-50,\"’q\":-50,\"’r\":-50,\"’s\":-100,\"’u\":-50,\"’Ä\":-150,\"’Ö\":-30,\"’ö\":-50}},\"up\":1070,\"down\":375}")
 Object.assign($out,{sheet,letters,extra})
 })

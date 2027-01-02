@@ -14,7 +14,7 @@ import { TAU, ahead, angle, clamp, dist, near, shuffle, wrap } from './math.js'
 
 // Level II comes 16 waves after the first meeting, level III after 44. So in every part of a run
 // some of them get better, never all at once.
-export const levelOf = (kind, wave) => kind.from ? 1+(wave>=kind.from+16)+(wave>=Math.min(94,kind.from+44)) : 1
+export const levelOf = (kind, wave) => kind.from ? 1+(wave>=kind.from+12)+(wave>=Math.min(59,kind.from+30)) : 1
 
 export const marks = {
   quick:{de:'Flink',en:'Swift',c:'#9deeff'},tough:{de:'Zäh',en:'Tough',c:'#ff9d8f'},thorns:{de:'Dornig',en:'Thorny',c:'#b7e34d'},blood:{de:'Blutig',en:'Bloody',c:'#ff6b8a'},
@@ -515,7 +515,7 @@ giant:{from:57,de:'Koloss',en:'Colossus',c:'#c79a86',units:4,life:4.6,r:31,range
     return [L>2 ? 1.7 : 1.2,1.6]
   }},
 
-juggler:{from:61,de:'Gaukler',en:'Trickster',c:'#ff7ad9',units:2,range:380,shy:120,
+juggler:{from:58,de:'Gaukler',en:'Trickster',c:'#ff7ad9',units:2,range:380,shy:120,
   act(g, o, L) { // never the same trick twice in a row
     const trick = () => {
       o.trick = g.pick(['jumper','fan','beam','dasher','miner','cannon','storm','drummer','boomer'].filter(id => id!==o.trick))
