@@ -106,3 +106,35 @@ test('3D: a fresh copy of the repo has every letter and sound that Godot asks fo
   for (const dir of ['3d','3d/scripts']) for (const name of readdirSync(dir).filter(n => n.endsWith('.gd'))) for (const [,path] of readFileSync(dir+'/'+name,'utf8').matchAll(/res:\/\/([\w\/.-]+\.\w+)"/g))
     assert.ok(here.has(path) || path.startsWith('items/') || existsSync('3d/'+path),name+' needs '+path)
 })
+
+test('the start menu centres the chosen hero again after leaving the locker', async () => {
+  const { start } = await import('./3d/checks/run.mjs')
+  const { ask } = start('3d/rules/all.js','open')
+  const frame = () => ask('frame',{by:16})
+  const press = button => {
+    assert.equal(ask('press',{find:[button]}),button)
+    return frame()
+  }
+  const centred = (team,width) => {
+    const [x,,w] = team.box
+    assert.ok(!team.open && w>0 && Math.abs(2*x+w-width)<1)
+  }
+  centred(frame().team,1783)
+  assert.equal(press('[data-moon="1"]').stage.moon,1)
+  assert.ok(press('[data-act=locker]').team.open)
+  press('[data-hero=weaver]')
+  const back = press('.phase-go[data-act=locker]')
+  centred(back.team,1783)
+  assert.equal(back.team.who,'weaver')
+  assert.equal(back.stage.moon,1)
+  ask('size',{width:1240,height:720,touch:false,calm:false,sharp:1})
+  const resized = frame().team
+  centred(resized,1240)
+  // The decoration must leave the character clickable.
+  const [x,y,w,h] = resized.box
+  for (const kind of ['down','up']) ask('point',{kind,x:x+w/2,y:y+h/2,touch:false,button:0})
+  assert.ok(frame().team.open)
+  ask('key',{key:'Escape',code:'Escape',down:true})
+  centred(frame().team,1240)
+  assert.equal(press('[data-act=continue]').mode,'shop')
+})

@@ -600,32 +600,41 @@
 #phase .phase-news .phase-moon{flex:none;width:28px;height:28px}
 /* The start menu. In the locker some parts go and others come. */
 #phase .phase-cover:not([data-locker]) .phase-in,#phase [data-locker] .phase-out{display:none!important}
-#phase .phase-home>.phase-lower{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:0 40px;min-height:232px;padding-top:36px}
-#phase .phase-home h1{position:absolute;left:34%;top:6.2vh;font-size:min(12.9vh,6.3vw);text-shadow:0 4px 30px rgb(20 8 50/.55)}
-#phase .phase-home .phase-stand{position:absolute;left:9%;bottom:3.8vh;width:29%;height:41vh;margin:0;aspect-ratio:auto}
+#phase .phase-home{--film:#100d24;--pick:#c4a4ff;--arch:min(36vw,74vh)}
+#phase .phase-home>.phase-lower{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:0 40px;min-height:min(24vh,208px);padding-top:12px;border-top:1px solid #806894}
+#phase .phase-home .phase-sheen{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#120929bb,#22113900 44%,#22113900 56%,#12092988)}
+#phase .phase-moon-arch{position:absolute;pointer-events:none;top:0;left:50%;width:var(--arch);margin-left:calc(var(--arch)*-.5);height:calc(var(--arch)*.672)}
+#phase .phase-home h1{position:absolute;left:8%;top:23.6%;width:24%;font-size:min(12.2vh,5.95vw);text-align:center;line-height:.96;color:#fff4db;letter-spacing:.038em;text-shadow:0 4px 30px rgb(20 8 50/.55)}
+#phase .phase-home h1 b{display:block;color:var(--gold);font-weight:700;letter-spacing:.094em}
+#phase .phase-home .phase-flourish{display:block;width:min(12.4vw,25.4vh);height:min(2.26vw,4.6vh);margin:1.95vh auto 0}
+#phase .phase-home .phase-stand{position:absolute;left:35.5%;bottom:4.7vh;width:29%;height:43vh;margin:0;aspect-ratio:auto}
 #phase [data-locker] .phase-home .phase-stand{left:20%;bottom:17vh;height:31vh}
 #phase .phase-home .phase-stand>div>div{inset:0;width:auto;aspect-ratio:auto}
 #phase .phase-home .phase-stand>div>div svg{position:absolute;inset:0;width:100%;height:100%}
 #phase .phase-home .phase-portal{display:none}
 #phase .phase-home .phase-stand>div>i{inset:auto 18% -3%;height:12%;background:radial-gradient(closest-side,#0d082ab0,#0d082a00);opacity:1}
-#phase .phase-home:not([data-x]) .phase-medal{position:absolute;z-index:1;left:68.5%;top:3.2vh;width:19.8%}
+#phase .phase-home:not([data-x]) .phase-medal{position:absolute;z-index:1;left:70%;top:15.4%;width:20%}
 #phase .phase-home .phase-medal:before{content:"";position:absolute;z-index:-1;left:-10%;right:-10%;bottom:-6%;height:66%;background:radial-gradient(closest-side,rgb(16 8 40/.94),rgb(16 8 40/.8) 48%,rgb(16 8 40/0))}
 #phase .phase-home .phase-medal p{display:none}
 #phase .phase-home .phase-crest{width:20.5vh;height:20.5vh}
-#phase .phase-home .phase-medal strong{font-size:min(7.6vh,3.7vw);line-height:1}
-#phase .phase-who h2{font-size:30px;font-weight:600;letter-spacing:0}
+#phase .phase-home .phase-medal h2{color:#fff4dc;letter-spacing:2px;font-size:25px}
+#phase .phase-home .phase-medal strong{color:var(--gold);font-size:min(7.6vh,3.7vw);line-height:1}
+#phase .phase-who h2{color:#fff1d2;font-size:30px;font-weight:600;letter-spacing:0}
 #phase .phase-who>div{display:flex;flex-wrap:wrap;gap:0 30px;margin-top:10px}
 #phase .phase-moons{display:flex;align-items:start;gap:24px}
-#phase .phase-moons button{width:clamp(96px,9.4vw,168px);border-radius:4px;font-size:17px;font-weight:500;line-height:1.3;text-align:center;color:var(--quiet)}
+#phase .phase-moons button{width:clamp(96px,9.4vw,122px);border-radius:4px;font-size:17px;font-weight:500;line-height:1.3;text-align:center;color:var(--quiet)}
 #phase .phase-moons button:hover{color:#fff}
-#phase .phase-moons [aria-pressed=true]{font-weight:600;color:#fff}
+#phase .phase-moons [aria-pressed=true]{font-weight:600;color:var(--gold)}
 #phase .phase-moons small{display:block;font-size:15px}
-#phase .phase-still{position:relative;display:block;height:clamp(60px,5.85vw,104px);margin-bottom:9px;border-radius:4px;overflow:hidden;background:linear-gradient(180deg,#2a2061,#6d52b8);box-shadow:0 0 0 1px rgb(255 255 255/.28)}
-#phase .phase-moons [aria-pressed=true] .phase-still{box-shadow:0 0 0 3px var(--pick)}
+#phase .phase-still{position:relative;display:block;height:clamp(60px,5.85vw,75px);margin-bottom:9px;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#2a2061,#6d52b8);box-shadow:0 0 0 1px rgb(255 255 255/.28)}
+#phase .phase-moons [aria-pressed=true] .phase-still{box-shadow:0 0 0 3px var(--gold)}
 #phase .phase-still svg{position:absolute;left:0;bottom:0;width:100%;height:100%}
 #phase .phase-still .phase-moon{left:31%;top:8%;bottom:auto;width:38%;height:auto;aspect-ratio:1}
 #phase .phase-moons [data-locked] .phase-still>*{opacity:.45}
 #phase .phase-starts{display:grid;gap:12px;justify-self:end;width:min(100%,440px)}
+@media (min-width:900px) and (min-height:640px){
+  #phase .phase-home .phase-go{min-height:69px;font-size:clamp(18px,1.55vw,24px)}
+}
 /* The locker: six small figures to choose from, and what the one in front can do */
 #phase .phase-about{position:absolute;right:max(var(--side),env(safe-area-inset-right));top:24px;width:min(420px,32vw);padding:22px 26px 24px}
 #phase .phase-about h2{font-size:26px;font-weight:600;letter-spacing:0}
@@ -756,14 +765,20 @@
   #phase .phase-medal strong{font-size:44px}
   #phase .phase-crest{width:140px;height:140px}
 }
+@media (min-width:900px) and (max-width:1119px){
+  #phase .phase-starts .phase-go{padding:0 10px;font-size:16px;gap:6px}
+  #phase .phase-who>div{gap:0 13px}
+}
 @media (max-width:899px) and (min-height:511px){ /* upright: one below the other */
   #phase .phase-view{display:flex;flex-direction:column}
   #phase .phase-home .phase-stand{left:14%;width:72%;height:min(30vh,300px);bottom:4vh}
-  #phase .phase-home h1{left:var(--side);top:20px;font-size:min(14.5vw,92px)}
+  #phase .phase-home h1{left:var(--side);top:20px;width:50%;font-size:min(13.5vw,92px)}
+  #phase .phase-home .phase-flourish{width:30vw;height:5.5vw}
+  #phase .phase-moon-arch{top:auto;bottom:2vh;left:4%;margin-left:0;width:92%;height:min(41vh,61vw)}
   #phase .phase-home:not([data-x]) .phase-medal{left:auto;right:var(--side);top:16px;width:34%}
   #phase .phase-home .phase-crest{width:min(22vw,150px);height:min(22vw,150px)}
   #phase .phase-home .phase-medal strong{font-size:min(8vw,52px)}
-  #phase .phase-medal h2{font-size:21px}
+  #phase .phase-medal h2,#phase .phase-home .phase-medal h2{font-size:21px}
   #phase .phase-large-moon{left:83%;top:-20px;width:54vw;height:54vw;margin-left:-27vw}
   #phase .phase-home>.phase-lower{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}
   #phase .phase-who{flex-wrap:wrap;justify-content:space-between}

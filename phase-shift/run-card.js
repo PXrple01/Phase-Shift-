@@ -49,6 +49,12 @@ export function starlight() {
 }
 export const flourish = svg('phase-flourish',line('M5 15H150',gold,1.4)+diamond(5,15,5,gold)+diamond(150,15,5,gold)+star(77,15,14,ivory),'0 0 155 30')
 
+// The start menu uses the outline of the gate, leaving the world and the hero in view.
+export const moonArch = svg('phase-moon-arch phase-out',
+  line('M30 395V284Q30 114 320 38Q610 114 610 284V395M50 348V276Q50 140 320 54Q590 140 590 276V348','#ffe0a6cc',2)+
+  star(320,42,32,gold)+star(30,397,18,gold)+star(610,397,18,gold)+star(126,198,11,gold)+star(535,260,10,gold),
+  '0 0 640 430')
+
 const marks = {
   ap:path('M0 -22L15 -4L8 13L0 22L-8 13L-15 -4ZM0 -22L-6 -4L0 22L6 -4ZM-15 -4H15','#564281','currentColor',2)+star(13,-14,8,ivory),
   critHit:path('M4 -24L-16 3H-4L-9 24L16 -6H4L11 -24Z','currentColor'),

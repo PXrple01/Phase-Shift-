@@ -232,8 +232,8 @@ Tests: „an upgrade does the same whichever way you aim“, „a second orb of 
 
 - Bausteine in `style.css` unter „The frame of a film“: `.phase-upper`, `.phase-lower`, `.phase-go` (wichtigster Knopf), `.phase-edge` (Knopf daneben), `.phase-word` (Wort mit Zeichen), `.phase-flip` (an/aus), Farben `--film`, `--pick`, `--quiet`, `--good`.
 - Die Welt hinter einer Seite wählt `stage()` in `3d/rules/main.js`: `menu` (Hauptmenü), `still` (Pause und Ende, unscharfer Kampf), `soft` (Land in der Ferne), `shop`, `map`.
-- Hauptmenü: Figur links, Titel in der Mitte, Rang rechts, alle Knöpfe unten, die drei Monde als kleine Filmbilder. Gewechselt wird nur im Spind.
-- Pause und Ende: Figur im Item-Ring und Rang frei vor dem unscharfen Spiel, Werte auf dunklem Glas. Scalings stehen nur in der Pause.
+- Im Hauptmenü steht die gewählte Figur in der Mitte unter dem Mondbogen (29). Links steht der Titel, rechts der Rang. Die drei Monde sind unten als kleine Filmbilder zu sehen. Die Figur wechselt man im Spind.
+- In der Pause stehen Figur im Item-Ring und Rang vor dem unscharfen Spiel. Werte und Skalierungen stehen auf dunklem Glas. Am Rundenende erscheint die Heldenkarte (28).
 - Shop (`shop-view.js`, `3d/scripts/shelf.gd`): Items auf Podesten, Lichtkegel auf dem gewählten. Die Erklärung lässt sich ausschalten. Oben rechts klappen die Tränke aus, darunter liegt der Splitter für sich. Die Punkte stehen groß und gelb über der Figur, „Neu würfeln“ unter ihr. Ein zweiter Klick auf das gewählte Item kauft es.
 - Karte (`map-view.js`, `board.js`, `3d/scripts/table.gd`, `3d/shaders/way.gdshader`): ein Spielbrett mit echten Platten, Wegen und Bossen. `board.js` rechnet aus, wo ein Raum liegt und wohin die Kamera schaut, für die Seite und für Godot gleich. Der Text zum Raum steht unten im Balken. Ein zweiter Klick auf den gewählten Raum betritt ihn.
 
@@ -358,6 +358,12 @@ Nur 3D. Vorher waren Fugen und Zeichen nur mit Licht und Schatten aufgemalt, das
 - Die Heldenkarte ersetzt die Anordnung aus Punkt 25. Links steht die Figur vor dem Vollmond, darunter liegen bis zu acht Items. Der Ring bleibt in der Pause. Die Beschreibung eines Items zeigt auch seinen Anteil an Schaden und Schutz.
 - Rechts stehen Welle und Punkte über drei Wimpeln. `records.js` wählt dafür drei Werte ohne die Punkte. Ein überbotener Punkterekord wird direkt unter der großen Zahl angezeigt. „Details“ öffnet den Rückblick mit Rang, Weg, Freischaltungen und Kombos. „Alle Bestwerte“ vergleicht weiterhin alle acht Werte.
 - `run-card.js` zeichnet den Mondbogen, die Berge, Sterne, Zweige und Wimpel als einzelne SVGs. Zehn Zweige drehen sich um ihre Stiele. Licht und Wimpel bewegen sich mit verschiedenen Zeiten. Bei reduzierter Bewegung bleiben Bild und Figur ruhig. `3d/main.gd` spart die verdeckte Arena am Rundenende aus. Die Figur hat in `stand.gd` ihre eigene Kamera.
+
+### [x] 29. Der Mondbogen im Startmenü
+
+- `startPage()` zeigt die gewählte Figur mittig im goldenen Bogen, links den zweifarbigen Titel und rechts den Rang. Der Titel und der Bogen nutzen dieselben Sterne wie die Heldenkarte aus `run-card.js`. Die Landschaft der aktuellen Welt bleibt sichtbar.
+- Die Größe des Bogens richtet sich nach Fensterbreite und Höhe. Das gewählte Mondbild hat einen goldenen Rand. Für „Weiterspielen“ ist bei schmalen Fenstern weniger Abstand um den Text vorgesehen.
+- Der Bogen lässt Klicks auf die Figur durch. Im Spind verschwinden Bogen und Titel über `.phase-out`. `three.test.js` prüft die Mondwahl, den Figurenwechsel, den Klick nach einer Größenänderung, Escape und die Rückkehr zur gespeicherten Runde.
 
 ## Regeln und Zeichnung sind getrennt
 

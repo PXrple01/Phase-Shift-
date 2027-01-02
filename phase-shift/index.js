@@ -4,7 +4,7 @@ import { boltsOf, bonds, tints } from './bolts.js'
 import { openBook } from './book-view.js'
 import { placeOf } from './places.js'
 import { choice, ultimate } from './talent-view.js'
-import { animateCard, flourish, moonGate, starlight } from './run-card.js'
+import { animateCard, flourish, moonArch, moonGate, starlight } from './run-card.js'
 import { podium } from './records.js'
 import { furnace } from './melt-view.js'
 import { talentAt, talentOf } from './talents.js'
@@ -559,7 +559,8 @@ export function openArena(lang) {
       ${upper(`<span class="phase-in">${t('Spind','Locker')}</span>`)}
       <div class="phase-view">${scenery}
         <div class="phase-stand" aria-hidden="true"></div>
-        <h1 class="phase-out">PHASE<br>SHIFT</h1>
+        <div class="phase-sheen phase-out" aria-hidden="true"></div>${moonArch}
+        <h1 class="phase-out" aria-label="Phase Shift">PHASE<b>SHIFT</b>${flourish}</h1>
         ${standing(scores.read().best ?? 0)}
         <div class="phase-about phase-glass phase-in"></div>
         ${panes(screenButton())}</div>
@@ -724,7 +725,7 @@ export function openArena(lang) {
     find(open ? '.phase-go[data-act=locker]' : '[data-act=locker]').focus({preventScroll:true})
   }
   function turn(way) { lobby(heroes[(heroes.findIndex(h => h.id===shown)+way+heroes.length)%heroes.length].id) }
-  // Shows a figure large on the left and says what it can do
+  // The same figure stands in the arch and on the locker stage
   function look(at) {
     const stand = find('.phase-stand'), about = find('.phase-about')
     if (!stand || !about || stand.dataset.figure===at) return

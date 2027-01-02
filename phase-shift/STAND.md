@@ -1,10 +1,10 @@
 # Phase Shift – Stand und ganzes Wissen
 
-Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der Person weiß, der das Spiel gehört. Wer neu dazukommt (Codex, Claude oder ein Mensch), liest in dieser Reihenfolge:
+Stand: 2. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der Person weiß, der das Spiel gehört. Wer neu dazukommt (Codex, Claude oder ein Mensch), liest in dieser Reihenfolge:
 
 1. `AGENTS.md` im Hauptordner: die Regeln für alles.
 2. Diese Datei: wo wir stehen, was gewünscht ist, was schon schiefging.
-3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 28, mit Zahlen und Stellen im Code.
+3. `phase-shift/AGENTS.md`: wie alles gebaut ist, Punkt 1 bis 29, mit Zahlen und Stellen im Code.
 4. `3d/checks/`: die Prüfungen. Was sie tun, steht oben in jeder Datei.
 
 ## Wo wir stehen
@@ -16,9 +16,11 @@ Stand: 1. Januar 2027. Hier steht, was man sonst nur aus den Gesprächen mit der
 - Zuletzt gebaut wurden fünf eigene Kulissen (21), Begrüßungen im Spind (22) und kurze Hinweise im Itembild einschließlich des eigenen Tons für das Riesenherz (23).
 - Hinweise möglichst im vorhandenen Itembild zeigen. Punkt 24 ergänzt drei Stapelhinweise und verlegt zwei Ringe ins Itembild.
 - Neu sind die drei schwebenden Spitzenwerte und die Rekordtabelle (25), der Schmelzofen bis +6 und das Aufdecken seltener Items (26) sowie Crit-Reaktionen, der letzte Bosstreffer, die Siegesgesten, die fünf Weltreaktionen und die Blende zur Karte (27).
-- Das Rundenende zeigt jetzt die violett-goldene Heldenkarte (28). Große Figur und Items links, Welle, Punkte und drei animierte Auszeichnungen rechts. Die weiteren Zahlen stehen hinter „Details“. Drei Vorschläge zum Startmenü wurden in einer separaten Kopie gestaltet. Die Auswahl ist offen, das Startmenü blieb unverändert.
-- 145 Tests bestanden. Der große Godot-Test meldete für 1.685 Fälle keine Fehler. Mit Godot 4.8 unter Linux wurden Heldenkarte, Details und Rekorde mit Beispielwerten in einer separaten Kopie geprüft, auch der Sieg bei Welle 100 mit acht Items und siebenstelliger Punktzahl.
-- Die Windows-ZIP der Heldenkarte enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine 10 die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
+- Das Rundenende zeigt jetzt die violett-goldene Heldenkarte (28). Große Figur und Items links, Welle, Punkte und drei animierte Auszeichnungen rechts. Die weiteren Zahlen stehen hinter „Details“.
+- Für das Startmenü wurde Entwurf 2 gewählt und eingebaut (29). Der goldene Mondbogen verbindet Start und Rundenende. Die Figur steht in der Mitte. Titel und Rang bleiben seitlich, Mondwahl und Spielstart unten.
+- 146 Tests bestanden. Der große Godot-Test meldete für 1.685 Fälle keine Fehler. Mit Godot 4.8 unter Linux wurden Heldenkarte, Details und Rekorde mit Beispielwerten in einer separaten Kopie geprüft, auch der Sieg bei Welle 100 mit acht Items und siebenstelliger Punktzahl.
+- Für den Mondbogen wurden ein frischer Start, der Spind, ein Figurenwechsel und gespeicherte Runden auf Deutsch und Englisch mit Godot 4.8 unter Linux geprüft. Die Bilder stammen aus separaten Testspielständen.
+- Die Windows-ZIP mit dem Mondbogen enthält `Phase Shift.exe` und `phase_rules.windows.x86_64.dll` im selben Ordner. Beide Dateien waren nach dem Entpacken bytegleich mit dem Export. Die EXE lud unter Wine 10 die Hauptszene und beendete sich nach 90 Frames ohne Godot-Fehler. Dieser Test lief ohne Bild und Ton. Start, Lautstärke und Bildrate bei 165 Hz auf einem Windows-PC sind noch offen.
 
 ## Mit wem man arbeitet
 
